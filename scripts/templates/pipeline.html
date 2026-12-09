@@ -17,15 +17,25 @@
         <dt>Fingertip force</dt><dd>5 transducers at 100 Hz</dd>
         <dt>Force reference</dt><dd>Maximum voluntary contraction (MVC) for each finger, direction and day</dd>
       </dl>
-      <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Jiang et al., Methods and Fig. 1</a>
       <a class="text-link" data-go="sync" href="#pipeline/sync">Align the recordings <span aria-hidden="true">→</span></a>
     </div>
-    <figure class="stage-figure grid-figure"><figcaption>Four 8 × 8 forearm arrays <small>All 256 electrodes enter the paper benchmark.</small></figcaption>
+    <div class="stage-figure collection-setup">
+      <figure>
+        <a href="{{ url_for('static', filename='hyser-collection.jpg') }}" target="_blank" rel="noreferrer" aria-label="Open the full-resolution HySER setup photograph">
+          <img src="{{ url_for('static', filename='hyser-collection.jpg') }}" width="1492" height="1000" alt="Palm and back views of the same forearm show two electrode arrays on each side. At right, each fingertip rests in its own force sensor.">
+        </a>
+        <figcaption>Forearm arrays and fingertip sensors
+          <small>The four orange arrays record muscle activity. The five black fingertip supports measure force during each push or pull.</small>
+          <small class="photo-credit">Cropped from <a href="https://physionet.org/static/published-projects/hd-semg/1.0.0/manuscript_author_version.pdf#page=2" target="_blank" rel="noreferrer">Jiang et al. (2021), Fig. 1</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>
+        </figcaption>
+      </figure>
+      <details><summary>Electrode layout and wearable selection</summary>
       <div class="electrode-grids">{% for label in ['Extensor distal', 'Extensor proximal', 'Flexor distal', 'Flexor proximal'] %}
         <div><div class="electrode-grid" aria-hidden="true">{% for row in range(1,9) %}{% for col in range(1,9) %}<i {% if row in [3,6] and col in [3,6] %}class="selected"{% endif %}></i>{% endfor %}{% endfor %}</div><span>{{ label }}</span></div>
       {% endfor %}</div>
-      <p class="grid-key"><i aria-hidden="true"></i>The wearable decoder uses the 16 highlighted electrodes.</p>
-    </figure>
+      <p class="grid-key"><i aria-hidden="true"></i>The benchmark uses all 256 electrodes. The wearable decoder uses the 16 highlighted sites.</p>
+      </details>
+    </div>
   </article>
 
   <article class="stage-panel" data-stage="sync" hidden>

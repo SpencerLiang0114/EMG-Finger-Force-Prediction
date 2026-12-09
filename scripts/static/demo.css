@@ -160,6 +160,13 @@ td:first-child,th:first-child{text-align:left}
 .stage-figure{padding:clamp(24px,3vw,42px);background:var(--chart);color:white;display:flex;flex-direction:column;justify-content:center}
 .stage-figure figcaption{font-weight:600;font-size:19px;letter-spacing:-.025em}
 .stage-figure small{font-size:12px;font-weight:500;color:#bdd1e2;display:block;letter-spacing:0}
+.collection-setup figure>a,.collection-setup img{display:block}
+.collection-setup img{width:100%;height:auto}
+.collection-setup figcaption{margin-top:12px}
+.collection-setup figcaption small{margin-top:4px}
+.collection-setup .photo-credit{margin-top:8px}
+.collection-setup .photo-credit a,.collection-setup summary{color:#c6def3}
+.collection-setup details{border-color:#405b74}
 .electrode-grids{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:18px;max-width:360px;margin:20px auto 0;width:100%;text-align:center}
 .electrode-grids span{font-size:12px;display:inline-block;margin-top:7px}
 .electrode-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:auto;width:min(100%,92px)}
