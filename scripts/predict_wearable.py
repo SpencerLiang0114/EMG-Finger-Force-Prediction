@@ -37,17 +37,28 @@ def main():
     parser.add_argument("--subject", type=int, choices=range(1, 21), default=18)
     parser.add_argument("--session", type=int, choices=(1, 2), default=1)
     parser.add_argument("--trial", type=int, choices=range(2, 6), default=2)
-    parser.add_argument("--seconds", type=int, choices=(5, 25), default=25)
+    calibration = parser.add_mutually_exclusive_group()
+    calibration.add_argument("--seconds", type=int, choices=(5, 25), default=25)
+    calibration.add_argument("--profile", type=Path, help="Replay an already fitted profile on the scoring trial")
     parser.add_argument("--trace", type=Path, help="Write the scored measured and predicted forces to CSV")
     parser.add_argument("--save-profile", type=Path, help="Save the personalized decoder for later inference")
     args = parser.parse_args()
     base = ForceDecoder.load(args.model)
     label = f"subject{args.subject:02d}_session{args.session}"
     directory = args.data / "random_dataset" / label
-    prefix = read_emg(directory, 1, base.electrodes, stop=args.seconds * EMG_HZ)
-    force = read_volts(directory / "random_force_sample1", FORCE_HZ, len(FINGERS), stop=args.seconds * FORCE_HZ)
-    _, features = EMGStream(len(base.electrodes)).push(prefix, 0)
-    calibrated = base.calibrated(*prefix_pairs(features, force, args.seconds))
+    if args.profile:
+        calibrated = ForceDecoder.load(args.profile)
+        if calibrated.electrodes != base.electrodes:
+            parser.error("The profile and population decoder must use the same electrodes in the same order")
+        description = f"profile {args.profile.name}"
+        calibration_fields = dict(profile=args.profile.name)
+    else:
+        prefix = read_emg(directory, 1, base.electrodes, stop=args.seconds * EMG_HZ)
+        force = read_volts(directory / "random_force_sample1", FORCE_HZ, len(FINGERS), stop=args.seconds * FORCE_HZ)
+        _, features = EMGStream(len(base.electrodes)).push(prefix, 0)
+        calibrated = base.calibrated(*prefix_pairs(features, force, args.seconds))
+        description = f"{args.seconds} s calibration"
+        calibration_fields = dict(calibration_s=args.seconds)
 
     raw = read_emg(directory, args.trial, base.electrodes)
     ends, before, after = stream_trial(raw, base, calibrated)
@@ -65,14 +76,14 @@ def main():
     actual_v, actual_pct = targets[indices], force_targets(observed, scales)[indices]
     pre = trial_metrics(before, actual_v, actual_pct, scales)
     post = trial_metrics(after, actual_v, actual_pct, scales)
-    print(f"{label}, trial {args.trial} | {args.seconds} s calibration | {len(after)} scored updates")
+    print(f"{label}, trial {args.trial} | {description} | {len(after)} scored updates")
     print("Finger     RMSE before / after (%MVC)     MAE before / after (%MVC)")
     for i, finger in enumerate(FINGERS):
         print(f"{finger:<8}   {pre['rmse_pct_mvc'][i]:7.2f} / {post['rmse_pct_mvc'][i]:5.2f}"
               f"                 {pre['mae_pct_mvc'][i]:7.2f} / {post['mae_pct_mvc'][i]:5.2f}")
     if args.trace:
         before_pct, after_pct = percent_mvc(before, scales), percent_mvc(after, scales)
-        rows = [dict(subject=args.subject, session=args.session, trial=args.trial, calibration_s=args.seconds,
+        rows = [dict(subject=args.subject, session=args.session, trial=args.trial, **calibration_fields,
                      time_s=end / EMG_HZ, finger=finger, measured_v=actual_v[j, f],
                      population_v=before[j, f], calibrated_v=after[j, f], measured_pct_mvc=actual_pct[j, f],
                      population_pct_mvc=before_pct[j, f], calibrated_pct_mvc=after_pct[j, f])

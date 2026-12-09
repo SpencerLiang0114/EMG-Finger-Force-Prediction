@@ -23,12 +23,12 @@ def match_windows(ends, features, samples, volts):
 @dataclass(frozen=True)
 class CalibrationModel:
     base: ForceDecoder
-    precision: np.ndarray  # One positive-definite coefficient penalty per finger, including intercept.
+    precision: np.ndarray  # One positive-definite coefficient penalty per head, including intercept.
     strength: float
 
     def __post_init__(self):
         width = len(self.base.mean) + 1
-        if (self.precision.shape != (len(FINGERS), width, width) or
+        if (self.precision.shape != (len(self.base.bias), width, width) or
                 not np.isfinite(self.precision).all() or not np.isfinite(self.strength) or
                 self.strength <= 0 or not np.allclose(self.precision, self.precision.transpose(0, 2, 1))):
             raise ValueError("Invalid calibration precision or strength")
@@ -59,7 +59,7 @@ class CalibrationSession:
         self.model = model
         width = len(model.base.mean) + 1
         self.gram = np.zeros((width, width))
-        self.cross = np.zeros((width, len(FINGERS)))
+        self.cross = np.zeros((width, len(model.base.bias)))
         self.used = self.skipped = 0
         self.stream = EMGStream(len(model.base.electrodes))
         self._last_end = self._last_feature = None
@@ -74,7 +74,7 @@ class CalibrationSession:
         z = (x - base.mean) / base.scale
         design = np.column_stack((z, np.ones(len(x))))
         self.gram += design.T @ design
-        self.cross += design.T @ (y - (z @ base.weights + base.bias))
+        self.cross += design.T @ (base.targets(y) - (z @ base.weights + base.bias))
         self.used += len(y)
 
     def push(self, raw, first_sample, force_samples=(), force_v=()):

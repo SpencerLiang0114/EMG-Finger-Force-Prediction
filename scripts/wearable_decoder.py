@@ -16,6 +16,7 @@ ELECTRODES = tuple(f"{grid}-{r}-{c}" for grid in GRIDS for r in (3, 6) for c in 
 DENSE_ELECTRODES = tuple(f"{grid}-{r}-{c}" for grid in GRIDS for r in range(8, 0, -1)
                          for c in range(8, 0, -1))
 FORMAT = "hyser-raw-rms-3-6-12-v1"
+DIRECTIONAL_FORMAT = "hyser-raw-rms-3-6-12-flex-ext-v1"
 
 # HySER was recorded on 50 Hz mains. Retain the causal filter state for every electrode.
 SOS = np.vstack([signal.butter(4, (20, 450), btype="bandpass", fs=EMG_HZ, output="sos"),
@@ -94,9 +95,20 @@ class ForceDecoder:
     weights: np.ndarray
     bias: np.ndarray
     penalty: float
+    directional: bool = False
+
+    def targets(self, measured):
+        """Voltage targets for each head. HySER flexion is negative and extension is positive."""
+        if self.directional:
+            return np.concatenate((np.maximum(-measured, 0), np.maximum(measured, 0)), axis=-1)
+        return measured
 
     def predict(self, features):
-        return ((features - self.mean) / self.scale) @ self.weights + self.bias
+        output = ((features - self.mean) / self.scale) @ self.weights + self.bias
+        if self.directional:
+            flexion, extension = np.split(np.maximum(output, 0), 2, axis=-1)
+            return extension - flexion
+        return output
 
     def calibrated(self, features, measured):
         """Fit an anchored ridge update on aligned calibration pairs. Preserve the population model."""
@@ -104,14 +116,15 @@ class ForceDecoder:
         if not len(x) or measured.shape != (len(x), len(FINGERS)):
             raise ValueError("Expected one five-force measurement for each calibration history")
         design = np.column_stack((x, np.ones(len(x))))
-        residual = measured - (x @ self.weights + self.bias)
+        residual = self.targets(measured) - (x @ self.weights + self.bias)
         gram = design.T @ design
         gram.flat[::len(gram) + 1] += self.penalty
         delta = linalg.solve(gram, design.T @ residual, assume_a="pos")
         return replace(self, weights=self.weights + delta[:-1], bias=self.bias + delta[-1])
 
     def arrays(self):
-        return dict(format=FORMAT, electrodes=self.electrodes, fingers=FINGERS, mean=self.mean,
+        return dict(format=DIRECTIONAL_FORMAT if self.directional else FORMAT,
+                    electrodes=self.electrodes, fingers=FINGERS, mean=self.mean,
                     scale=self.scale, weights=self.weights, bias=self.bias, penalty=self.penalty)
 
     def save(self, path):
@@ -124,15 +137,17 @@ class ForceDecoder:
 
     @classmethod
     def from_arrays(cls, data):
-        if str(data["format"]) != FORMAT or tuple(data["fingers"]) != FINGERS:
+        layout = str(data["format"])
+        if layout not in (FORMAT, DIRECTIONAL_FORMAT) or tuple(data["fingers"]) != FINGERS:
             raise ValueError("Incompatible decoder format or finger order")
         names = tuple(data["electrodes"].tolist())
         model = cls(names, data["mean"], data["scale"], data["weights"], data["bias"],
-                    float(data["penalty"]))
+                    float(data["penalty"]), directional=layout == DIRECTIONAL_FORMAT)
         width = 3 * len(names)
+        outputs = len(FINGERS) * (2 if model.directional else 1)
         if (not names or len(set(names)) != len(names) or model.mean.shape != (width,) or
-                model.scale.shape != (width,) or model.weights.shape != (width, len(FINGERS)) or
-                model.bias.shape != (len(FINGERS),) or np.any(model.scale <= 0) or model.penalty <= 0 or
+                model.scale.shape != (width,) or model.weights.shape != (width, outputs) or
+                model.bias.shape != (outputs,) or np.any(model.scale <= 0) or model.penalty <= 0 or
                 not all(np.isfinite(a).all() for a in (model.mean, model.scale, model.weights,
                                                        model.bias, model.penalty))):
             raise ValueError("Invalid decoder dimensions, scaling or coefficients")

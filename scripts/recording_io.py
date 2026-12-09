@@ -29,20 +29,24 @@ def read_volts(path, hz, channels, *, names=None, start=0, stop=None):
 
 
 def read_measurements(path):
-    samples, volts = [], []
     with path.open(newline="") as stream:
-        reader = csv.DictReader(stream)
-        expected = ("emg_sample", *FORCE_COLUMNS)
-        if sorted(reader.fieldnames or ()) != sorted(expected):
-            raise ValueError(f"Expected CSV columns {', '.join(expected)}")
-        for row in reader:
-            try:
-                if None in row:
-                    raise ValueError("extra field")
-                samples.append(int(row["emg_sample"]))
-                volts.append([float(row[k]) for k in FORCE_COLUMNS])
-            except (TypeError, ValueError) as exc:
-                raise ValueError(f"Invalid force measurement on line {reader.line_num}") from exc
+        return parse_measurements(stream)
+
+
+def parse_measurements(stream):
+    samples, volts = [], []
+    reader = csv.DictReader(stream)
+    expected = ("emg_sample", *FORCE_COLUMNS)
+    if sorted(reader.fieldnames or ()) != sorted(expected):
+        raise ValueError(f"Expected CSV columns {', '.join(expected)}")
+    for row in reader:
+        try:
+            if None in row:
+                raise ValueError("extra field")
+            samples.append(int(row["emg_sample"]))
+            volts.append([float(row[k]) for k in FORCE_COLUMNS])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid force measurement on line {reader.line_num}") from exc
     if not samples:
         raise ValueError("No force measurements in CSV")
     return validate_measurements(samples, volts)

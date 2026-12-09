@@ -37,6 +37,8 @@ Ordinary ridge achieved the lowest average error on both test days. The reported
 
 ## Calibration interface
 
+This study uses the signed calibrator at `results/sparse_calibration/calibrator.npz`. The [directional calibrator](directional_calibration.md) accepts the same inputs. Pass the signed artifact with `--model` to reproduce the results below.
+
 The command accepts a raw WFDB EMG record and a sparse force CSV. Each CSV row holds a nonnegative integer EMG sample index and five measured transducer voltages. Timestamps must increase strictly. Electrode names, order, rate and units are checked against the model. The included file contains actual readings from participant 18, session 1, trial 1, sampled on the 2,048 Hz EMG clock. [Measurement CSV](../results/sparse_calibration/subject18_s1_t1_5hz.csv) · [Runnable command](../README.md#fit-a-personal-model)
 
 ```text

@@ -33,7 +33,7 @@ flowchart TB
 
 The acquisition adapter resolves electrode names, gain and units from the WFDB header. The array-based runtime needs NumPy and SciPy. Each wearer gets independent packet state and calibration statistics. Training, the calibration CLI and inference use the same causal features. A gap restarts the filter and window history. [Acquisition adapter](../scripts/recording_io.py) · [Decoder](../scripts/wearable_decoder.py) · [Calibration session](../scripts/sparse_calibration.py)
 
-Two artifacts cross the training and deployment boundary. The 99.8 KiB calibration model contains the population weights, feature scales, coefficient prior and its selected strength. Fitting a profile incorporates the wearer’s measurements into five linear outputs. The resulting 5.2 KiB decoder can run alone. Independent scoring trials supply force and MVC references only for evaluation. [Training and scoring](../scripts/evaluate_sparse_calibration.py) · [Calibration experiment](sparse_calibration.md)
+Two artifacts cross the training and deployment boundary. The calibration model contains the population weights, feature scales, coefficient priors and the selected strength. Fitting a profile incorporates the wearer’s measurements into a standalone decoder. The signed version exports five linear outputs in 5.2 KiB. The directional version exports ten linear outputs in 7.1 KiB and combines them into five signed predictions. Independent scoring trials supply force and MVC references for evaluation. [Sparse calibration](sparse_calibration.md) · [Directional calibration](directional_calibration.md)
 
 ## Experiment A · Within-subject benchmark
 

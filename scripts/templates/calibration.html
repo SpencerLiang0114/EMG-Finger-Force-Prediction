@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finger force replay · EMGForce</title>
+<style>
+:root { color-scheme:light; font-family:"Barlow","Avenir Next",Arial,sans-serif; color:#172e3b; background:#f4f8fa; }
+* { box-sizing:border-box; }
+body { margin:0; }
+main { max-width:1180px; margin:0 auto; padding:36px clamp(16px,4vw,54px) 50px; }
+header { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; padding-bottom:22px; }
+h1,h2,p { margin:0; }
+h1 { font-size:clamp(32px,4vw,46px); line-height:1.15; letter-spacing:-.045em; }
+header p, .count { color:#4d6572; font-size:.91rem; }
+h2 { font-size:1.12rem; font-weight:650; }
+form { display:flex; align-items:center; flex-wrap:wrap; gap:14px; background:#e4eef2; padding:14px 20px; border-radius:8px; }
+label,summary { font-weight:600; font-size:.92rem; }
+button,select,textarea,input { font:inherit; }
+button,select { padding:7px 12px; border:1px solid #8a9da6; color:inherit; background:#fff; border-radius:5px; }
+button,select,summary,input[type=range] { cursor:pointer; }
+form button { background:#164c60; color:white; border-color:#164c60; }
+:focus-visible { outline:3px solid #227ac2; outline-offset:3px; }
+details { flex:1; min-width:160px; }
+details[open] { flex-basis:100%; order:2; }
+textarea { display:block; width:100%; margin-top:10px; padding:8px; font:13px/1.55 ui-monospace,monospace; }
+.alert { padding:16px 0; color:#a32d1a; }
+.panel { margin:20px 0; padding:20px; background:white; border-radius:8px; box-shadow:0 1px 4px #163a4c13; }
+.chartbar,.playback { display:flex; align-items:center; gap:10px; }
+.chartbar { justify-content:space-between; flex-wrap:wrap; }
+#plot { width:100%; height:clamp(300px,38vh,445px); }
+.playback { padding-top:4px; }
+.playback button { min-width:70px; }
+input[type=range] { flex:1; min-width:0; accent-color:#126b71; }
+output,td { font-variant-numeric:tabular-nums; }
+output { min-width:60px; text-align:right; }
+table { border-collapse:collapse; width:100%; font-size:.93rem; }
+caption { text-align:left; font-weight:650; font-size:1.1rem; padding:0 0 10px; }
+td,th { padding:6px 10px; text-align:right; }
+td:first-child,th:first-child { text-align:left; }
+thead { color:#405967; }
+tbody tr:nth-child(odd) { background:#e9f0f3; }
+tfoot { border-top:1px solid #92a7af; font-weight:bold; }
+.cohort { margin-top:18px; }
+.cohort table { margin-top:12px; }
+@media(max-width:560px) { main{padding-top:20px} .panel{padding:12px} form{gap:8px;padding:10px} td,th{padding:6px 3px;font-size:.82rem} .chartbar{gap:6px} }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Finger force replay</h1><p>HySER participant 18 · Day 1</p></header>
+<form method="post">
+<label for="seconds">Trial 1 calibration</label>
+<select id="seconds" name="seconds">{% for n in [5,25] %}<option value="{{n}}" {% if n==seconds %}selected{% endif %}>{{n}} seconds</option>{% endfor %}</select>
+<button type="submit">Refit models</button>
+<details {% if error %}open{% endif %}><summary>Edit fingertip readings</summary>
+<label for="readings">EMG sample and five force readings in volts</label>
+<textarea id="readings" name="readings" rows="7" spellcheck="false">{{readings}}</textarea></details>
+{% if result %}<span class="count">{{result.paired}} of {{result.readings}} readings paired with EMG</span>{% endif %}
+</form>
+{% if error %}<p class="alert" role="alert">{{error}}</p>{% endif %}
+{% if result %}
+<section class="panel" aria-labelledby="trial">
+<div class="chartbar"><h2 id="trial">Held-out trial 2</h2><label>Finger
+<select id="finger">{% for finger, values in result.scores %}<option value="{{loop.index0}}">{{finger|title}}</option>{% endfor %}</select></label></div>
+<div id="plot" role="img" aria-label="Measured and predicted signed finger force over time. Negative force is flexion."></div>
+<div class="playback"><button type="button" id="play">Play</button>
+<input type="range" id="seek" aria-label="Replay time" min="0" value="0" max="{{result.chart.time|length - 1}}"><output id="time" for="seek"></output></div>
+</section>
+<table><caption>Held-out RMSE (%MVC)</caption>
+<thead><tr><th>Finger</th><th>Directional population</th><th>Original fit</th><th>Directional fit</th></tr></thead>
+<tbody>{% for finger, values in result.scores %}<tr><th scope="row">{{finger|title}}</th>{% for v in values %}<td>{{"%.2f"|format(v)}}</td>{% endfor %}</tr>{% endfor %}</tbody>
+<tfoot><tr><th scope="row">Mean</th>{% for v in result.mean %}<td>{{"%.2f"|format(v)}}</td>{% endfor %}</tr></tfoot></table>
+<details class="cohort"><summary>25-second benchmark across 20 wearers</summary>
+<table><caption>Held-out RMSE (%MVC), 125 readings per wearer and day</caption>
+<thead><tr><th>Day</th><th>Original fit</th><th>Directional fit</th><th>Improved</th><th>Paired change [95% interval]</th></tr></thead>
+<tbody>{% for row in cohort %}<tr><th scope="row">{{row.session}}</th><td>{{"%.2f"|format(row.reference_rmse_pct_mvc|float)}}</td>
+<td>{{"%.2f"|format(row.candidate_rmse_pct_mvc|float)}}</td><td>{{row.improved}} / {{row.participants}}</td>
+<td>{{"%+.2f [%+.2f, %+.2f]"|format(row.delta_points|float, row.ci95_low|float, row.ci95_high|float)}}</td></tr>{% endfor %}</tbody></table></details>
+<script src="/plotly.min.js"></script>
+<script>
+const data = {{ result.chart|tojson }};
+const plot = document.getElementById('plot'), finger = document.getElementById('finger');
+const play = document.getElementById('play'), seek = document.getElementById('seek'), time = document.getElementById('time');
+const labels = ['Measured', 'Directional population', 'Original fit', 'Directional fit'];
+const colors = ['#263746', '#718790', '#aa5721', '#007971'];
+const dashes = ['solid', 'dot', 'dash', 'solid'];
+function series() {
+  return data.forces.map((values, i) => ({x:data.time, y:values[Number(finger.value)], name:labels[i],
+    mode:'lines', line:{color:colors[i], dash:dashes[i], width:i === 0 || i === 3 ? 2.1 : 1.4},
+    hovertemplate:'%{y:.2f}% MVC<extra>%{fullData.name}</extra>'}));
+}
+function position() {
+  const t = data.time[Number(seek.value)];
+  time.value = t.toFixed(2) + ' s';
+  seek.setAttribute('aria-valuetext', time.value);
+  return t;
+}
+const cursor = {type:'line',xref:'x',yref:'paper',x0:position(),x1:position(),y0:0,y1:1,line:{color:'#637b89',width:1}};
+Plotly.newPlot(plot, series(), {margin:{l:52,r:12,t:12,b:88}, font:{family:'Arial, sans-serif',color:'#263746'},
+  xaxis:{title:{text:'Time in trial (s)'},range:[data.time[0],data.time.at(-1)],gridcolor:'#e7eff1'},
+  yaxis:{title:{text:'Force (%MVC)'},gridcolor:'#e7eff1',zerolinecolor:'#9aaeb6'},
+  legend:{orientation:'h',x:0,y:-0.23},shapes:[cursor],hovermode:'x unified'}, {responsive:true,displayModeBar:false});
+finger.onchange = () => Plotly.restyle(plot, {y:data.forces.map(values => values[Number(finger.value)])});
+function move() { const t = position(); Plotly.relayout(plot, {'shapes[0].x0':t, 'shapes[0].x1':t}); }
+let timer;
+function pause() { clearInterval(timer); timer = undefined; play.textContent = 'Play'; }
+seek.oninput = () => { pause(); move(); };
+play.onclick = () => {
+  if (timer !== undefined) { pause(); return; }
+  if (seek.value === seek.max) seek.value = 0;
+  const start = Number(seek.value), startTime = performance.now(), dt = data.time[1] - data.time[0];
+  play.textContent = 'Pause';
+  timer = setInterval(() => {
+    seek.value = Math.min(Number(seek.max), start + Math.floor((performance.now()-startTime)/(1000*dt)));
+    move(); if (seek.value === seek.max) pause();
+  }, 75);
+};
+</script>
+{% endif %}
+</main>
+</body>
+</html>

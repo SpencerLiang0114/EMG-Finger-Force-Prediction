@@ -1,8 +1,22 @@
 # EMGForce · Five-finger force prediction from forearm EMG
 
-EMGForce estimates the signed force of each finger from 16 forearm electrodes. The decoder takes raw EMG packets and emits five transducer voltages at 51.2 Hz. A wearer can personalize it by supplying timestamped fingertip measurements. The exported personal model is 5.2 KiB. [System architecture](docs/pipeline.md#wearer-calibration-and-inference)
+EMGForce estimates five signed fingertip forces from 16 forearm electrodes at 51.2 Hz. A wearer supplies 25 seconds of timestamped force readings to fit a 7.1 KiB decoder that models flexion and extension separately. [System architecture](docs/pipeline.md#wearer-calibration-and-inference)
 
-**Calibration used 20× fewer force readings over 25 seconds.** Across 20 held-out people and 160 scoring trials, mean RMSE rose by 0.13 MVC points on day one and 0.10 on day two. The upper bounds of both paired 95% intervals were 0.28 points, within the 0.5-point margin set before evaluation. Each reading contains all five fingertip voltages. [Paired results](results/sparse_calibration/paired.csv)
+**Direction-specific calibration reduced day-two error for 19 of 20 wearers.** The original and new models received the same 125 readings from trial 1. On held-out trials, mean RMSE fell from **11.97 to 11.23% MVC** on day two, a 6.2% relative reduction (paired 95% interval for the reduction, 0.53–0.95 points). Day one fell from 11.28 to 10.89% MVC, with an interval that includes zero. [Method and controlled comparisons](docs/directional_calibration.md)
+
+## Try the calibration replay
+
+```sh
+uv run --python 3.12 scripts/replay_calibration.py
+```
+
+Open the local replay, choose a five- or 25-second window, and refit both models. You can edit participant 18’s fingertip readings and replay each finger's measured and predicted force on a separate trial. The example signals and both calibrators are bundled. [Open local replay](http://127.0.0.1:8050)
+
+![Calibration replay with editable trial-1 readings, a held-out force trace and per-finger errors](results/directional_calibration/replay.png)
+
+## Force-reading budget
+
+The original signed decoder used **20× fewer force readings over 25 seconds**. Across 20 held-out people and 160 scoring trials, mean RMSE rose by 0.13 MVC points on day one and 0.10 on day two. The upper bounds of both paired 95% intervals were 0.28 points, within the 0.5-point margin set before evaluation. Each reading contains all five fingertip voltages. [Paired results](results/sparse_calibration/paired.csv)
 
 | Calibration input | Readings | Elapsed time | Day 1 RMSE (%MVC) | Day 2 RMSE (%MVC) |
 | --- | ---: | ---: | ---: | ---: |
@@ -19,6 +33,7 @@ From the repository root, use Bash, `curl`, `shasum` and `uv`. The first command
 ```sh
 bash scripts/download_hyser.sh --example
 uv run --python 3.12 scripts/calibrate_wearer.py \
+  --model results/directional_calibration/calibrator.npz \
   --emg data/hyser/2.0.0/random_dataset/subject18_session1/random_raw_sample1 \
   --labels results/sparse_calibration/subject18_s1_t1_5hz.csv \
   --output /tmp/wearer.npz
@@ -28,13 +43,14 @@ To supply your own measurements, use the same CSV columns and timestamp each rea
 
 ## Run a held-out prediction
 
-The continuous-label baseline uses the same example download. It fits a profile on participant 18’s first trial, processes trial 2 in 40-sample packets, and prints before/after RMSE and MAE for every finger.
+Replay the exported directional profile on participant 18’s second trial in 40-sample packets and print before/after RMSE and MAE for every finger.
 
 ```sh
-uv run --python 3.12 scripts/predict_wearable.py
+uv run --python 3.12 scripts/predict_wearable.py \
+  --model results/directional_calibration/calibrator.npz --profile /tmp/wearer.npz
 ```
 
-Use `--seconds 5` to try the shorter calibration, `--trace /tmp/forces.csv` to export measured and predicted forces, or `--save-profile /tmp/wearer.npz` to save the fitted decoder. The default is 25 seconds. [Saved trace](results/wearable/example.csv) · [Streaming and calibration API](docs/wearable.md#using-the-decoder)
+Use `--trace /tmp/forces.csv` to export measured and predicted forces. Running the script without arguments reproduces the continuous-label signed baseline below, with 25 seconds of calibration. Use `--seconds 5` for its shorter fit. [Baseline trace](results/wearable/example.csv) · [Streaming and calibration API](docs/wearable.md#using-the-decoder)
 
 ![Measured and predicted force for each finger on participant 18’s held-out trial, alongside the change in error for every held-out participant on both days](results/wearable/calibration.png)
 
@@ -57,6 +73,7 @@ Download the raw Random recordings and MVC references for both days. The sparse-
 
 ```sh
 bash scripts/download_hyser.sh --wearable
+uv run --python 3.12 scripts/evaluate_directional_calibration.py
 uv run --python 3.12 scripts/evaluate_sparse_calibration.py
 uv run --python 3.12 scripts/report_sparse_calibration.py
 ```
@@ -83,7 +100,7 @@ The research pipeline also compares new-user FIR, ridge, Mamba and Transformer m
 
 ## Tests
 
-Run after the example download to include both raw-record integration tests. The suite covers packet timing, gaps, sparse-label alignment, independent calibration solves, fold membership, legacy score parity and reconstruction of the paired comparisons.
+Run after the example download to include the raw-record integration tests. The suite covers packet timing, gaps, sparse-label alignment, independent calibration solves, fold membership, legacy score parity and reconstruction of the paired comparisons.
 
 ```sh
 PYTHONPATH=scripts uv run --python 3.12 --with numpy==2.3.5 --with scipy==1.15.3 \
