@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="704" viewBox="0 0 384 704" role="img" aria-labelledby="title desc">
+  <title id="title">Causal Transformer for five-finger force</title>
+  <desc id="desc">Project the 21 input blocks from 200 to 64 features and add learned positions. Each of two pre-normalized encoder layers applies four-head causal self-attention with query, key and value projections and an output projection, then a 64–128–64 GELU feedforward network. Each sublayer has a residual connection. Select the final token, normalize, project to five standardized targets and restore each finger's training-set force scale.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#46665f"/></marker>
+    <style>
+      text{font-family:Arial,sans-serif;font-size:14px;text-anchor:middle;fill:#182d49}
+      .label{font-size:13px;fill:#3f605a}.edge{fill:none;stroke:#46665f;stroke-width:1.5;marker-end:url(#arrow)}
+      .op{fill:white;stroke:#83aaa0}.learn{fill:#def0e9;stroke:#679b8d}
+      .joint{fill:white;stroke:#528173;stroke-width:1.5}.plus{font-size:17px}
+    </style>
+  </defs>
+  <rect width="384" height="704" fill="white"/>
+  <text x="115" y="20" font-weight="bold">21 EMG blocks</text>
+  <text x="115" y="40" class="label">200 PCA features each</text>
+  <path class="edge" d="M115 46v16"/>
+  <rect class="learn" x="24" y="64" width="182" height="32" rx="5"/>
+  <text x="115" y="85">Linear · 200 → 64</text>
+  <rect class="learn" x="223" y="64" width="148" height="32" rx="5"/>
+  <text x="297" y="84" font-size="13">Learned positions</text>
+  <path class="edge" d="M115 96v22h60"/><path class="edge" d="M297 96v22H204"/>
+  <circle cx="190" cy="118" r="12" class="joint"/><text x="190" y="124" class="plus">+</text>
+  <rect x="8" y="147" width="368" height="418" rx="9" fill="#f5faf8" stroke="#8cafa5" stroke-dasharray="5 4"/>
+  <text x="72" y="168" font-weight="bold">Encoder × 2</text>
+  <path class="edge" d="M190 130v46"/>
+  <rect class="op" x="112" y="178" width="156" height="27" rx="4"/><text x="190" y="196">LayerNorm</text>
+  <rect x="29" y="220" width="302" height="177" rx="6" fill="#e7f3ed" stroke="#83aaa0"/>
+  <text x="133" y="241" class="label">4 heads × 16</text>
+  <path class="edge" d="M190 205v43"/><path class="edge" d="M190 213H76v35"/><path class="edge" d="M190 213h86v35"/>
+  <rect class="op" x="45" y="250" width="62" height="25" rx="4"/><text x="76" y="267">Query</text>
+  <rect class="op" x="159" y="250" width="62" height="25" rx="4"/><text x="190" y="267">Key</text>
+  <rect class="op" x="245" y="250" width="62" height="25" rx="4"/><text x="276" y="267">Value</text>
+  <path class="edge" d="M76 275v20"/><path class="edge" d="M190 275v20"/>
+  <rect class="learn" x="37" y="297" width="198" height="42" rx="4"/>
+  <text x="136" y="315">QKᵀ / √16 + causal mask</text>
+  <text x="136" y="332" class="label">Softmax over past and current</text>
+  <path class="edge" d="M235 318h25"/><path class="edge" d="M276 275v27"/>
+  <circle cx="276" cy="318" r="13" class="joint"/><text x="276" y="324" class="plus">×</text>
+  <path class="edge" d="M276 331v22"/>
+  <rect class="learn" x="57" y="355" width="249" height="30" rx="4"/>
+  <text x="182" y="375">Join heads → Linear · 64 → 64</text>
+  <path class="edge" d="M190 385v22"/><path class="edge" d="M190 156h156v265H205"/>
+  <circle cx="190" cy="156" r="2.6" fill="#46665f"/>
+  <g transform="translate(0 90)">
+  <circle cx="190" cy="331" r="12" class="joint"/><text x="190" y="337" class="plus">+</text>
+  <path class="edge" d="M190 343v17"/>
+  <rect class="op" x="112" y="362" width="156" height="27" rx="4"/><text x="190" y="380">LayerNorm</text>
+  <rect class="learn" x="22" y="407" width="120" height="27" rx="4"/><text x="82" y="425">Linear · 64 → 128</text>
+  <rect class="op" x="160" y="407" width="60" height="27" rx="4"/><text x="190" y="425">GELU</text>
+  <rect class="learn" x="239" y="407" width="123" height="27" rx="4"/><text x="300" y="425">Linear · 128 → 64</text>
+  <path class="edge" d="M190 389v8H82v9"/><path class="edge" d="M142 420h16"/><path class="edge" d="M220 420h17"/>
+  <path class="edge" d="M300 434v21h-95"/><path class="edge" d="M190 352H16v103h159"/>
+  <circle cx="190" cy="352" r="2.6" fill="#46665f"/>
+  <circle cx="190" cy="455" r="12" class="joint"/><text x="190" y="461" class="plus">+</text>
+  <path class="edge" d="M190 467v14H59v13"/>
+  <rect class="op" x="10" y="496" width="98" height="32" rx="4"/><text x="59" y="517">Last token</text>
+  <rect class="op" x="129" y="496" width="99" height="32" rx="4"/><text x="178" y="517">LayerNorm</text>
+  <rect class="learn" x="249" y="496" width="125" height="32" rx="4"/><text x="312" y="517">Linear · 64 → 5</text>
+  <path class="edge" d="M108 512h19"/><path class="edge" d="M228 512h19"/>
+  <path class="edge" d="M312 528v15H190v23"/><text x="111" y="553" class="label">ŷ × train SD + mean</text>
+  <rect x="42" y="568" width="300" height="36" rx="5" fill="#176655"/>
+  <text x="192" y="591" style="fill:white;font-weight:bold">Five signed forces · %MVC</text>
+  </g>
+</svg>

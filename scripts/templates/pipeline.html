@@ -9,9 +9,14 @@
 
   <article class="stage-panel" data-stage="acquire">
     <div class="stage-copy"><h2>Record muscle activity and force together</h2>
-      <p>Jiang and colleagues recorded 20 people on two days. In each session, participants completed five 25-second trials of the HySER Random task. With their fingertips held in supports, they pushed or pulled with freely chosen combinations of fingers while watching their measured forces.</p>
-      <p>Four forearm arrays recorded 256 surface electromyography (EMG) channels at 2,048 Hz. Five transducers recorded fingertip force at 100 Hz. Because the contractions were isometric, participants could vary force while their fingers stayed in place.</p>
-      <p>Separate maximal flexion and extension trials supplied a maximum voluntary contraction (MVC) reference for each finger, person and day.</p>
+      <h3>HySER Random task</h3>
+      <p>20 participants × 2 days × 5 trials. In each 25-second trial, participants pushed or pulled with any combination of fingers held in fixed supports.</p>
+      <h3>Paired recordings</h3>
+      <dl class="stage-facts">
+        <dt>Muscle activity</dt><dd>256 forearm electrodes at 2,048 Hz</dd>
+        <dt>Fingertip force</dt><dd>5 transducers at 100 Hz</dd>
+        <dt>Force reference</dt><dd>Maximum voluntary contraction (MVC) for each finger, direction and day</dd>
+      </dl>
       <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Jiang et al., Methods and Fig. 1</a>
       <a class="text-link" data-go="sync" href="#pipeline/sync">Align the recordings <span aria-hidden="true">→</span></a>
     </div>
@@ -25,9 +30,11 @@
 
   <article class="stage-panel" data-stage="sync" hidden>
     <div class="stage-copy"><h2>Put both signals on one clock</h2>
-      <p>A hardware trigger marked the start of each task on both recorders. Each force sample therefore has a known time relative to the EMG, even though the devices sample at different rates.</p>
-      <p><strong>Paper benchmark.</strong> Scale force by the matching finger and direction’s MVC. Apply a zero-phase 10 Hz low-pass filter, resample the force from 100 to 2,048 Hz and average it over each 40-sample EMG block. Each feature block now has one five-finger target.</p>
-      <p><strong>Sparse calibration.</strong> Read every twentieth force sample for a 5 Hz schedule. Pair its timestamp with the latest completed EMG history less than 40 samples old. This uses only the force readings the wearer supplies.</p>
+      <p>A shared hardware trigger marks time zero on both recorders.</p>
+      <h3>Paper benchmark</h3>
+      <p>Scale force to %MVC, low-pass at 10 Hz and resample to the EMG clock. Average every 40 samples for one five-finger target.</p>
+      <h3>Sparse calibration</h3>
+      <p>Take every 20th force reading (5 Hz). Pair it with the latest complete EMG window ending less than 40 samples earlier.</p>
       <a class="text-link" data-go="features" href="#pipeline/features">Build the EMG features <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Which EMG window belongs to a reading? <small>Participant 18, trial 1 · First usable reading at 0.60 s</small></figcaption>
@@ -36,59 +43,60 @@
         <span class="clock-mark clock-reading"><b>1,228</b><small>Force reading</small></span>
         <span class="clock-mark clock-next"><b>1,240</b><small>Next window</small></span>
       </div>
-      <p>The 0.60 s reading maps to EMG sample 1,228. The window ending at 1,200 is 28 samples (13.67 ms) old. Its 410 ms of EMG is already available.</p>
+      <p>The window ending at 1,200 supplies the prediction. It precedes the reading by 28 samples (13.67 ms).</p>
     </figure>
   </article>
 
   <article class="stage-panel" data-stage="features" hidden>
     <div class="stage-copy"><h2>Represent each 410 ms history</h2>
-      <p>Both benchmark models use HySER’s released EMG, filtered offline at 10–500 Hz with notches at 50 Hz and its harmonics through 400 Hz. The filters attenuate drift and mains interference.</p>
-      <p>In each 40-sample block, root mean square measures amplitude, waveform length measures variation, and zero crossings and slope sign changes describe oscillation. The two counts use a 0.4 mV threshold to suppress small noise fluctuations.</p>
-      <p>Fit the feature means, scales and principal component analysis (PCA) on the four training trials. Use those same values on the held-out trial so its signal cannot shape the representation.</p>
+      <h3>Clean the signal</h3>
+      <p>HySER’s offline filters retain 10–500 Hz and suppress 50 Hz mains interference and its harmonics through 400 Hz.</p>
+      <h3>Measure each channel</h3>
+      <dl class="stage-facts">
+        <dt>Amplitude</dt><dd>Root mean square</dd>
+        <dt>Variation</dt><dd>Waveform length</dd>
+        <dt>Oscillation</dt><dd>Zero crossings and slope sign changes with a 0.4 mV threshold</dd>
+      </dl>
       <a class="text-link" data-go="model" href="#pipeline/model">Compare the architectures <span aria-hidden="true">→</span></a>
     </div>
-    <figure class="stage-figure"><figcaption>Shared benchmark input <small>One new prediction every 19.53 ms (51.2 Hz)</small></figcaption>
+    <figure class="stage-figure"><figcaption>Shared benchmark input <small>A new 410 ms history every 19.53 ms (51.2 Hz)</small></figcaption>
       <ol class="signal-flow">
         <li><b>256 channels × 40 samples</b><small>One nonoverlapping EMG block</small></li>
         <li><b>1,024 features</b><small>Four measurements per channel</small></li>
-        <li><b>200 principal components</b><small>One standardized and projected block</small></li>
+        <li><b>200 principal components</b><small>Fit scaling and PCA on the four training trials</small></li>
         <li><b>21 × 200 values</b><small>Current block and 20 previous blocks from the same trial</small></li>
       </ol>
     </figure>
   </article>
 
   <article class="panel architecture-panel" data-stage="model" hidden>
-    <h2>How the two models read the same history</h2>
-    <figure class="architecture-figure">
-      <figcaption class="shared-input"><b>21 EMG blocks × 200 PCA features</b><span>410 ms per prediction, ordered within one trial</span></figcaption>
-      <div class="architecture-lanes">
-        <section class="model-lane"><h3>Paper model · Linear FIR</h3>
-          <ol class="architecture-flow">
-            <li><b>Flatten the history</b><span>21 blocks × 200 components → 4,200 predictors</span></li>
-            <li><b>Apply a fixed weight to each component and lag</b><span>4,200 × 5 linear coefficients, with zero intercept</span></li>
-            <li><b>Five signed force estimates</b><span>One weighted sum per finger, in %MVC</span></li>
-          </ol>
-        </section>
-        <section class="model-lane refined-lane"><h3>Refined model · Causal Transformer</h3>
-          <ol class="architecture-flow">
-            <li><b>Project each token and add its position</b><span>200 → 64 features per block, plus learned position embeddings</span></li>
-            <li><b>Causal encoder block × 2</b><span>LayerNorm → 4-head masked attention → residual add</span><span>LayerNorm → 128-wide GELU feedforward → 64 features → residual add</span></li>
-            <li><b>Read the last token</b><span>Layer normalization → linear 64 → 5 → restore forces to %MVC</span></li>
-          </ol>
-        </section>
-      </div>
-    </figure>
-    <div class="architecture-foot"><p>The FIR learns one set of lag weights. Attention can weight earlier blocks differently for each input history. The causal mask restricts each token to its current and earlier blocks. Both models use the same offline-filtered benchmark inputs.</p>
-      <a class="text-link" data-go="design" href="#pipeline/design">Examine the training folds <span aria-hidden="true">→</span></a>
+    <h2>Two decoders, one EMG history</h2>
+    <div class="model-figures">
+      <figure>
+        <h3>Linear FIR</h3>
+        <img src="{{ url_for('static', filename='linear-fir.svg') }}" width="384" height="438"
+             alt="Each of 21 EMG blocks multiplies its own 200-by-5 weight matrix. Summing the contributions gives five finger forces with zero intercept.">
+        <figcaption>The paper’s finite impulse response model learns a fixed weight for each feature, lag and finger. Its 21 lag matrices form one 4,200 × 5 linear map.</figcaption>
+      </figure>
+      <figure>
+        <h3>Causal Transformer</h3>
+        <img src="{{ url_for('static', filename='causal-transformer.svg') }}" width="384" height="704"
+             alt="Projected blocks plus learned positions pass through two encoder layers. Each has pre-normalized four-head masked attention and a 64–128–64 GELU network, each with a residual path. The last token is normalized, mapped to five outputs and rescaled to %MVC.">
+        <figcaption>Each block attends to itself and earlier blocks. The bypass arrows carry the input to each residual addition (+). Training uses 0.1 dropout.</figcaption>
+      </figure>
     </div>
+    <a class="text-link" data-go="design" href="#pipeline/design">Examine the training folds <span aria-hidden="true">→</span></a>
   </article>
 
   <article class="stage-panel" data-stage="design" hidden>
     <div class="stage-copy"><h2>Train on four trials and predict the fifth</h2>
-      <p>Within each person and day, rotate the test trial through all five recordings. Holding out whole trials keeps adjacent, overlapping histories together. Fit the feature scales, PCA and decoder weights anew in each fold.</p>
-      <p><strong>Paper FIR.</strong> Solve least squares on 4,240 training histories. Keep singular values above 5% of the largest to stabilize the fit when predictors are highly correlated.</p>
-      <p><strong>Refined Transformer.</strong> Standardize force targets on the training trials and minimize mean squared error with AdamW for 15 fixed epochs. Use the final weights to predict the fifth trial.</p>
-      <details><summary>Scoring and control models</summary><p>Trim 100 blocks at each trial boundary for filter transients, then require 21 consecutive blocks. Score the same 1,060 timestamps per test trial for all models. Ridge FIR reached 8.18% MVC and Mamba reached 9.10% MVC, compared with 8.57% for the reproduced FIR and 7.41% for the Transformer.</p></details>
+      <p>Hold out one whole recording so overlapping EMG windows stay in the same fold. Refit scaling, PCA and model weights for each split.</p>
+      <h3>Fit the decoders</h3>
+      <dl class="stage-facts">
+        <dt>Linear FIR</dt><dd>Least squares on 4,240 histories. Retain singular values above 5% of the largest.</dd>
+        <dt>Transformer</dt><dd>Standardize force on the training set. Fit with AdamW for 15 epochs, minimizing mean squared error.</dd>
+      </dl>
+      <details><summary>Scoring and control models</summary><p>Trim 100 blocks from each end and require a full 21-block history. All models score the same 1,060 timestamps per test trial.</p><p>Mean RMSE (%MVC) · FIR 8.57 · Ridge FIR 8.18 · Mamba 9.10 · Transformer 7.41.</p></details>
       <a class="text-link" data-go="wearable" href="#pipeline/wearable">Adapt to a new wearer <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Five folds for one participant and day <small>Each column is a complete 25-second recording.</small></figcaption>
@@ -102,10 +110,13 @@
 
   <article class="stage-panel" data-stage="wearable" hidden>
     <div class="stage-copy"><h2>Predict force for a new wearer</h2>
-      <p>The wearable experiment asks how much personal data a new wearer needs. Four electrodes from each forearm grid cut the raw channel count from 256 to 16. A causal 20–450 Hz bandpass and 50 Hz harmonic notches process packets as they arrive.</p>
-      <p>Compute RMS for each 40-sample block. Average the oldest 12, next 6 and latest 3 blocks separately. The 48 resulting features distinguish a recent burst from sustained activity. Training participants supply the feature scales and population weights.</p>
-      <p>Each signed voltage supplies a flexion target, max(−y, 0), and an extension target, max(y, 0). Both heads see every electrode. A fourfold ridge penalty on weights from the opposite muscle group favors the corresponding forearm muscles.</p>
-      <details><summary>Population training and model selection</summary><p>The cohort study uses five participant-grouped folds. Twelve people train the models, four select regularization by voltage RMSE, and four supply the held-out evaluation. Only day one enters training and selection. For the interactive example, people 01–14 train, 15–17 select settings, and participant 18 supplies the replay.</p></details>
+      <h3>Streaming input</h3>
+      <p>Use four electrodes per array. Apply a causal 20–450 Hz bandpass and 50 Hz harmonic notches as packets arrive.</p>
+      <h3>Summarize the last 410 ms</h3>
+      <p>Compute RMS every 40 samples. Average it within three intervals for each electrode.</p>
+      <div class="history-intervals" aria-label="Oldest 12 blocks, middle 6 blocks, newest 3 blocks"><span>12</span><span>6</span><span>3</span></div>
+      <div class="history-labels"><span>Oldest blocks</span><span>Newest</span></div>
+      <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 18 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>
       <a class="text-link" data-go="calibration" href="#calibration">Fit the wearer on trial 1 <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Two wearable decoders <small>Same 16 electrodes and 48 standardized RMS features</small></figcaption>
@@ -115,7 +126,7 @@
           <li><b>Signed voltage</b><small>Negative flexion, positive extension</small></li>
         </ol></div>
         <div><h3>Directional refinement</h3><ol class="signal-flow">
-          <li><b>10 linear outputs</b><small>Five flexion and five extension heads</small></li>
+          <li><b>10 linear outputs</b><small>Flexion max(−y, 0), extension max(y, 0)</small></li>
           <li><b>Clip each output at zero</b><small>Keep both estimated magnitudes nonnegative</small></li>
           <li><b>Extension − flexion</b><small>Five signed voltages</small></li>
         </ol></div>

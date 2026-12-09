@@ -31,29 +31,19 @@ Each training fold supplies its own feature means, standard deviations and 200 p
 
 ### Model architectures
 
-```mermaid
-flowchart TB
-    H["21 EMG blocks × 200 PCA features"]
-    subgraph FIR["Jiang et al. · Finite impulse response model"]
-        direction TB
-        F1["Flatten to 4,200 component–lag values"] --> F2["Linear map from 4,200 to 5 with zero intercept"]
-        F2 --> F3["Five signed finger forces in %MVC"]
-    end
-    subgraph TR["Refinement · Causal Transformer"]
-        direction TB
-        T1["Project each token from 200 to 64 and add learned positions"]
-        subgraph BLOCK["Encoder block × 2"]
-            T2["LayerNorm → 4-head masked attention → residual add"]
-            T2 --> T3["LayerNorm → 128-wide GELU feedforward → 64 features → residual add"]
-        end
-        T1 --> T2
-        T3 --> T4["Last token → LayerNorm → linear 64 → 5 → restore %MVC scale"]
-    end
-    H --> F1
-    H --> T1
-```
+Both models read 21 blocks of 200 PCA features and predict five signed fingertip forces in %MVC.
 
-The FIR learns a fixed weight for each lag and component in each finger’s output. The Transformer retains token order and can vary the attention paid to earlier activity with each input history. Both see the same recorded inputs and predict the same five signed forces. Each Transformer block uses residual connections and dropout 0.1. [Published architecture, Eq. 1](https://doi.org/10.1109/TNSRE.2021.3082551) · [Implemented Transformer](../scripts/sequence_models.py)
+#### Linear FIR
+
+![Each lag contributes its 200 PCA features multiplied by a learned 200 × 5 weight matrix. Summing across all 21 lags gives five forces.](../scripts/static/linear-fir.svg)
+
+The 21 lag matrices form a single 4,200 × 5 linear map with zero intercept. [Published architecture, Eq. 1](https://doi.org/10.1109/TNSRE.2021.3082551) · [FIR implementation](../scripts/reproduce_random.py)
+
+#### Causal Transformer
+
+![Two pre-normalized encoders apply four-head causal self-attention and a GELU feedforward network with residual connections. A linear head reads the last token and restores each finger’s force scale.](../scripts/static/causal-transformer.svg)
+
+Attention weights depend on the current history. The mask limits each token to its own and earlier blocks. Training uses 0.1 dropout. [Transformer implementation](../scripts/sequence_models.py)
 
 ### Model training and evaluation
 

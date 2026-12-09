@@ -148,7 +148,14 @@ td:first-child,th:first-child{text-align:left}
 .stage-copy{padding:clamp(24px,3.6vw,52px)}
 .stage-copy h2{font-size:clamp(24px,2.7vw,38px);letter-spacing:-.05em;max-width:17em}
 .stage-copy p,.stage-figure p,.method-note p{font-size:15px;line-height:1.65}
-.stage-copy p{margin:16px 0}
+.stage-copy p{margin:6px 0 14px}
+.stage-copy h3{margin:21px 0 4px;font-size:16px}
+.stage-facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:10px 0 16px;font-size:14px}
+.stage-facts dt{font-weight:600}.stage-facts dd{color:var(--muted)}
+.history-intervals,.history-labels{display:flex;max-width:340px}
+.history-intervals{display:grid;grid-template-columns:12fr 6fr 3fr;gap:2px;text-align:center;color:white}
+.history-intervals span{background:#426380;padding:5px 0}.history-intervals span:nth-child(2){background:#28736b}.history-intervals span:last-child{background:#176655}
+.history-labels{justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px}
 .text-link{display:inline-flex;align-items:center;gap:8px;margin-top:7px}
 .stage-figure{padding:clamp(24px,3vw,42px);background:var(--chart);color:white;display:flex;flex-direction:column;justify-content:center}
 .stage-figure figcaption{font-weight:600;font-size:19px;letter-spacing:-.025em}
@@ -169,29 +176,21 @@ td:first-child,th:first-child{text-align:left}
 .clock-mark b,.clock-mark small{position:absolute;left:0;transform:translateX(-50%);text-align:center;white-space:nowrap}
 .clock-mark b{top:13px;font-size:17px;font-variant-numeric:tabular-nums}.clock-mark small{top:35px}
 .clock-reading b{top:auto;bottom:13px}.clock-reading small{top:auto;bottom:35px;color:var(--signal)}
-.signal-flow,.architecture-flow{list-style:none;margin:18px 0 0;padding:0}
-.signal-flow li,.architecture-flow li{position:relative;border:1px solid #617d99;border-radius:6px;padding:9px 14px}
-.signal-flow li+li,.architecture-flow li+li{margin-top:17px}
-.signal-flow li+li::before,.architecture-flow li+li::before{content:"";position:absolute;left:50%;bottom:100%;height:17px;border-left:1px solid #829eb5}
-.signal-flow li+li::after,.architecture-flow li+li::after{content:"";position:absolute;left:calc(50% - 3px);bottom:calc(100% + 2px);width:6px;height:6px;border:solid #829eb5;border-width:0 1px 1px 0;transform:rotate(45deg)}
-.signal-flow b,.architecture-flow b{display:block;font-size:15px;font-weight:650}
+.signal-flow{list-style:none;margin:18px 0 0;padding:0}
+.signal-flow li{position:relative;border:1px solid #617d99;border-radius:6px;padding:9px 14px}
+.signal-flow li+li{margin-top:17px}
+.signal-flow li+li::before{content:"";position:absolute;left:50%;bottom:100%;height:17px;border-left:1px solid #829eb5}
+.signal-flow li+li::after{content:"";position:absolute;left:calc(50% - 3px);bottom:calc(100% + 2px);width:6px;height:6px;border:solid #829eb5;border-width:0 1px 1px 0;transform:rotate(45deg)}
+.signal-flow b{display:block;font-size:15px;font-weight:650}
 .signal-flow li:last-child{border-color:#68ab9c}.signal-flow li:last-child b{color:var(--signal)}
 .architecture-panel{padding:clamp(22px,2.6vw,36px)}
 .architecture-panel>h2{font-size:clamp(23px,2.4vw,33px);letter-spacing:-.045em}
-.shared-input{position:relative;display:grid;justify-content:center;text-align:center;margin:20px auto 0;padding:10px 18px;width:fit-content;max-width:100%;border-radius:6px;background:var(--chart);color:white}
-.shared-input span,.architecture-flow span{font-size:13px}
-.shared-input span{color:#cedfea}
-.shared-input::after{content:"";position:absolute;top:100%;left:50%;height:12px;border-left:1px solid #839cb3}
-.architecture-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;position:relative;padding-top:26px}
-.architecture-lanes::before{content:"";position:absolute;top:12px;left:calc(25% - 6.5px);right:calc(25% - 6.5px);height:13px;border:solid #839cb3;border-width:1px 1px 0}
-.model-lane h3{font-size:17px;font-weight:650;line-height:1.3;text-align:center;padding:9px 6px;border-radius:5px;background:#e6eef6;color:#244f80}
-.refined-lane h3{background:#def1eb;color:var(--green)}
-.architecture-flow{margin-top:12px}
-.architecture-flow li{border-color:#c4d2df;background:#f8fafc}
-.refined-lane .architecture-flow li{border-color:#b5d4ca;background:#f5faf8}
-.architecture-flow span{display:block;color:var(--muted);margin-top:2px}
-.architecture-foot{margin-top:20px;display:flex;align-items:baseline;justify-content:space-between;gap:20px}
-.architecture-foot p{max-width:78ch;color:var(--muted);font-size:14px}.architecture-foot .text-link{flex-shrink:0}
+.model-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px);margin:22px 0}
+.model-figures figure{min-width:0}
+.model-figures h3{border-top:3px solid #6089af;padding-top:10px;font-size:20px;font-weight:650}
+.model-figures figure+figure h3{border-color:#528173}
+.model-figures img{display:block;width:100%;max-width:384px;height:auto;margin:15px auto}
+.model-figures figcaption{font-size:14px;color:var(--muted);max-width:54ch}
 .fold-table{margin:20px 0;color:#e4edf5}
 .fold-table th,.fold-table td{text-align:center;border-color:#405b74;padding:8px 2px}
 .fold-table th{color:#b9cee0}.fold-table .test-trial{color:var(--signal);background:#244e59;font-weight:650}
@@ -256,12 +255,8 @@ footer div{display:flex;gap:12px}.footer-brand{font-weight:700;color:var(--ink)}
   .guide-actions{align-self:flex-end}.stage-copy,.stage-figure{padding:24px}
   .method-note{gap:10px;padding:20px}.stage-panel .electrode-grids{max-width:300px}
   .evidence-grid .cohort-count{margin:13px 0}.cohort-count span{max-width:36ch}
-  .architecture-foot{display:block}.architecture-lanes{gap:12px}.architecture-lanes::before{left:calc(25% - 3px);right:calc(25% - 3px)}
+  .model-figures{grid-template-columns:1fr}
   #benchmark-plot{flex:none;height:245px}
-}
-@media(max-width:550px){
-  .architecture-lanes{grid-template-columns:1fr;gap:20px;padding-top:16px}
-  .architecture-lanes::before,.shared-input::after{display:none}
 }
 @media(max-width:450px){
   .mast-inner,main,footer{width:calc(100% - 28px)}.monitor,.panel{padding:15px}
