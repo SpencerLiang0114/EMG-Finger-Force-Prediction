@@ -3,11 +3,20 @@ import unittest
 import numpy as np
 from scipy import linalg
 
-from cross_user_fir import BUDGETS, calibration_prefix, fit_affine, truncated_fir
+from cross_user_fir import BUDGETS, calibration_prefix, fit_affine, metrics, truncated_fir
 from reproduce_random import EMG_HZ, FINGERS, FORCE_HZ, HISTORY, WINDOW
 
 
 class CrossUserFirTests(unittest.TestCase):
+    def test_constant_force_preserves_absolute_errors_and_marks_r2_undefined(self):
+        actual = np.column_stack((np.zeros(100), np.full(100, .1), np.arange(100.)))
+        prediction = actual + [0., 1., 0.]
+        with np.errstate(divide="raise", invalid="raise"):
+            rmse, mae, r2 = metrics(prediction, actual)
+        np.testing.assert_allclose(rmse, [0, 1, 0])
+        np.testing.assert_allclose(mae, [0, 1, 0])
+        np.testing.assert_array_equal(r2, [np.nan, np.nan, 1])
+
     def test_calibration_is_independent_of_everything_after_the_prefix(self):
         rng = np.random.default_rng(12)
         emg = rng.normal(size=(25 * EMG_HZ // WINDOW, 3))

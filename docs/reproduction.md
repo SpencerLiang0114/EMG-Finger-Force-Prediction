@@ -80,3 +80,37 @@ The v1.0.0 and v2.0.0 manifests agree on all 1,599 benchmark signal files they s
 3. **Extract and scale features.** In each 40-sample EMG window, compute channelwise RMS, waveform length (sum of absolute differences × 2,048/40), zero crossings and slope sign changes. Both count features use a 0.0004 V difference threshold. Using all windows from the four training trials, fit the mean, sample standard deviation and top 200 PCA directions. Apply those training statistics to the held-out trial. [Feature extraction](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/main_random.m) · [Fold-specific normalization](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/function/feature_normalize.m)
 4. **Fit and score the FIR.** The toolbox trims 100 feature windows at each end (1.953 s at the actual 51.2 Hz update rate). Each remaining prediction uses the current window and 20 past windows of the same trial. This leaves 1,060 scored timestamps per trial, or 4,240 training rows and 4,200 input columns per fold. Solve least squares with a singular-value cutoff of 0.05 times the largest singular value and no intercept. The Python runner solves all five right-hand sides together. [FIR training](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/function/e_sifir_trn.m) · [Python runner](../scripts/reproduce_random.py)
 5. **Aggregate like Table VII.** Compute each finger's RMSE over the 1,060 held-out predictions. Average the ten trial RMSEs per subject and finger across the two sessions. Each finger's reported mean and sample SD are across 20 subjects. The grand mean and sample SD are across the 100 subject–finger means.
+
+## Smaller exploratory download
+
+From the repository root, run the following command with Bash, `curl`, and `shasum` installed.
+
+```sh
+bash scripts/download_hyser.sh
+```
+
+The default download selects about 1.3 GB of Random-task data in `data/hyser/2.0.0/`, which Git ignores. It covers subjects **01–10**, **session 1**, and **trials 1–5**. Each trial has a preprocessed EMG record and a measured force record, each with a WFDB header (`.hea`) and signal file (`.dat`). Use `--paper` for MVC-normalized experiments. [PhysioNet Random dataset](https://physionet.org/content/hd-semg/2.0.0/random_dataset/)
+
+The downloader checks every file against the release's SHA-256 manifest. Rerunning it skips valid files and replaces missing or damaged ones. To verify the local copy offline, run this from the repository root.
+
+```sh
+(cd data/hyser/2.0.0 && shasum -a 256 --check --status SHA256SUMS.selected)
+```
+
+## Read a paired sample
+
+This example uses `uv` to read subject 01's first 250 ms of EMG and the five force measurements at 250 ms. WFDB applies the gains and offsets in each record's header.
+
+```sh
+uv run --isolated --python 3.12 --with wfdb==6.2.0 python - <<'PY'
+from pathlib import Path
+import wfdb
+
+subject = Path("data/hyser/2.0.0/random_dataset/subject01_session1")
+emg = wfdb.read_record(subject / "random_preprocess_sample1", layout="uniform", stop=512)
+force = wfdb.read_record(subject / "random_force_sample1", layout="uniform", start=25, stop=26)
+print(emg.signals.values.shape)  # (512, 256)
+for channel, value in zip(force.metadata.signals, force.signals.values[0]):
+    print(channel.name, value, channel.units)
+PY
+```

@@ -1,88 +1,67 @@
-# EMGForce · Finger force prediction from surface EMG
+# EMGForce · Five-finger force prediction from forearm EMG
 
-EMGForce estimates five simultaneous finger forces from forearm EMG. The within-subject linear FIR benchmark reached **8.5745% MVC RMSE** on 200 held-out trials, matching Jiang et al.'s published **8.57% MVC**. On three unseen participants, FIR error fell from **18.65% MVC** to **11.00% MVC** with five seconds of labeled calibration. [Table VII reproduction](docs/reproduction.md) · [Cross-user results](docs/cross_user_fir.md) · [Research plan](docs/pipeline.md)
+EMGForce estimates signed thumb, index, middle, ring and little-finger forces from raw forearm EMG. A 5.2 KiB model takes packets from 16 electrodes and emits five force estimates at 51.2 Hz. A short recording of synchronized EMG and fingertip forces personalizes the model for a new wearer.
 
-## Reproduce the paper
+Across 20 held-out participants, 25 seconds of calibration gave the 16-channel decoder **11.14% MVC RMSE on day one** and **11.87% on day two**. The matched 256-channel decoder scored **10.72%** and **10.90%**. The sparse layout uses **one-sixteenth of the raw sample bandwidth**. Both layouts use channels from the same HySER recordings. [Paired comparisons](results/wearable/paired_effects.csv) · [Experiment and failure analysis](docs/wearable.md)
 
-Run from the repository root with Bash, `curl`, `shasum` and `uv`. The full HySER v2.0.0 release is 142.8 GB uncompressed. The paper download selects **5.26 GB** and reuses files already present. It includes the preprocessed Random EMG, measured force and maximum voluntary contraction (MVC) force references for all 20 participants and both sessions. [PhysioNet release](https://physionet.org/content/hd-semg/2.0.0/)
+## Run a held-out prediction
+
+From the repository root, use Bash, `curl`, `shasum` and `uv`. The example downloads about 53 MB of signals and reuses the saved model. It fits a personal profile on participant 18’s first trial, processes trial 2 in 40-sample packets, and prints before/after RMSE and MAE for every finger.
+
+```sh
+bash scripts/download_hyser.sh --example
+uv run --python 3.12 scripts/predict_wearable.py
+```
+
+Use `--seconds 5` to try the shorter calibration, `--trace /tmp/forces.csv` to export measured and predicted forces, or `--save-profile /tmp/wearer.npz` to save the fitted decoder. The default is 25 seconds. [Saved trace](results/wearable/example.csv) · [Streaming and calibration API](docs/wearable.md#using-the-decoder)
+
+![Measured and predicted force for each finger on participant 18’s held-out trial, alongside the change in error for every held-out participant on both days](results/wearable/calibration.png)
+
+## What calibration changes
+
+Each new wearer supplies labels from trial 1. Trials 2–5 are held back for scoring. Five participant-grouped folds cover all 20 people on both days, giving 160 distinct evaluation trials. RMSE is expressed as a percentage of the finger’s maximum voluntary contraction (MVC). [Splits and selected penalties](results/wearable/selections.csv) · [Trial and finger scores](results/wearable/scores.csv)
+
+| 16-channel model | Day 1 RMSE (%MVC) | Day 2 RMSE (%MVC) |
+| --- | ---: | ---: |
+| Population model, no personal labels | 12.69 | 14.49 |
+| Five seconds from the current day | 12.92 | 14.15 |
+| 25 seconds from the current day | **11.14** | **11.87** |
+| Reuse day one’s 25-second profile | — | 14.75 |
+
+Fresh 25-second calibration beat the population model for 19 of 20 people on day one and all 20 on day two. Five seconds helped only 9 of 20 on day one. The figure includes the participant whose day-one error rose sharply and the middle finger that got worse in the example trial. [Participant analysis](docs/wearable.md#where-calibration-fails)
+
+## Reproduce the experiments
+
+For the raw-signal comparison, download the Random recordings and MVC references for both days. The runner fits both electrode layouts, selects regularization on separate validation participants and also runs the original 14/3/3 participant split. The report produces the paired uncertainty intervals and figure.
+
+```sh
+bash scripts/download_hyser.sh --wearable
+uv run --python 3.12 scripts/evaluate_wearable.py
+uv run --python 3.12 scripts/predict_wearable.py --trace results/wearable/example.csv
+uv run --python 3.12 scripts/report_wearable.py
+```
+
+### Reproduce the paper
+
+The within-person FIR reproduction reached **8.5745% MVC**, matching Jiang et al.’s **8.57%** and all 100 published participant–finger entries at their printed precision. A causal Transformer scored **7.4065%** on the same 200 held-out trials. This experiment trains on four trials from the person being tested. [Table VII reproduction](docs/reproduction.md) · [Within-person neural and ridge comparisons](docs/reproduction.md#within-subject-neural-comparison)
 
 ```sh
 bash scripts/download_hyser.sh --paper
 uv run --python 3.12 scripts/reproduce_random.py --output results/random_fir_folds.csv
-```
-
-The runner fits four trials and scores the fifth, for 200 held-out trials. To rerun just participant 01, add `--subjects 1` and choose a separate output path. To verify every input offline, run `(cd data/hyser/2.0.0 && shasum -a 256 --check --status SHA256SUMS.paper)`. The saved CSV contains RMSE, MAE and R² for each trial and finger. [Fold metrics](results/random_fir_folds.csv)
-
-On those same 200 within-subject folds, the causal Transformer scored **7.4065% MVC RMSE** and Mamba scored **9.0993% MVC**. The Transformer reduced mean error by 13.62% from FIR and improved on FIR for all 20 participants. Run the paired comparison below. [Within-subject results](docs/reproduction.md#within-subject-neural-comparison) · [Neural fold metrics](results/within_subject_models.csv)
-
-```sh
 uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
 ```
 
-Ridge FIR, tuned using only the four training trials in each fold, scored **8.1819% MVC**. The Transformer beat tuned ridge for all 20 participants. [Ridge protocol and results](docs/reproduction.md#ridge-fir-control)
+The research pipeline also compares new-user FIR, ridge, Mamba and Transformer models, context lengths, and affine, neural-head and local calibration. Each experiment includes its selection rule, scores and reproduction command. [Pipeline design](docs/pipeline.md) · [Four-model comparison](docs/cross_user_models.md) · [Context lengths](docs/context_calibration.md) · [Five-second calibration studies](docs/five_second_calibration.md)
 
-## Run the cross-user FIR
+## Tests
 
-With the paper dataset downloaded, run the session-1 experiment from the repository root.
-
-```sh
-uv run --python 3.12 scripts/cross_user_fir.py
-```
-
-Participants 01–14 train the FIR, 15–17 select the calibration penalty, and 18–20 provide the final test. Each held-out participant supplies up to 25 labeled seconds from trial 1. All calibration budgets are evaluated on trials 2–5. [Protocol and results](docs/cross_user_fir.md) · [Per-trial and per-finger metrics](results/cross_user_fir.csv)
-
-## Compare Mamba, Transformer and the FIR baselines
-
-In the 21-window comparison with affine calibration, the Transformer had the lowest zero-shot RMSE (12.81% MVC), FIR led at five labeled seconds (11.00% MVC), and Mamba led at 25 seconds (10.09% MVC). The command runs all four models, with three training seeds per neural model.
+Run after the example download to include the raw-record integration test. The suite covers packet timing, gaps, prefix isolation, calibration fits, fold membership and parity between streamed predictions and saved scores.
 
 ```sh
-uv run --python 3.12 scripts/compare_models.py
+PYTHONPATH=scripts uv run --python 3.12 --with numpy==2.3.5 --with scipy==1.15.3 \
+  --with wfdb==6.2.0 --with torch==2.8.0 --with mambapy==1.2.0 python -m unittest discover -s tests
 ```
 
-Use `--models mamba` for Mamba alone or add `--cpu-latency` to time batch-one predictions. [Model comparison](docs/cross_user_models.md) · [Per-trial scores](results/cross_user_models.csv)
+## Dataset
 
-## Compare history length and head calibration
-
-With 25 labeled seconds, refitting Mamba's final layer reduced test RMSE to **8.84% MVC** on the three held-out participants. The five-second FIR achieved **11.00% MVC**. Validation selected a 21-window Mamba and a 50-window Transformer. [Results and reproduction commands](docs/context_calibration.md) · [Saved checkpoints](results/context_models/) · [Held-out replay traces](docs/context_calibration.md#cpu-inference-and-replay)
-
-## Five-second calibration with the original Mamba head
-
-A local EMG correction around half the original Mamba output reached **10.16% MVC RMSE** on test participants 18–20, compared with **11.00%** for five-second FIR. On their second-session recordings it scored **15.21%** against **16.49%** for FIR. The fixed 0.5× gain alone scored 10.21% and 15.37%, respectively. A separate electrode-shift calibration won on validation and trailed FIR on the first test. [Protocol, controls and participant results](docs/five_second_calibration.md) · [Trial and finger scores](results/local_calibration.csv)
-
-## Get the smaller exploratory subset
-
-From the repository root, run the following command with Bash, `curl`, and `shasum` installed.
-
-```sh
-bash scripts/download_hyser.sh
-```
-
-The default download selects about 1.3 GB of Random-task data in `data/hyser/2.0.0/`, which Git ignores. It covers subjects **01–10**, **session 1**, and **trials 1–5**. Each trial has a preprocessed EMG record and a measured force record, each with a WFDB header (`.hea`) and signal file (`.dat`). Use `--paper` above for MVC-normalized experiments. [PhysioNet Random dataset](https://physionet.org/content/hd-semg/2.0.0/random_dataset/)
-
-The downloader checks every file against the release's SHA-256 manifest. Rerunning it skips valid files and replaces missing or damaged ones. To verify the local copy offline, run this from the repository root.
-
-```sh
-(cd data/hyser/2.0.0 && shasum -a 256 --check --status SHA256SUMS.selected)
-```
-
-## Read a paired sample
-
-This example uses `uv` to read subject 01's first 250 ms of EMG and the five force measurements at 250 ms. WFDB applies the gains and offsets in each record's header.
-
-```sh
-uv run --isolated --python 3.12 --with wfdb==6.2.0 python - <<'PY'
-from pathlib import Path
-import wfdb
-
-subject = Path("data/hyser/2.0.0/random_dataset/subject01_session1")
-emg = wfdb.read_record(subject / "random_preprocess_sample1", layout="uniform", stop=512)
-force = wfdb.read_record(subject / "random_force_sample1", layout="uniform", start=25, stop=26)
-print(emg.signals.values.shape)  # (512, 256)
-for channel, value in zip(force.metadata.signals, force.signals.values[0]):
-    print(channel.name, value, channel.units)
-PY
-```
-
-## Attribution
-
-Xinyu Jiang, Chenyun Dai, Xiangyu Liu, and Jiahao Fan released HySER v2.0.0 on PhysioNet in 2023 under the Open Data Commons Attribution License v1.0. The download includes the license, the authors' readme, and the equipment specifications. [Dataset DOI](https://doi.org/10.13026/hxan-pe94) · [Original research paper](https://doi.org/10.1109/TNSRE.2021.3082551) · [PhysioNet platform citation](https://doi.org/10.1038/s44360-026-00096-z)
+Xinyu Jiang, Chenyun Dai, Xiangyu Liu and Jiahao Fan released HySER v2.0.0 on PhysioNet under the Open Data Commons Attribution License v1.0. The downloader verifies every selected file against the release’s SHA-256 manifest. [Dataset and license](https://physionet.org/content/hd-semg/2.0.0/) · [Original paper](https://doi.org/10.1109/TNSRE.2021.3082551) · [PhysioNet citation](https://doi.org/10.1038/s44360-026-00096-z)

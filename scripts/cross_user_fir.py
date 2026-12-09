@@ -13,7 +13,7 @@ from scipy import linalg
 
 from reproduce_random import (
     EMG_HZ, FINGERS, FORCE_HZ, HISTORY, TRIM, WINDOW, design_matrix, emg_features,
-    force_targets, mvc_scales, pca_from_training, percent_mvc, read_volts, windowed_force,
+    force_targets, metrics, mvc_scales, pca_from_training, percent_mvc, read_volts, windowed_force,
 )
 
 
@@ -103,14 +103,6 @@ def validation_rmse(validation, training_sd, penalty):
             for base, observed, _ in trials.values():
                 errors.append(np.sqrt(np.mean((base * gain + offset - observed)**2, axis=0)))
     return float(np.mean(errors))
-
-
-def metrics(prediction, actual):
-    error = prediction - actual
-    rmse = np.sqrt(np.mean(error**2, axis=0))
-    mae = np.mean(np.abs(error), axis=0)
-    r2 = 1 - np.sum(error**2, axis=0) / np.sum((actual - actual.mean(axis=0))**2, axis=0)
-    return rmse, mae, r2
 
 
 def trial_metrics(prediction, actual_v, actual_pct, scales):

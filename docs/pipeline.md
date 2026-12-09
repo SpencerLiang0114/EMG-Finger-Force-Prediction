@@ -1,6 +1,14 @@
-# EMGForce research plan
+# EMGForce pipeline design
 
-Can a causal sequence model estimate five finger forces more accurately than a linear finite impulse response (FIR) model on a new user? How much of the error can a short, labeled calibration trial recover?
+The project answers three questions with different training and scoring contracts.
+
+| Question | EMG input | Training and evaluation | Output |
+| --- | --- | --- | --- |
+| Can we reproduce the published benchmark on a familiar person? | 256 released, preprocessed channels | Train on four trials from one person and session, score the fifth | Five signed %MVC forces |
+| How do sequence models and few-shot calibration compare on new people? | Same 256 channels | Train on participants 01–14, select on 15–17, score 18–20 | Five transducer voltages, also scored in %MVC |
+| How much accuracy does a smaller sensor layout retain across people and days? | 16 named raw electrodes, plus a matched 256-channel control | Five participant-grouped outer folds, both recording days, and the original split for comparison | Timestamped voltages from arbitrary-sized packets and a reusable personal profile |
+
+The raw decoder is the entry point for recorded-signal inference. The within-person and cross-person research models establish different reference points. [Raw decoder and operating measurements](wearable.md) · [Runnable example](../README.md#run-a-held-out-prediction)
 
 ## Experiment A · Within-subject benchmark
 
@@ -45,8 +53,8 @@ Measure calibration time from the start of trial 1 and use windows with a comple
 
 Report RMSE and MAE in volts and R² by finger and held-out participant. For each budget, calculate error reduction as `100 × (zero-shot RMSE − calibrated RMSE) / zero-shot RMSE` on the same evaluation trials. Average participants equally. Measure batch-one CPU feature extraction and model latency against the 19.53 ms update interval, with warm-up reported separately.
 
-## Replay and implementation priorities
+## From acquisition to prediction
 
-Start with the published FIR, then use the same split and features for Ridge FIR, Mamba and the Transformer. Implement shared calibration before building the replay app. The app should switch models and calibration profiles while displaying timestamped predictions and measured force on a held-out trial. CSV replay should use the same pipeline. Record which models run on CPU and keep GPU-specific Mamba dependencies optional for replay.
+The raw path decodes physical volts using the WFDB header and resolves electrodes by name. A stateful bandpass and notch bank processes each packet once. The decoder averages RMS envelopes in three trailing time ranges and applies a five-output ridge model. A gap restarts the filter and the 410 ms history requirement. Training, calibration and streaming inference use the same feature code. [Decoder](../scripts/wearable_decoder.py) · [Packet and calibration tests](../tests/test_wearable.py)
 
-The offline experiments are complete. The replay interface can now use the saved preprocessing, checkpoints, fitted calibration profiles and measured and predicted force traces. Dataset replay uses HySER's offline-filtered signals. A live hardware path requires causal preprocessing and a separate end-to-end latency measurement. [Replay artifacts and timing](context_calibration.md#cpu-inference-and-replay)
+Each personal profile is a complete decoder with its electrode order, feature scales and personalized regression coefficients. The offline prediction command can export it and write the measured, population and calibrated forces at every scored timestamp. The dense neural experiments retain their own checkpoints, PCA and historical replay traces. The CPU measurements cover replay from memory. Acquisition, transport and device power require a hardware measurement. [Raw-signal protocol](wearable.md) · [Neural replay artifacts and timing](context_calibration.md#cpu-inference-and-replay)

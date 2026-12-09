@@ -20,13 +20,17 @@ WINDOW, HISTORY, TRIM = 40, 21, 100
 THRESHOLD = 0.0004  # volts, for zero crossings and slope sign changes
 
 
-def read_volts(path, hz, channels):
-    record = wfdb.read_record(path, layout="uniform")
+def read_volts(path, hz, channels, *, names=None, stop=None):
+    record = wfdb.read_record(path, layout="uniform", channel_names=names, stop=stop)
     values = record.signals.values
     if record.metadata.fs != hz or values.shape[1] != channels:
         raise ValueError(f"Unexpected sampling rate or channel count in {path}")
-    if channels == 5 and tuple(s.name for s in record.metadata.signals) != FINGERS:
-        raise ValueError(f"Unexpected finger order in {path}")
+    signals = record.metadata.signals
+    expected = names if names is not None else (FINGERS if channels == 5 else None)
+    if expected is not None and tuple(s.name for s in signals) != tuple(expected):
+        raise ValueError(f"Unexpected channel order in {path}")
+    if any(s.units != "V" for s in signals):
+        raise ValueError(f"Expected physical volts in {path}")
     if not np.isfinite(values).all():
         raise ValueError(f"Nonfinite signal in {path}")
     return values
@@ -115,6 +119,18 @@ def trial_folds(features):
         yield test, train, pca_from_training([features[i] for i in train])
 
 
+def metrics(prediction, actual):
+    error = prediction - actual
+    rmse = np.sqrt(np.mean(error**2, axis=0))
+    mae = np.mean(np.abs(error), axis=0)
+    variance = np.sum((actual - actual.mean(axis=0))**2, axis=0)
+    # R² is undefined for a finger with constant measured force, including a perfect prediction.
+    ratio = np.full(variance.shape, np.nan)
+    np.divide(np.sum(error**2, axis=0), variance, out=ratio,
+              where=(variance > 0) & (np.ptp(actual, axis=0) > 0))
+    return rmse, mae, 1 - ratio
+
+
 def evaluate_session(root, subject, session):
     features, targets = session_trials(root, subject, session)
     for test, train, pca in trial_folds(features):
@@ -123,10 +139,7 @@ def evaluate_session(root, subject, session):
         weights, _, rank, _ = linalg.lstsq(design, observed, cond=0.05, lapack_driver="gelsd")
         prediction = design_matrix(features[test], *pca) @ weights
         actual = targets[test]
-        error = prediction - actual
-        rmse = np.sqrt(np.mean(error**2, axis=0))
-        mae = np.mean(np.abs(error), axis=0)
-        r2 = 1 - np.sum(error**2, axis=0) / np.sum((actual - actual.mean(axis=0))**2, axis=0)
+        rmse, mae, r2 = metrics(prediction, actual)
         for i, finger in enumerate(FINGERS):
             yield (subject, session, test + 1, finger, len(actual), rank, rmse[i], mae[i], r2[i])
 

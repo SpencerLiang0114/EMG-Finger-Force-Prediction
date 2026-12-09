@@ -62,12 +62,12 @@ def held_out_inputs(root, subjects, pca):
     return held_out_trials(trials, subjects, HISTORY)
 
 
-def held_out_trials(trials, subjects, context):
+def held_out_trials(trials, subjects, context, *, budgets=BUDGETS):
     inputs = {}
     for subject in subjects:
         tokens, raw = trials[subject, 1]
         calibration = histories(tokens, trim=0, context=context)
-        prefix_targets = {s: calibration_target(raw, s, context) for s in BUDGETS}
+        prefix_targets = {s: calibration_target(raw, s, context) for s in budgets}
         scoring = {}
         for trial in range(2, 6):
             tokens, raw = trials[subject, trial]

@@ -38,3 +38,25 @@ Run from the repository root with the paper dataset and saved checkpoint. The lo
 uv run --python 3.12 scripts/evaluate_local_calibration.py
 uv run --python 3.12 scripts/evaluate_spatial_calibration.py
 ```
+
+## Training a shared head for five-second calibration
+
+This variant fits a shared output head for the existing 21-window Mamba encoder (seed 17). Each of the 70 session-1 recordings from participants 01–14 takes a turn supplying five seconds of paired EMG and force. The other four recordings from that participant supply the training targets. The fit gives equal weight to squared force error before and after calibration, in per-finger standardized units.
+
+Participants 15–17 provided validation and 18–20 provided the test. Each participant supplied 236 calibration windows from the first five seconds of trial 1. Both heads were scored at the same 1,060 timestamps in each of trials 2–5. The table reports mean per-finger RMSE in %MVC, with equal weight per participant.
+
+| Starting head | Calibration penalty | Validation, 0 s | Validation, 5 s | Test, 0 s | Test, 5 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original Mamba | 100 | 14.48 | 15.23 | 13.78 | 12.97 |
+| Head trained for five seconds | 100 | 14.77 | 15.46 | 14.48 | 13.78 |
+| Original Mamba, previously selected penalty | 10 | 14.48 | 15.01 | 13.78 | 12.31 |
+
+At the matched penalty of 100, the new head increased five-second test RMSE on all three participants, by 0.64, 1.01 and 0.76 percentage points of MVC respectively. Mean test MAE also rose from 9.73 to 10.28% MVC. The original Mamba head remains the better of the two starting heads on this split. [Per-trial and per-finger scores](../results/calibration_head.csv)
+
+Run the comparison from the saved checkpoints.
+
+```sh
+uv run --python 3.12 scripts/evaluate_calibration_head.py
+```
+
+To refit the new head, run `uv run --python 3.12 scripts/train_calibration_head.py`. Load it with `load_calibration_head()` from the training script. Use the existing preprocessing and target scales for prediction. To personalize the model, use its hidden states and its own initial predictions with `fit_profile("head", observations, target_sd, penalty=100)`. [Training script](../scripts/train_calibration_head.py) · [Learned output head](../results/context_models/mamba_21_17_5s_prior.pt) · [Calibration implementation](../scripts/evaluate_context_models.py)

@@ -5,7 +5,6 @@
 """Compare frozen-encoder head and affine calibration at three causal EMG context lengths."""
 
 import argparse
-import csv
 from collections import defaultdict
 from functools import partial
 from pathlib import Path
@@ -16,8 +15,9 @@ import numpy as np
 import torch
 
 from compare_models import SEEDS, benchmark_cpu, held_out_trials, project, read_split, scored_histories
-from cross_user_fir import BUDGETS, PENALTIES, SCORED, TEST, VALIDATION, fit_affine, metrics
+from cross_user_fir import PENALTIES, SCORED, TEST, VALIDATION, fit_affine, metrics
 from reproduce_random import EMG_HZ, FINGERS, WINDOW, force_targets, mvc_scales, percent_mvc
+from result_io import save_csv
 from sequence_models import BATCH, predict_force
 from train_context_models import CONTEXTS, MODEL_DIR, NETWORKS, load_model
 
@@ -85,21 +85,20 @@ def validation_error(data, method, sd, penalty):
     return float(np.mean(errors))
 
 
-def save_csv(path, rows):
-    with TemporaryDirectory(dir=path.parent) as staging:
-        pending = Path(staging) / path.name
-        with pending.open("w", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(rows)
-        pending.replace(path)
+def held_out_mvc_targets(root, projected, subjects):
+    targets = {}
+    for subject in subjects:
+        scales = mvc_scales(root / "mvc_dataset" / f"subject{subject:02d}_session1")
+        targets[subject] = scales, {t: force_targets(projected[subject, t][1], scales)[SCORED]
+                                    for t in range(2, 6)}
+    return targets
 
 
 def score_fit(data, targets, sd, penalties, metadata):
     for subject, (prefixes, trials) in data.items():
         scales, measured = targets[subject]
-        for method in ("zero", "affine", "head"):
-            for seconds in ((0,) if method == "zero" else BUDGETS):
+        for method in ("zero", *penalties):
+            for seconds in ((0,) if method == "zero" else prefixes):
                 count = len(prefixes[seconds].actual) if seconds else 0
                 available = count > 0 or seconds == 0
                 penalty = penalties.get(method, "")
@@ -198,11 +197,7 @@ def main():
     for split, subjects in (("validation", VALIDATION), ("test", TEST)):
         print(f"Loading {split} subjects.", flush=True)
         projected = project(read_split(args.data, subjects), pca)
-        targets = {}
-        for subject in subjects:
-            scales = mvc_scales(args.data / "mvc_dataset" / f"subject{subject:02d}_session1")
-            targets[subject] = scales, {t: force_targets(projected[subject, t][1], scales)[SCORED]
-                                        for t in range(2, 6)}
+        targets = held_out_mvc_targets(args.data, projected, subjects)
         for context in CONTEXTS:
             inputs = held_out_trials(projected, subjects, context)
             for name in NETWORKS:

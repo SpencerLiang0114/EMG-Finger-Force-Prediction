@@ -2,9 +2,11 @@
 set -euo pipefail
 
 case "${1-}" in
-    '')      cohort=subset; manifest=SHA256SUMS.selected ;;
-    --paper) cohort=paper;  manifest=SHA256SUMS.paper ;;
-    *) echo "Usage: bash scripts/download_hyser.sh [--paper]" >&2; exit 2 ;;
+    '')         cohort=subset;   manifest=SHA256SUMS.selected; expected=203 ;;
+    --paper)    cohort=paper;    manifest=SHA256SUMS.paper;    expected=1603 ;;
+    --wearable) cohort=wearable; manifest=SHA256SUMS.wearable; expected=1603 ;;
+    --example)  cohort=example;  manifest=SHA256SUMS.example;  expected=31 ;;
+    *) echo "Usage: bash scripts/download_hyser.sh [--paper|--wearable|--example]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/.."
@@ -25,16 +27,19 @@ matches_sha256() {
 }
 
 fetch SHA256SUMS.txt "$scratch/SHA256SUMS.txt"
-awk -v cohort="$cohort" '
+awk -v cohort="$cohort" -v expected="$expected" '
     $2 ~ /^(LICENSE\.txt|readme\.txt|equipment_info\.pdf)$/ ||
     (cohort == "subset" && $2 ~ /^random_dataset\/subject(0[1-9]|10)_session1\/random_(preprocess|force)_sample[1-5]\.(dat|hea)$/) ||
     (cohort == "paper" && $2 ~ /^random_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/random_(preprocess|force)_sample[1-5]\.(dat|hea)$/) ||
-    (cohort == "paper" && $2 ~ /^mvc_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/mvc_force_finger[1-5]_(flexion|extension)\.(dat|hea)$/) {
+    (cohort == "wearable" && $2 ~ /^random_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/random_(raw|force)_sample[1-5]\.(dat|hea)$/) ||
+    ((cohort == "paper" || cohort == "wearable") && $2 ~ /^mvc_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/mvc_force_finger[1-5]_(flexion|extension)\.(dat|hea)$/) ||
+    (cohort == "example" && $2 ~ /^random_dataset\/subject18_session1\/random_(raw|force)_sample[12]\.(dat|hea)$/) ||
+    (cohort == "example" && $2 ~ /^mvc_dataset\/subject18_session1\/mvc_force_finger[1-5]_(flexion|extension)\.(dat|hea)$/) {
         print $1 "  " $2
         count++
     }
     END {
-        if (count != (cohort == "paper" ? 1603 : 203)) {
+        if (count != expected) {
             print "Unexpected number of files in release manifest: " count > "/dev/stderr"
             exit 1
         }

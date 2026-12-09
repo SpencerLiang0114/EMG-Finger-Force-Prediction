@@ -1,0 +1,3 @@
+channels,warmup_predictions,timed_predictions,first_prediction_ms,median_ms,p95_ms,p99_ms,deadline_ms,missed_deadlines
+16,20,1240,0.051291,0.031084,0.0323771,0.038340129999999764,19.53125,0
+256,20,1240,0.154833,0.126375,0.12958305,0.15178673999999998,19.53125,0
