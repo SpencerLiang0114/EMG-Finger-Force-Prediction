@@ -1,6 +1,6 @@
 # EMGForce · Finger force prediction from surface EMG
 
-EMGForce estimates five simultaneous finger forces from forearm EMG. The within-subject linear FIR benchmark reached **8.5745% MVC RMSE** on 200 held-out trials, matching Jiang et al.'s published **8.57% MVC**. The research plan extends the comparison to Ridge FIR, causal Mamba and a causal Transformer on unseen participants with short calibration trials. [Table VII reproduction](docs/reproduction.md) · [Research plan](docs/pipeline.md)
+EMGForce estimates five simultaneous finger forces from forearm EMG. The within-subject linear FIR benchmark reached **8.5745% MVC RMSE** on 200 held-out trials, matching Jiang et al.'s published **8.57% MVC**. On three unseen participants, FIR error fell from **18.65% MVC** to **11.00% MVC** with five seconds of labeled calibration. [Table VII reproduction](docs/reproduction.md) · [Cross-user results](docs/cross_user_fir.md) · [Research plan](docs/pipeline.md)
 
 ## Reproduce the paper
 
@@ -12,6 +12,16 @@ uv run --python 3.12 scripts/reproduce_random.py --output results/random_fir_fol
 ```
 
 The runner fits four trials and scores the fifth, for 200 held-out trials. To rerun just participant 01, add `--subjects 1` and choose a separate output path. To verify every input offline, run `(cd data/hyser/2.0.0 && shasum -a 256 --check --status SHA256SUMS.paper)`. The saved CSV contains RMSE, MAE and R² for each trial and finger. [Fold metrics](results/random_fir_folds.csv)
+
+## Run the cross-user FIR
+
+With the paper dataset downloaded, run the session-1 experiment from the repository root.
+
+```sh
+uv run --python 3.12 scripts/cross_user_fir.py
+```
+
+Participants 01–14 train the FIR, 15–17 select the calibration penalty, and 18–20 provide the final test. Each held-out participant supplies up to 25 labeled seconds from trial 1. All calibration budgets are evaluated on trials 2–5. [Protocol and results](docs/cross_user_fir.md) · [Per-trial and per-finger metrics](results/cross_user_fir.csv)
 
 ## Get the smaller exploratory subset
 

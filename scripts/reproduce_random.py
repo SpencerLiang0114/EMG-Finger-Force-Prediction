@@ -55,12 +55,20 @@ def mvc_scales(directory):
     return scales
 
 
-def force_targets(force, scales):
-    percent = 100 * force / np.where(force < 0, scales[0], scales[1])
+def percent_mvc(force, scales):
+    return 100 * force / np.where(force < 0, scales[0], scales[1])
+
+
+def windowed_force(force):
     b, a = signal.butter(8, 10, fs=FORCE_HZ)
-    smooth = signal.filtfilt(b, a, percent, axis=0, padlen=3 * (len(b) - 1))
+    smooth = signal.filtfilt(b, a, force, axis=0, padlen=3 * (len(b) - 1))
     aligned = signal.resample_poly(smooth, EMG_HZ, FORCE_HZ, axis=0)
-    return aligned.reshape(-1, WINDOW, len(FINGERS)).mean(axis=1)
+    end = len(aligned) // WINDOW * WINDOW
+    return aligned[:end].reshape(-1, WINDOW, len(FINGERS)).mean(axis=1)
+
+
+def force_targets(force, scales):
+    return windowed_force(percent_mvc(force, scales))
 
 
 def pca_from_training(training):
@@ -76,8 +84,8 @@ def pca_from_training(training):
     return mean, scale, axes[:, ::-1]
 
 
-def design_matrix(features, mean, scale, axes):
-    scores = ((features[TRIM:-TRIM] - mean) / scale) @ axes
+def design_matrix(features, mean, scale, axes, *, trim=TRIM):
+    scores = ((features[trim:len(features) - trim] - mean) / scale) @ axes
     windows = sliding_window_view(scores, HISTORY, axis=0)
     # One row per prediction, with current-to-oldest samples for each component.
     return windows[:, :, ::-1].reshape(len(windows), -1)
