@@ -23,6 +23,16 @@ uv run --python 3.12 scripts/cross_user_fir.py
 
 Participants 01–14 train the FIR, 15–17 select the calibration penalty, and 18–20 provide the final test. Each held-out participant supplies up to 25 labeled seconds from trial 1. All calibration budgets are evaluated on trials 2–5. [Protocol and results](docs/cross_user_fir.md) · [Per-trial and per-finger metrics](results/cross_user_fir.csv)
 
+## Compare Mamba, Transformer and the FIR baselines
+
+On the same three held-out participants, the Transformer had the lowest zero-shot RMSE (12.81% MVC), FIR led at five labeled seconds (11.00% MVC), and Mamba led at 25 seconds (10.09% MVC). The command runs all four models, with three training seeds per neural model.
+
+```sh
+uv run --python 3.12 scripts/compare_models.py
+```
+
+Use `--models mamba` for Mamba alone or add `--cpu-latency` to time batch-one predictions. [Model comparison](docs/cross_user_models.md) · [Per-trial scores](results/cross_user_models.csv)
+
 ## Get the smaller exploratory subset
 
 From the repository root, run the following command with Bash, `curl`, and `shasum` installed.

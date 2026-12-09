@@ -61,12 +61,15 @@ def train_base(root):
     return pca, weights, observed.std(axis=0, ddof=1)
 
 
+def calibration_target(raw_force, seconds):
+    # Cut before the two-sided label filter and resampler so later labels cannot enter the fit.
+    return windowed_force(raw_force[:seconds * FORCE_HZ])[HISTORY - 1:]
+
+
 def calibration_prefix(features, raw_force, pca, weights, seconds):
     end = seconds * EMG_HZ // WINDOW
     prediction = design_matrix(features[:end], *pca, trim=0) @ weights
-    # Cut before the two-sided label filter and resampler so later labels cannot enter the fit.
-    target = windowed_force(raw_force[:seconds * FORCE_HZ])[HISTORY - 1:]
-    return prediction, target
+    return prediction, calibration_target(raw_force, seconds)
 
 
 def held_out_data(root, subject, pca, weights):

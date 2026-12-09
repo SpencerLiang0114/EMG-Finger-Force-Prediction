@@ -21,6 +21,8 @@ Both neural models read the last token to estimate current force. For a context-
 
 The linear FIR scored **18.65% MVC RMSE** on the three unseen test participants before calibration, **11.00% MVC** with five labeled seconds, and **10.63% MVC** with 25 seconds. [Cross-user FIR protocol and results](cross_user_fir.md)
 
+The session-1 comparison now evaluates ridge FIR, Mamba and a causal Transformer on the same 21-token histories and calibration budgets. [Cross-user model results](cross_user_models.md)
+
 Use session 1 for the initial comparison. Keep each participant's trials in one group and fit feature scaling, PCA and each base model on subjects 01–14.
 
 | Participants | Trials | Purpose |
@@ -45,4 +47,4 @@ Report RMSE and MAE in volts and R² by finger and held-out participant. For eac
 
 Start with the published FIR, then use the same split and features for Ridge FIR, Mamba and the Transformer. Implement shared calibration before building the replay app. The app should switch models and calibration profiles while displaying timestamped predictions and measured force on a held-out trial. CSV replay should use the same pipeline. Record which models run on CPU and keep GPU-specific Mamba dependencies optional for replay.
 
-Dataset replay uses HySER's offline-filtered signals. A live hardware path requires causal preprocessing and a separate end-to-end latency measurement. The proposed 4 h 45 min budget allocates 45 min to data, 30 min to the FIR, 50 min to the neural models, 40 min to calibration and scoring, 90 min to replay, and 30 min to documentation and testing. Ridge FIR, the neural models, head adaptation and replay are planned work.
+Dataset replay uses HySER's offline-filtered signals. A live hardware path requires causal preprocessing and a separate end-to-end latency measurement. The proposed 4 h 45 min budget allocates 45 min to data, 30 min to the FIR, 50 min to the neural models, 40 min to calibration and scoring, 90 min to replay, and 30 min to documentation and testing. The longer-context ablation, head adaptation and replay are planned work.
