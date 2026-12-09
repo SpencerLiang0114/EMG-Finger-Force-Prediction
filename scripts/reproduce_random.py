@@ -91,7 +91,8 @@ def design_matrix(features, mean, scale, axes, *, trim=TRIM):
     return windows[:, :, ::-1].reshape(len(windows), -1)
 
 
-def evaluate_session(root, subject, session):
+def session_trials(root, subject, session):
+    """Load each trial's full EMG feature sequence and its scored %MVC targets."""
     label = f"subject{subject:02d}_session{session}"
     trials = root / "random_dataset" / label
     scales = mvc_scales(root / "mvc_dataset" / label)
@@ -104,10 +105,19 @@ def evaluate_session(root, subject, session):
         if len(target) != len(features[-1]):
             raise ValueError(f"Force and EMG lengths differ in {label}, trial {trial}")
         targets.append(target[TRIM + HISTORY - 1:-TRIM])
+    return features, targets
 
-    for test in range(5):
-        train = [i for i in range(5) if i != test]
-        pca = pca_from_training([features[i] for i in train])
+
+def trial_folds(features):
+    """Fit scaling and PCA on the other four trials for each held-out trial."""
+    for test in range(len(features)):
+        train = [i for i in range(len(features)) if i != test]
+        yield test, train, pca_from_training([features[i] for i in train])
+
+
+def evaluate_session(root, subject, session):
+    features, targets = session_trials(root, subject, session)
+    for test, train, pca in trial_folds(features):
         design = np.concatenate([design_matrix(features[i], *pca) for i in train])
         observed = np.concatenate([targets[i] for i in train])
         weights, _, rank, _ = linalg.lstsq(design, observed, cond=0.05, lapack_driver="gelsd")

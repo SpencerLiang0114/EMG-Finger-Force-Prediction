@@ -19,6 +19,40 @@ The largest subject–finger mean was 50.6427% MVC for subject 12's little finge
 
 The run used Python 3.12.13 on an Apple M5 Pro CPU with NumPy 2.3.5, SciPy 1.15.3 and WFDB 6.2.0. The runner pins its Python dependencies. [Runnable implementation](../scripts/reproduce_random.py)
 
+## Within-subject neural comparison
+
+The causal Transformer scored **7.4065% MVC RMSE**, a **13.62% reduction** from the reproduced FIR baseline. Every participant had a lower mean RMSE, and the cohort mean fell for each finger. Mamba scored **9.0993% MVC**, 6.12% higher than FIR. [Neural fold scores](../results/within_subject_models.csv) · [Paired FIR scores](../results/random_fir_folds.csv)
+
+| Model | RMSE (%MVC, mean ± SD) | Difference from FIR (points) | MAE (%MVC) | Mean trial R² | Participants with lower RMSE than FIR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FIR | 8.5745 ± 5.2679 | — | 6.7458 | 0.158 | — |
+| Mamba | 9.0993 ± 4.6356 | +0.5248 | 6.8150 | 0.225 | 3/20 |
+| Transformer | **7.4065 ± 4.7236** | **−1.1680** | **5.6547** | **0.387** | **20/20** |
+
+The mean and sample SD follow Table VII. First average each participant and finger’s ten trial RMSEs across both sessions, then summarize the 100 participant–finger means.
+
+| Mean RMSE (%MVC) | Thumb | Index | Middle | Ring | Little |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FIR | 8.03 | 8.63 | 7.59 | 7.23 | 11.39 |
+| Mamba | 7.60 | 9.45 | 8.79 | 8.42 | 11.25 |
+| Transformer | **6.45** | **7.29** | **6.45** | **6.53** | **10.31** |
+
+![Paired difference in mean RMSE for Mamba and Transformer versus FIR for each of the 20 participants](../results/within_subject_paired_rmse.png)
+
+Each point compares the same participant’s ten trials and five fingers. Values below zero favor the neural model. The paired 95% bootstrap interval for the mean difference from FIR was −1.43 to −0.94 points for the Transformer and +0.27 to +0.79 for Mamba. These intervals resample the 20 participants with replacement (20,000 draws, seed 17).
+
+Mamba and the causal Transformer use the FIR runner’s trial loader, MVC targets and leave-one-trial-out folds. Each of the 200 folds fits feature scaling and PCA on all four training trials. Each input spans 21 consecutive EMG windows from one trial. All three models score the same 1,060 timestamps and five fingers in each held-out trial. [Authors’ split](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/main_random.m) · [Neural evaluation runner](../scripts/within_subject_models.py)
+
+Both networks start from scratch in every fold with seed 17. Each fit uses the final checkpoint after 15 fixed epochs. Training standardizes each finger’s %MVC targets using the four training trials, and inference restores the original %MVC units. Each epoch visits every fifth training target with a rotating offset. This gives 105 AdamW updates per fit and visits all 4,240 training targets three times. The architectures and optimizer settings match the cross-user experiment. All 400 neural fits ran on an Apple M5 Pro using PyTorch’s Metal backend. [Model configurations](cross_user_models.md#protocol) · [Training code](../scripts/sequence_models.py)
+
+For participant 01, session 1, all 5,300 held-out histories matched the FIR design exactly after reordering the columns. An independent rerun reproduced all 50 neural trial–finger results for that session.
+
+Run both architectures on the full paper cohort from the repository root. The runner also prints the FIR error on the matching folds when given a subset of participants or sessions.
+
+```sh
+uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
+```
+
 ## Data
 
 The experiment uses 200 Random trials (20 subjects × 2 sessions × 5 trials) and 400 independent MVC force records (one per subject, session, finger and direction). The 1,600 signal files and three release metadata files total 5,256,145,027 bytes. Including local checksum manifests, the dataset occupies **5.26 GB**. [Download and rerun instructions](../README.md#reproduce-the-paper) · [HySER v2.0.0](https://physionet.org/content/hd-semg/2.0.0/)

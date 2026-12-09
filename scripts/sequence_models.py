@@ -1,4 +1,4 @@
-"""Causal, fixed-history neural regressors for the cross-user comparison."""
+"""Causal, fixed-history neural regressors for finger-force prediction."""
 
 from copy import deepcopy
 from functools import partial
@@ -47,7 +47,8 @@ class ForceRegressor(nn.Module):
 
 
 @torch.inference_mode()
-def predict_volts(model, mean, sd, windows):
+def predict_force(model, mean, sd, windows):
+    """Return force in the same units as the training targets."""
     device = model.input_projection.weight.device
     predictions = []
     for start in range(0, len(windows), BATCH):
@@ -56,12 +57,16 @@ def predict_volts(model, mean, sd, windows):
     return np.concatenate(predictions) * sd + mean
 
 
+predict_volts = predict_force  # Cross-user models predict transducer voltages.
+
+
 def fit_sequence(name, train, validate, mean, sd, seed, device):
+    """Use the final epoch for a fixed schedule, or select a checkpoint with validate."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     model = ForceRegressor(name, train[0][0].shape[-1]).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
-    predict = partial(predict_volts, model, mean, sd)
+    predict = partial(predict_force, model, mean, sd)
     best_score = np.inf
     for epoch in range(1, EPOCHS + 1):
         # Adjacent contexts overlap in 20 tokens. Rotate offsets to visit every training label.
@@ -81,11 +86,15 @@ def fit_sequence(name, train, validate, mean, sd, seed, device):
             nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
         model.eval()
+        if validate is None:
+            continue
         score = validate(predict)
         if not np.isfinite(score):
             raise ValueError(f"Nonfinite validation error for {name}, seed {seed}, epoch {epoch}")
         if score < best_score:
             best_score, best_epoch, best_state = score, epoch, deepcopy(model.state_dict())
         print(f"{name} seed {seed}, epoch {epoch:2d}, validation {score:.6f} V", flush=True)
+    if validate is None:
+        return model, EPOCHS
     model.load_state_dict(best_state)
     return model, best_epoch

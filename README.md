@@ -13,6 +13,12 @@ uv run --python 3.12 scripts/reproduce_random.py --output results/random_fir_fol
 
 The runner fits four trials and scores the fifth, for 200 held-out trials. To rerun just participant 01, add `--subjects 1` and choose a separate output path. To verify every input offline, run `(cd data/hyser/2.0.0 && shasum -a 256 --check --status SHA256SUMS.paper)`. The saved CSV contains RMSE, MAE and R² for each trial and finger. [Fold metrics](results/random_fir_folds.csv)
 
+On those same 200 within-subject folds, the causal Transformer scored **7.4065% MVC RMSE** and Mamba scored **9.0993% MVC**. The Transformer reduced mean error by 13.62% from FIR and improved on FIR for all 20 participants. Run the paired comparison below. [Within-subject results](docs/reproduction.md#within-subject-neural-comparison) · [Neural fold metrics](results/within_subject_models.csv)
+
+```sh
+uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
+```
+
 ## Run the cross-user FIR
 
 With the paper dataset downloaded, run the session-1 experiment from the repository root.

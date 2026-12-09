@@ -6,6 +6,8 @@ Can a causal sequence model estimate five finger forces more accurately than a l
 
 Within each subject and session, train on four complete Random trials and predict the fifth. Rotate the held-out trial five times. The linear FIR run obtained **8.5745% MVC RMSE** across both sessions for all 20 people, matching the **8.57% MVC** reported in Table VII of Jiang et al. This gives the other models a baseline for prediction on a familiar user. [Paper](https://doi.org/10.1109/TNSRE.2021.3082551) · [Reproduction protocol and results](reproduction.md)
 
+Mamba and the causal Transformer use the same 200 folds, with fresh weights for every fold. [Within-subject neural comparison](reproduction.md#within-subject-neural-comparison)
+
 All models in the proposed comparison share the same input representation. Compute 256-channel RMS, waveform length, zero crossings and slope sign changes in nonoverlapping 40-sample windows at 2,048 Hz. Standardize the 1,024 features and fit 200 principal components on the training trials for each fold. Predict five signed forces from the current token and 20 preceding tokens. Each prediction spans 410.16 ms of EMG and advances by 19.53 ms (51.2 Hz). Reset the history at each trial boundary.
 
 | Model | Configuration at 21 tokens | Role |
