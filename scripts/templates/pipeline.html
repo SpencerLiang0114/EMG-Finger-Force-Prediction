@@ -1,0 +1,64 @@
+<section id="view-pipeline" data-view="pipeline" hidden>
+  <div class="page-head"><h1>From muscle to force</h1></div>
+  <nav class="pipeline-nav" aria-label="Signal processing stages">
+    <a href="#pipeline/acquire" data-stage-link="acquire"><span>1</span>Acquire EMG</a>
+    <a href="#pipeline/design" data-stage-link="design"><span>2</span>Choose a model</a>
+    <a href="#pipeline/features" data-stage-link="features"><span>3</span>Extract features</a>
+    <a href="#pipeline/model" data-stage-link="model"><span>4</span>Predict force</a>
+  </nav>
+  <article class="stage-panel" data-stage="acquire">
+    <div class="stage-copy"><h2>What can a forearm sensor tell us?</h2>
+      <p>Muscles in the forearm help move the fingers. During each 25-second HySER Random trial, forearm electrodes record their electrical activity while five force sensors measure how hard each fingertip pushes or pulls at 100 Hz.</p>
+      <p>The wearable decoder takes four electrodes from each of four forearm grids. It reads their names, order and voltage gains from the recording header, then streams the 16 channels at 2,048 samples per second.</p>
+      <a class="text-link" data-go="design" href="#pipeline/design">Compare model choices <span aria-hidden="true">→</span></a>
+    </div>
+    <figure class="stage-figure grid-figure"><figcaption>Electrode layout <small>Selected 16 of 256</small></figcaption>
+      <div class="electrode-grids">{% for label in ['Extensor distal', 'Extensor proximal', 'Flexor distal', 'Flexor proximal'] %}
+        <div><div class="electrode-grid" aria-hidden="true">{% for row in range(1,9) %}{% for col in range(1,9) %}<i {% if row in [3,6] and col in [3,6] %}class="selected"{% endif %}></i>{% endfor %}{% endfor %}</div><span>{{ label }}</span></div>
+      {% endfor %}</div>
+    </figure>
+  </article>
+  <article class="stage-panel" data-stage="design" hidden>
+    <div class="stage-copy"><h2>What changes when the wearer is new?</h2>
+      <p>First, reproduce the published 256-channel benchmark. Train on four trials from one person and predict the fifth. The FIR baseline matched the paper at 8.57% MVC. A causal Transformer reduced error to 7.41% on the same trials.</p>
+      <p>A new wearer cannot supply four training trials on demand. In a separate transfer test, the uncalibrated dense FIR scored 18.65% MVC. That led to the wearable design goal of estimating force with 16 electrodes and personalizing the decoder from a short set of measurements.</p>
+      <a class="text-link" data-go="features" href="#pipeline/features">Follow one EMG window <span aria-hidden="true">→</span></a>
+    </div>
+    <figure class="stage-figure"><figcaption>Familiar-wearer benchmark <small>Mean RMSE in % MVC across 200 held-out trials</small></figcaption>
+      <table class="benchmark-table"><caption class="sr-only">Within-person model comparison</caption><thead><tr><th>Model</th><th>RMSE</th></tr></thead><tbody>
+        <tr><th>Linear FIR</th><td>8.57</td></tr><tr><th>Ridge FIR</th><td>8.18</td></tr><tr><th>Mamba</th><td>9.10</td></tr><tr><th>Causal Transformer</th><td>7.41</td></tr>
+      </tbody></table>
+    </figure>
+  </article>
+  <article class="stage-panel" data-stage="features" hidden>
+    <div class="stage-copy"><h2>Turn a noisy voltage into muscle activity</h2>
+      <p>A causal 20–450 Hz bandpass and notches at 50 Hz harmonics clean the signal. Root mean square (RMS) measures the strength of each 40-sample block, so positive and negative oscillations both contribute.</p>
+      <p>For each electrode, average the oldest 12 blocks, the next six and the latest three separately. Those three summaries capture sustained activity and recent changes. Sixteen electrodes give 48 features, standardized with training-set statistics.</p>
+      <details><summary>How do the two sample rates line up?</summary><p>For population training, low-pass the 100 Hz force signal at 10 Hz, resample it onto the EMG clock and average over the matching 40-sample block. Personal calibration pairs each sparse force reading with the latest completed EMG history.</p></details>
+      <a class="text-link" data-go="model" href="#pipeline/model">Follow the 48 features <span aria-hidden="true">→</span></a>
+    </div>
+    <figure class="stage-figure"><figcaption>One prediction window <small>410 ms of past EMG</small></figcaption>
+      <div class="history-diagram">
+        <div class="window-bracket"><span>21 blocks × 40 samples</span></div>
+        <div class="window-strip" aria-hidden="true">{% for i in range(21) %}<i class="band-{{ 1 if i<12 else 2 if i<18 else 3 }}"></i>{% endfor %}</div>
+        <div class="window-labels"><span>Oldest 12</span><span>Next 6</span><span>Last 3</span></div>
+        <div class="history-axis"><span>−410 ms</span><span>Prediction time</span></div>
+      </div>
+      <p>Advance by one block every 19.53 ms. A recording gap restarts the filter and the history.</p>
+    </figure>
+  </article>
+  <article class="stage-panel" data-stage="model" hidden>
+    <div class="stage-copy"><h2>Learn the two directions of force</h2>
+      <p>Each signed training measurement supplies two targets. A negative value gives the magnitude of flexion. A positive value gives the magnitude of extension. The other target is zero.</p>
+      <p>Two linear heads per finger learn those targets. Both use all 16 channels, with a fourfold coefficient penalty on the opposite muscle group. Clip each output at zero, then subtract flexion from extension to recover signed force in transducer volts.</p>
+      <a class="text-link" data-go="calibration" href="#calibration">Fit a new wearer <span aria-hidden="true">→</span></a>
+    </div>
+    <figure class="stage-figure"><figcaption>Directional decoder <small>Five fingers in parallel</small></figcaption>
+      <div class="head-diagram"><span class="head-input">48 EMG features</span><div class="head-fork" aria-hidden="true"></div>
+        <div class="head-branches"><span>Flexion head</span><span>Extension head</span></div><div class="head-join" aria-hidden="true"></div>
+        <strong>Extension − flexion</strong><small>One signed output per finger</small>
+      </div>
+    </figure>
+  </article>
+  <div class="method-note"><h2>Who supplies the training data?</h2><p>For this replay, day-one participants 01–14 train the population weights and feature scales. Participants 15–17 select regularization by validation error. Participant 18 then supplies only trial 1 to personalize the model. Trial 2 provides the independent force trace you see in Replay.</p></div>
+</section>

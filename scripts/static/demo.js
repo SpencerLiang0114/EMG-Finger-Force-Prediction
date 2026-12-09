@@ -1,0 +1,490 @@
+"use strict";
+
+const boot = JSON.parse(document.getElementById("boot").textContent);
+const byId = id => document.getElementById(id);
+const all = selector => [...document.querySelectorAll(selector)];
+const form = byId("cal-form");
+const csv = byId("readings");
+const seek = byId("seek");
+const plot = byId("force-plot");
+const rawCanvas = byId("raw-plot");
+const chartFont = {family: "DM Sans, Arial, sans-serif", size: 11};
+const plotConfig = {responsive: true, displayModeBar: false, scrollZoom: false};
+const traceNames = ["Measured", "Before calibration", "Signed fit", "After calibration"];
+const traceColors = ["#f6f9ff", "#ffba83", "#b7a9ff", "#62e1be"];
+const shown = [true, true, false, true];
+
+let profile = boot.result;
+let appliedCsv = profile ? csv.value : "";
+let forces = profile?.forces;
+let frame = profile ? nearestFrame(15) : 0;
+let finger = 0;
+let metric = "rmse";
+let rawSignal;
+let rawFailed = false;
+let gains = [1, 1];
+let draftRows = [];
+let csvEdited = false;
+let day = "2";
+let playing = false;
+let animation;
+let activeView;
+let slide = -1;
+let gainTimer;
+let gainRequest;
+let gainVersion = 0;
+
+function titleCase(name) { return name[0].toUpperCase() + name.slice(1); }
+function isAdjusted() { return gains.some(gain => gain !== 1); }
+function signed(value, digits = 1) {
+  const rounded = Number(value.toFixed(digits));
+  return (rounded < 0 ? "−" : rounded > 0 ? "+" : "") + Math.abs(rounded).toFixed(digits);
+}
+function mean(metricName, column) {
+  const rows = profile.metrics[metricName];
+  return rows.reduce((sum, row) => sum + row[column], 0) / rows.length;
+}
+function nearestFrame(time) {
+  const times = profile.time;
+  return Math.max(0, Math.min(times.length - 1, Math.round((time - times[0]) / (times[1] - times[0]))));
+}
+
+const steps = [
+  {key: "acquire", view: "pipeline", name: "The problem", cue: "Can a forearm band estimate how hard each finger is pushing or pulling? During calibration I can measure both the forearm and the fingertips. Once the wearer leaves the calibration rig, the decoder has to predict force from the forearm alone."},
+  {key: "design", view: "pipeline", name: "The baseline", cue: "I first reproduced the paper on a familiar wearer, then tested what happened on new people. The Transformer was strong on familiar users. For the wearable I wanted to know how much accuracy I could keep with fewer electrodes and 25 seconds of labels."},
+  {key: "features", view: "pipeline", name: "One prediction", cue: "At each prediction time I look back 410 milliseconds. Three time averages capture the latest burst and the activity leading up to it. I can update that history every 19.53 milliseconds as packets arrive."},
+  {key: "model", view: "pipeline", name: "The model", cue: "A finger can press in two directions. I give each direction its own set of weights, learn both from other people, and subtract the two outputs. That gives me a starting prediction for a new wearer."},
+  {key: "calibration", view: "calibration", name: "Fit the wearer", cue: "I fit the wearer on trial 1. With the recorded readings, five seconds gives me 22 usable pairs and 25 seconds gives me 122. Try both windows and refit. Trial 2 stays separate, so the change in its error tells me whether the adjustment transfers."},
+  {key: "replay", view: "replay", name: "Test on a different trial"},
+  {key: "evidence", view: "evidence", name: "Test across people"}
+];
+
+function updateCue() {
+  const step = steps[slide];
+  if (!step) return;
+  let cue = step.cue;
+  if (step.key === "replay" && profile) {
+    cue = isAdjusted()
+      ? "Here I can change the EMG and see all five estimates respond. Restore the recording to compare both predictions against the measured fingertip forces."
+      : "On this held-out trial, mean error goes from " + mean("rmse", 0).toFixed(2) + " to " + mean("rmse", 2).toFixed(2) + "% MVC. Play the trace and watch the peaks. The gap to the measured force shows exactly where the estimate still misses.";
+  }
+  if (step.key === "evidence") {
+    const row = boot.cohort.find(record => record.session === day);
+    cue = "Both models had the same 125 readings. On day " + day + ", the directional fit lowered error for " + row.improved + " of 20 people." +
+      (day === "2" ? " My next test would repeat this with a physical band after repositioning the electrodes." : " The mean gain was smaller on this day, and its interval includes zero.");
+  }
+  byId("guide-cue").textContent = cue || "Fit the wearer’s profile to open the held-out replay.";
+}
+
+function route(scroll = true) {
+  const [page, key] = location.hash.slice(1).split("/");
+  if (page === "main") { byId("main").focus(); return; }
+  const lastView = activeView;
+  slide = page === "present" ? Math.max(0, steps.findIndex(step => step.key === key)) : -1;
+  const step = steps[slide];
+  activeView = step?.view || (["pipeline", "replay", "evidence", "calibration"].includes(page) ? page : "replay");
+  if (!profile && activeView === "replay") activeView = "calibration";
+  const stage = step?.key || (["design", "features", "model"].includes(key) ? key : "acquire");
+  all("[data-view]").forEach(section => { section.hidden = section.dataset.view !== activeView; });
+  all("[data-nav]").forEach(link => {
+    if (link.dataset.nav === activeView) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  all("[data-stage]").forEach(panel => { panel.hidden = panel.dataset.stage !== stage; });
+  all("[data-stage-link]").forEach(link => {
+    if (link.dataset.stageLink === stage) link.setAttribute("aria-current", "step");
+    else link.removeAttribute("aria-current");
+    link.href = "#" + (slide >= 0 ? "present" : "pipeline") + "/" + link.dataset.stageLink;
+  });
+  all("[data-go]").forEach(link => {
+    const target = steps.find(item => item.key === link.dataset.go);
+    link.href = slide >= 0 ? "#present/" + target.key : "#" + (target.view === "pipeline" ? "pipeline/" + target.key : target.view);
+  });
+  byId("guide").hidden = slide < 0;
+  byId("present").hidden = slide >= 0;
+  if (step) {
+    byId("guide-label").textContent = "Interview walkthrough  " + (slide + 1) + " / " + steps.length + "   ·   " + step.name;
+    if (step.key === "evidence") day = "2";
+    updateCue();
+    byId("previous").disabled = slide === 0;
+    byId("next").textContent = slide === steps.length - 1 ? "Finish" : "Next";
+  }
+  if (lastView !== activeView) pause();
+  if (activeView === "replay" && profile) { drawForce(); updateFrame(); }
+  if (activeView === "evidence") drawCohort();
+  document.title = byId("view-" + activeView).querySelector("h1").textContent + " · EMGForce";
+  if (scroll) window.scrollTo(0, 0);
+}
+function exitGuide() {
+  const step = steps[slide];
+  location.hash = step.view === "pipeline" ? "pipeline/" + step.key : step.view;
+}
+function advance(direction) {
+  if (slide < 0 || slide + direction < 0) return;
+  if (slide + direction >= steps.length) exitGuide();
+  else location.hash = "present/" + steps[slide + direction].key;
+}
+byId("previous").onclick = () => advance(-1);
+byId("next").onclick = () => advance(1);
+byId("exit").onclick = exitGuide;
+window.addEventListener("hashchange", () => route());
+document.addEventListener("keydown", event => {
+  if (slide < 0 || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey ||
+      event.target.closest("input,textarea,select,[contenteditable]")) return;
+  if (event.key === "Escape") exitGuide();
+  if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+    event.preventDefault();
+    advance(event.key === "ArrowRight" ? 1 : -1);
+  }
+});
+
+const plotMargin = {l: 37, r: 8, t: 9, b: 24};
+const cursor = document.createElement("div");
+cursor.className = "time-cursor";
+cursor.setAttribute("aria-hidden", "true");
+plot.parentElement.insertBefore(cursor, plot.nextSibling);
+
+function drawForce() {
+  const darkAxis = {fixedrange: true, gridcolor: "#344963", zerolinecolor: "#8495a8", tickfont: {color: "#c4d1df"}};
+  const series = forces.map((values, i) => ({
+    x: profile.time, y: values?.[finger] || [], name: traceNames[i], type: "scatter", mode: "lines",
+    visible: shown[i] && Boolean(values),
+    line: {color: traceColors[i], width: i === 1 || i === 2 ? 1.6 : 2.1, dash: ["solid", "dash", "dot", "solid"][i]},
+    hovertemplate: "%{y:.1f}% MVC<extra>%{fullData.name}</extra>"
+  }));
+  Plotly.react(plot, series, {
+    margin: plotMargin, width: plot.clientWidth, height: plot.clientHeight, paper_bgcolor: "#172e4d", plot_bgcolor: "#172e4d",
+    font: {...chartFont, color: "#f6f9ff"}, showlegend: false, hovermode: "x unified", dragmode: false,
+    hoverlabel: {bgcolor: "#213e60", bordercolor: "#64809a", font: {color: "#fff"}},
+    xaxis: {...darkAxis, range: [profile.time[0], profile.time.at(-1)], ticksuffix: " s", nticks: 8, zeroline: false},
+    yaxis: {...darkAxis, nticks: 5}
+  }, plotConfig);
+  const name = titleCase(boot.fingers[finger]);
+  byId("trace-title").textContent = name + " force";
+  plot.setAttribute("aria-label", name + " force over trial 2 in percent MVC. " + (isAdjusted() ? "EMG gains adjusted." : "Measured force and model predictions."));
+  all("[data-series]").forEach(button => {
+    const i = Number(button.dataset.series);
+    button.disabled = i === 0 && isAdjusted();
+    button.setAttribute("aria-pressed", String(shown[i] && !button.disabled));
+  });
+}
+all("[data-series]").forEach(button => {
+  button.onclick = () => {
+    const i = Number(button.dataset.series);
+    shown[i] = !shown[i];
+    drawForce();
+  };
+});
+all("[data-finger]").forEach(button => {
+  button.onclick = () => {
+    finger = Number(button.dataset.finger);
+    all("[data-finger]").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+    drawForce();
+  };
+});
+plot.addEventListener("click", event => {
+  const rect = plot.getBoundingClientRect();
+  const progress = (event.clientX - rect.left - plotMargin.l) / (rect.width - plotMargin.l - plotMargin.r);
+  if (progress < 0 || progress > 1) return;
+  pause();
+  frame = Math.round(progress * (profile.time.length - 1));
+  updateFrame();
+});
+
+function drawRaw() {
+  if (!profile || activeView !== "replay") return;
+  const rect = rawCanvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.round(rect.width * ratio), height = Math.round(rect.height * ratio);
+  if (rawCanvas.width !== width || rawCanvas.height !== height) { rawCanvas.width = width; rawCanvas.height = height; }
+  const ctx = rawCanvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  ctx.font = '10px "DM Sans", Arial, sans-serif';
+  ctx.fillStyle = "#50657b";
+  if (!rawSignal) {
+    ctx.fillText(rawFailed ? "Could not load recorded EMG. Reload this page to retry." : "Loading recorded EMG…", 0, 24);
+    return;
+  }
+  const ch = Number(byId("electrode").value);
+  const end = Math.round(profile.time[frame] * boot.hz);
+  const start = end - boot.historySamples;
+  const channelCount = boot.electrodes.length;
+  const gain = boot.electrodes[ch].startsWith("F") ? gains[0] : gains[1];
+  let peak = 0;
+  for (let i = start; i < end; i++) peak = Math.max(peak, Math.abs(rawSignal[i * channelCount + ch]));
+  const limit = Math.max(0.1, Math.ceil(peak * gain * 10) / 10);
+  const left = 50, mid = rect.height / 2, amp = mid - 8;
+  ctx.strokeStyle = "#dae4ec"; ctx.lineWidth = 1;
+  for (const sign of [1, 0, -1]) {
+    const y = mid - sign * amp;
+    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(rect.width, y); ctx.stroke();
+    ctx.fillText((sign * limit).toFixed(1) + " V", 0, y + 3);
+  }
+  ctx.beginPath(); ctx.strokeStyle = "#366ba6"; ctx.lineWidth = 1.1;
+  for (let i = start; i < end; i++) {
+    const x = left + (rect.width - left) * (i - start) / (boot.historySamples - 1);
+    const y = mid - amp * rawSignal[i * channelCount + ch] * gain / limit;
+    if (i === start) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+byId("electrode").onchange = drawRaw;
+fetch("/recording/emg.f32").then(response => {
+  if (!response.ok) throw new Error();
+  return response.arrayBuffer();
+}).then(buffer => { rawSignal = new Float32Array(buffer); drawRaw(); })
+  .catch(() => { rawFailed = true; drawRaw(); });
+const chartResize = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    if (!target.clientWidth || !target.data) continue;
+    Plotly.relayout(target, {width: target.clientWidth, height: target.clientHeight});
+    if (target === plot) { drawRaw(); moveCursor(); }
+  }
+});
+chartResize.observe(plot);
+chartResize.observe(byId("cohort-plot"));
+
+function moveCursor() {
+  const x = plot.offsetLeft + plotMargin.l + frame / (profile.time.length - 1) * (plot.clientWidth - plotMargin.l - plotMargin.r);
+  cursor.style.left = x + "px";
+  cursor.style.top = (plot.offsetTop + plotMargin.t) + "px";
+  cursor.style.height = (plot.clientHeight - plotMargin.t - plotMargin.b) + "px";
+}
+function updateFrame() {
+  const time = profile.time[frame].toFixed(2) + " s";
+  seek.max = profile.time.length - 1;
+  seek.value = frame;
+  seek.setAttribute("aria-valuetext", time);
+  byId("time").value = time;
+  byId("end-time").textContent = profile.time.at(-1).toFixed(2) + " s";
+  all("[data-finger]").forEach((button, i) => {
+    button.querySelector(".measured-value").textContent = forces[0] ? signed(forces[0][i][frame]) : "—";
+    button.querySelector(".fit-value").textContent = signed(forces[3][i][frame]);
+  });
+  moveCursor();
+  drawRaw();
+}
+function pause() {
+  playing = false;
+  cancelAnimationFrame(animation);
+  byId("play").classList.remove("playing");
+  byId("play").setAttribute("aria-label", "Play replay");
+}
+byId("play").onclick = () => {
+  if (playing) { pause(); return; }
+  if (frame === profile.time.length - 1) frame = 0;
+  const started = performance.now();
+  const first = profile.time[frame];
+  playing = true;
+  byId("play").classList.add("playing");
+  byId("play").setAttribute("aria-label", "Pause replay");
+  function tick(now) {
+    const next = nearestFrame(first + (now - started) / 1000);
+    if (next !== frame) { frame = next; updateFrame(); }
+    if (frame === profile.time.length - 1) pause();
+    else animation = requestAnimationFrame(tick);
+  }
+  animation = requestAnimationFrame(tick);
+};
+seek.oninput = () => { pause(); frame = Number(seek.value); updateFrame(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+function renderMetrics() {
+  byId("error-values").hidden = isAdjusted();
+  byId("unscored").hidden = !isAdjusted();
+  all("[data-metric]").forEach(b => {
+    b.disabled = isAdjusted();
+    b.setAttribute("aria-pressed", String(b.dataset.metric === metric));
+  });
+  byId("mean-before").textContent = mean(metric, 0).toFixed(2);
+  byId("mean-after").textContent = mean(metric, 2).toFixed(2);
+  byId("metric-definition").textContent = metric === "rmse"
+    ? "Root mean squared error gives larger misses more weight. Lower values mean closer agreement with the force sensor."
+    : "Mean absolute error measures the average size of a miss, counting flexion and extension errors by magnitude.";
+  byId("error-context").textContent = "% MVC · Five-finger mean after a " + profile.seconds + "-second fit on trial 1.";
+  const body = byId("score-rows");
+  body.replaceChildren();
+  profile.metrics[metric].forEach((row, i) => {
+    const tr = body.insertRow();
+    const th = document.createElement("th");
+    th.scope = "row"; th.textContent = titleCase(boot.fingers[i]); tr.append(th);
+    row.forEach(value => { tr.insertCell().textContent = value.toFixed(2); });
+  });
+}
+all("[data-metric]").forEach(button => { button.onclick = () => { metric = button.dataset.metric; renderMetrics(); }; });
+
+function displayInput(values, predicted) {
+  gains = values;
+  forces = predicted ? [null, ...predicted] : profile.forces;
+  byId("source-label").textContent = isAdjusted() ? "Adjusted EMG" : "Recorded EMG";
+  document.querySelector(".monitor").classList.toggle("adjusted", isAdjusted());
+  renderMetrics();
+  updateCue();
+  if (activeView === "replay") { drawForce(); updateFrame(); }
+}
+function cancelGainRequest() {
+  clearTimeout(gainTimer);
+  gainVersion++;
+  gainRequest?.abort();
+}
+function changeGains() {
+  cancelGainRequest();
+  const version = gainVersion;
+  const values = ["flexor", "extensor"].map(id => {
+    const value = Number(byId(id).value);
+    byId(id + "-val").value = value.toFixed(2) + "×";
+    return value;
+  });
+  if (values.every(value => value === 1)) {
+    byId("gain-status").textContent = "";
+    displayInput(values);
+    return;
+  }
+  byId("gain-status").textContent = "Updating predictions…";
+  gainTimer = setTimeout(async () => {
+    gainRequest = new AbortController();
+    const body = new URLSearchParams({readings: appliedCsv, seconds: profile.seconds, flexor: values[0], extensor: values[1]});
+    try {
+      const response = await fetch("/api/input", {method: "POST", body, signal: gainRequest.signal});
+      const data = await response.json();
+      if (version !== gainVersion) return;
+      if (!response.ok) throw new Error(data.error);
+      displayInput(values, data.predictions);
+      byId("gain-status").textContent = "Showing predictions for the adjusted input.";
+    } catch (error) {
+      if (version !== gainVersion) return;
+      ["flexor", "extensor"].forEach((id, i) => {
+        byId(id).value = gains[i]; byId(id + "-val").value = gains[i].toFixed(2) + "×";
+      });
+      byId("gain-status").textContent = "Could not apply the gains. " + error.message;
+    }
+  }, 90);
+}
+["flexor", "extensor"].forEach(id => { byId(id).oninput = changeGains; });
+byId("reset-input").onclick = () => {
+  byId("flexor").value = 1; byId("extensor").value = 1; changeGains();
+};
+
+function renderProfile() {
+  byId("pair-count").textContent = profile.paired;
+  byId("pair-caption").textContent = "usable pairs from " + profile.readings + " readings in " + profile.seconds + " seconds";
+  byId("fit-result").textContent = "Trial 2 RMSE goes from " + mean("rmse", 0).toFixed(2) + " to " + mean("rmse", 2).toFixed(2) + "% MVC with this profile.";
+}
+const sampleChoice = byId("sample-choice");
+const voltageInputs = all("[data-voltage]");
+function showMeasurement() {
+  const row = draftRows[Number(sampleChoice.value)];
+  if (!row) return;
+  voltageInputs.forEach((input, f) => { input.value = Number(row.volts[f].toPrecision(5)); });
+  byId("paired-emg").hidden = !row.rms_mv;
+  if (row.rms_mv) {
+    byId("pair-flexor").textContent = row.rms_mv[0].toFixed(1) + " mV";
+    byId("pair-extensor").textContent = row.rms_mv[1].toFixed(1) + " mV";
+  }
+  byId("aligned-window").textContent = row.end === null
+    ? "Inside the 410 ms warm-up. This reading is skipped."
+    : "Paired with the EMG window ending at " + (row.end / boot.hz).toFixed(3) + " s (sample " + row.end + ").";
+}
+function renderEditor() {
+  byId("row-editor").disabled = csvEdited || !draftRows.length;
+  if (csvEdited) { byId("paired-emg").hidden = true; return; }
+  const old = sampleChoice.value;
+  sampleChoice.replaceChildren();
+  const stop = Number(byId("seconds").value) * boot.hz;
+  draftRows.forEach((row, index) => {
+    if (row.sample < stop) sampleChoice.add(new Option((row.sample / boot.hz).toFixed(2) + " s  ·  sample " + row.sample, index));
+  });
+  if (!sampleChoice.length) {
+    byId("row-editor").disabled = true;
+    byId("paired-emg").hidden = true;
+    byId("aligned-window").textContent = "The selected window contains no measurements.";
+    return;
+  }
+  const previous = [...sampleChoice.options].find(option => option.value === old);
+  const usable = [...sampleChoice.options].find(option => draftRows[Number(option.value)].end !== null);
+  sampleChoice.value = (previous || usable || sampleChoice.options[0]).value;
+  showMeasurement();
+}
+sampleChoice.onchange = showMeasurement;
+byId("seconds").onchange = () => {
+  renderEditor(); byId("fit-status").textContent = "Refit to apply this calibration window.";
+};
+voltageInputs.forEach((input, f) => {
+  input.oninput = () => {
+    if (!Number.isFinite(input.valueAsNumber)) return;
+    draftRows[Number(sampleChoice.value)].volts[f] = input.valueAsNumber;
+    const header = ["emg_sample", ...boot.fingers.map(name => name + "_v")].join(",");
+    csv.value = [header, ...draftRows.map(row => [row.sample, ...row.volts].join(","))].join("\n") + "\n";
+    byId("fit-status").textContent = "Reading edited. Refit to apply it.";
+  };
+});
+csv.oninput = () => {
+  csvEdited = true; renderEditor();
+  byId("fit-status").textContent = "Refit to apply the CSV and load its measurements into the editor.";
+};
+byId("restore-labels").onclick = () => {
+  csv.value = boot.defaultReadings; byId("seconds").value = 25; csvEdited = true; renderEditor();
+  form.requestSubmit();
+};
+form.onsubmit = async event => {
+  event.preventDefault();
+  const body = new FormData(form);
+  const buttons = [byId("fit"), byId("restore-labels"), byId("seconds"), csv, byId("row-editor")];
+  buttons.forEach(control => { control.disabled = true; });
+  byId("fit-status").textContent = "Fitting both models…"; byId("fit-error").textContent = "";
+  try {
+    const response = await fetch("/api/fit", {method: "POST", body});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    cancelGainRequest();
+    profile = result; appliedCsv = body.get("readings"); draftRows = structuredClone(result.rows); csvEdited = false;
+    frame = Math.min(frame, profile.time.length - 1);
+    byId("reset-input").click(); renderProfile();
+    byId("fit-status").textContent = "Fit complete. Both models used " + result.paired + " trial 1 pairs.";
+  } catch (error) {
+    byId("fit-status").textContent = "";
+    byId("fit-error").textContent = error.message;
+  } finally {
+    buttons.forEach(control => { control.disabled = false; });
+    renderEditor();
+  }
+};
+
+function drawCohort() {
+  const row = boot.cohort.find(record => record.session === day);
+  all("[data-day]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.day === day)));
+  byId("cohort-count").textContent = row.improved;
+  byId("cohort-signed").textContent = Number(row.reference_rmse_pct_mvc).toFixed(2) + "% MVC";
+  byId("cohort-directional").textContent = Number(row.candidate_rmse_pct_mvc).toFixed(2) + "% MVC";
+  byId("cohort-change").textContent = (-row.delta_points).toFixed(2) + " points";
+  byId("cohort-interval").textContent = "The paired 95% bootstrap interval spans " +
+    signed(-row.ci95_high, 2) + " to " + signed(-row.ci95_low, 2) + " points." + (day === "1" ? " It includes zero." : "");
+  updateCue();
+  const ids = row.wearers.map((_, i) => String(i + 1).padStart(2, "0"));
+  const change = row.wearers;
+  Plotly.react(byId("cohort-plot"), [{
+    type: "bar", x: ids, y: change,
+    marker: {color: change.map(v => v >= 0 ? "#147b6c" : "#bc6846")},
+    hovertemplate: "Participant %{x}<br>%{y:+.2f} points<extra></extra>"
+  }], {
+    width: byId("cohort-plot").clientWidth, height: byId("cohort-plot").clientHeight,
+    margin: {l: 32, r: 6, t: 8, b: 38}, font: {...chartFont, color: "#50657b"}, bargap: 0.28, dragmode: false,
+    xaxis: {type: "category", title: {text: "Participant", font: {size: 11}, standoff: 4}, tickmode: "array", tickvals: ids.filter((_, i) => i % 2 === 0 || i === 19), fixedrange: true},
+    yaxis: {gridcolor: "#e3eaf1", zerolinecolor: "#7990a2", fixedrange: true}
+  }, plotConfig);
+  byId("wearer-values").replaceChildren(...change.map((value, i) => {
+    const span = document.createElement("span");
+    span.textContent = "P" + ids[i] + "  " + signed(value, 2); return span;
+  }));
+}
+all("[data-day]").forEach(button => { button.onclick = () => { day = button.dataset.day; drawCohort(); }; });
+
+if (profile) {
+  draftRows = structuredClone(profile.rows);
+  renderEditor(); renderProfile(); renderMetrics();
+} else {
+  csvEdited = true; renderEditor(); byId("pair-caption").textContent = "Refit valid readings to create a profile.";
+}
+route(false);

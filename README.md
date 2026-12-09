@@ -4,15 +4,20 @@ EMGForce estimates five signed fingertip forces from 16 forearm electrodes at 51
 
 **Direction-specific calibration reduced day-two error for 19 of 20 wearers.** The original and new models received the same 125 readings from trial 1. On held-out trials, mean RMSE fell from **11.97 to 11.23% MVC** on day two, a 6.2% relative reduction (paired 95% interval for the reduction, 0.53–0.95 points). Day one fell from 11.28 to 10.89% MVC, with an interval that includes zero. [Method and controlled comparisons](docs/directional_calibration.md)
 
-## Try the calibration replay
+## Run the interview demo
 
 ```sh
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-Open the local replay, choose a five- or 25-second window, and refit both models. You can edit participant 18’s fingertip readings and replay each finger's measured and predicted force on a separate trial. The example signals and both calibrators are bundled. [Open local replay](http://127.0.0.1:8050)
+Open the app and select **Present** for a seven-step walkthrough with speaking cues. Use **Next** or the arrow keys to advance. The HySER example, models, charts and font are bundled, so the demo runs offline after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/acquire) · [Open the replay](http://127.0.0.1:8050/#replay)
 
-![Calibration replay with editable trial-1 readings, a held-out force trace and per-finger errors](results/directional_calibration/replay.png)
+1. **Explain the design.** Start with synchronized EMG and fingertip recordings. Show the published benchmark on familiar wearers, then follow 16 electrodes through a 410 ms causal feature window into the flexion and extension heads.
+2. **Fit one wearer.** On **Calibration**, choose five or 25 seconds from participant 18’s first trial. Edit a finger voltage or paste timestamped readings, then refit. The original 25-second example gives 122 usable pairs from 125 measurements.
+3. **Test the fit.** On **Replay**, select a finger, play or scrub trial 2, and compare measured force with both predictions. The default directional profile changes mean five-finger RMSE from 14.32 to 12.04% MVC. Open **Adjust EMG input** to vary flexor or extensor amplitude. Restore the recorded input to score against measured force.
+4. **Test the claim across people.** On **Evidence**, compare the signed and directional fits with identical reading budgets. The chart shows every held-out wearer, including regressions. The paired interval and day selector show how the conclusion changes across sessions.
+
+![Recorded forearm EMG, five fingertip readouts, held-out force predictions and before/after trial error](results/directional_calibration/replay.png)
 
 ## Force-reading budget
 
@@ -104,7 +109,8 @@ Run after the example download to include the raw-record integration tests. The 
 
 ```sh
 PYTHONPATH=scripts uv run --python 3.12 --with numpy==2.3.5 --with scipy==1.15.3 \
-  --with wfdb==6.2.0 --with torch==2.8.0 --with mambapy==1.2.0 python -m unittest discover -s tests
+  --with wfdb==6.2.0 --with torch==2.8.0 --with mambapy==1.2.0 \
+  --with flask==3.1.2 --with plotly==6.3.1 python -m unittest discover -s tests
 ```
 
 ## Dataset

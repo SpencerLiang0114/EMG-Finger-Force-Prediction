@@ -1,0 +1,99 @@
+import csv
+from io import StringIO
+from pathlib import Path
+import unittest
+
+import numpy as np
+
+from force_signal import EMG_HZ, FINGERS
+from replay_calibration import DIRECTIONAL, LABELS, app, example, fit_profiles
+from reproduce_random import percent_mvc
+from wearable_decoder import ELECTRODES, EMGStream, read_emg
+
+
+class ReplayAppTests(unittest.TestCase):
+    def setUp(self):
+        self.client = app.test_client()
+        self.labels = LABELS.read_text()
+
+    def test_both_budgets_match_each_published_trial_finger_score(self):
+        with (DIRECTIONAL / "scores.csv").open() as stream:
+            rows = {(row["method"], int(row["calibration_s"]), row["finger"]): row for row in csv.DictReader(stream)
+                    if (row["protocol"], row["subject"], row["session"], row["test_trial"]) == ("reference", "18", "1", "2")}
+        for seconds, count in ((5, 22), (25, 122)):
+            response = self.client.post("/api/fit", data=dict(readings=self.labels, seconds=seconds))
+            self.assertEqual(response.status_code, 200)
+            result = response.get_json()
+            self.assertEqual(result["paired"], count)
+            self.assertEqual(result["readings"], seconds * 5)
+            self.assertEqual(len(result["time"]), 1060)
+            self.assertIsNone(result["rows"][0]["rms_mv"])
+            first_pair = result["rows"][3]
+            data = example()[2]
+            i = np.searchsorted(data["support_ends"], first_pair["sample"], side="right") - 1
+            self.assertEqual(first_pair["end"], data["support_ends"][i])
+            recent = data["support_x"][i, :16] * 1000
+            np.testing.assert_allclose(first_pair["rms_mv"], [recent[8:].mean(), recent[:8].mean()])
+            for f, finger in enumerate(FINGERS):
+                for column, method in enumerate(("directional_population", "legacy_sparse", "anatomical")):
+                    expected = rows[method, 0 if column == 0 else seconds, finger]
+                    for metric in ("rmse", "mae"):
+                        self.assertAlmostEqual(result["metrics"][metric][f][column],
+                                               float(expected[metric + "_pct_mvc"]), places=10)
+
+    def test_editing_one_late_reading_affects_only_the_long_fit(self):
+        rows = list(csv.DictReader(StringIO(self.labels)))
+        rows[-1]["thumb_v"] = str(float(rows[-1]["thumb_v"]) + 0.1)
+        edited = StringIO()
+        writer = csv.DictWriter(edited, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+        for seconds in (5, 25):
+            def curves(labels):
+                return self.client.post("/api/fit", data=dict(seconds=seconds, readings=labels)).get_json()["forces"]
+            original, changed = curves(self.labels), curves(edited.getvalue())
+            self.assertEqual(original[:2], changed[:2])
+            if seconds == 5:
+                self.assertEqual(original, changed)
+            else:
+                self.assertNotEqual(original[3][0], changed[3][0])
+                self.assertEqual(original, curves(self.labels))
+
+    def test_raw_preview_and_adjusted_inputs_match_reprocessing_the_recording(self):
+        directory = Path(__file__).resolve().parents[1] / "data/hyser/2.0.0/random_dataset/subject18_session1"
+        if not (directory / "random_raw_sample2.dat").exists():
+            self.skipTest("Run the example download for the raw-signal comparison")
+        raw = read_emg(directory, 2)
+        data = example()[2]
+        response = self.client.get("/recording/emg.f32")
+        preview = np.frombuffer(response.data, dtype="<f4").reshape(-1, len(data["preview_electrodes"]))
+        channels = [ELECTRODES.index(name) for name in data["preview_electrodes"]]
+        np.testing.assert_array_equal(preview, raw[:, channels].astype("<f4"))
+        profiles, *_ = fit_profiles(self.labels, 25)
+        for flexor, extensor in ((0.45, 1.85), (0, 0)):
+            response = self.client.post("/api/input", data=dict(seconds=25, readings=self.labels,
+                                                               flexor=flexor, extensor=extensor))
+            result = response.get_json()
+            self.assertEqual(set(result), {"predictions"})
+            gain = [flexor if name.startswith("F") else extensor for name in ELECTRODES]
+            ends, features = EMGStream().push(raw * gain, 0)
+            positions = np.searchsorted(ends, data["time_s"] * EMG_HZ)
+            for model, actual in zip(profiles, result["predictions"], strict=True):
+                expected = percent_mvc(model.predict(features[positions]), data["mvc_scales"]).T
+                np.testing.assert_allclose(actual, expected, atol=5.1e-5, rtol=0)
+
+    def test_invalid_drafts_and_gains_report_errors(self):
+        for path, fields in [
+            ("/api/fit", {"seconds": "5", "readings": "\n".join(self.labels.splitlines()[:2])}),
+            ("/api/fit", {"seconds": "ten", "readings": self.labels}),
+            ("/api/input", {"seconds": "25", "readings": self.labels, "flexor": "nan"}),
+        ]:
+            response = self.client.post(path, data=fields)
+            self.assertEqual(response.status_code, 400)
+            self.assertTrue(response.get_json()["error"])
+        self.assertEqual(self.client.post("/", data={"seconds": "25", "readings": "broken"}).status_code, 400)
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

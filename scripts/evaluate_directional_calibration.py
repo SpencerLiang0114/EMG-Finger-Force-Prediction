@@ -21,7 +21,7 @@ from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
 from reproduce_random import TRIM, force_targets, mvc_scales
 from result_io import save_csv, save_npz
 from sparse_calibration import CalibrationModel
-from wearable_decoder import ELECTRODES
+from wearable_decoder import ELECTRODES, read_emg
 
 
 OUTPUT = Path("results/directional_calibration")
@@ -150,13 +150,16 @@ def paired_results(rows):
                 yield dict(session=day, calibration_s=seconds, reference=method, candidate="anatomical", **effect)
 
 
-def save_replay(path, trials, scales):
+def save_replay(path, trials, scales, directory):
     support, query = trials[:2]
     support_ends = (np.arange(len(support.features)) + HISTORY) * WINDOW
     query_ends = (np.arange(len(query.features)) + HISTORY) * WINDOW
+    preview_electrodes = ("FD-3-3", "ED-3-3")
+    raw_preview = read_emg(directory, 2, preview_electrodes)
     save_npz(path, support_ends=support_ends, support_x=support.features,
              time_s=query_ends[TRIM:-TRIM] / EMG_HZ, query_x=query.scored_x,
-             measured_pct_mvc=force_targets(query.force, scales)[SCORED], mvc_scales=scales)
+             measured_pct_mvc=force_targets(query.force, scales)[SCORED], mvc_scales=scales,
+             preview_electrodes=preview_electrodes, raw_preview_v=raw_preview.astype("<f4"))
 
 
 def main():
@@ -196,7 +199,8 @@ def main():
     save_csv(args.output / "scores.csv", scores)
     save_csv(args.output / "paired.csv", effects)
     example = session(18, 1)
-    save_replay(args.output / "replay.npz", example, mvc_scales(args.data / "mvc_dataset/subject18_session1"))
+    save_replay(args.output / "replay.npz", example, mvc_scales(args.data / "mvc_dataset/subject18_session1"),
+                args.data / "random_dataset/subject18_session1")
     pairs = sparse_pairs(example[0], PRIMARY_SECONDS, PRIMARY_HZ)
     timings = []
     for name in ("legacy_sparse", "anatomical"):

@@ -1,123 +1,132 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Finger force replay · EMGForce</title>
-<style>
-:root { color-scheme:light; font-family:"Barlow","Avenir Next",Arial,sans-serif; color:#172e3b; background:#f4f8fa; }
-* { box-sizing:border-box; }
-body { margin:0; }
-main { max-width:1180px; margin:0 auto; padding:36px clamp(16px,4vw,54px) 50px; }
-header { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; padding-bottom:22px; }
-h1,h2,p { margin:0; }
-h1 { font-size:clamp(32px,4vw,46px); line-height:1.15; letter-spacing:-.045em; }
-header p, .count { color:#4d6572; font-size:.91rem; }
-h2 { font-size:1.12rem; font-weight:650; }
-form { display:flex; align-items:center; flex-wrap:wrap; gap:14px; background:#e4eef2; padding:14px 20px; border-radius:8px; }
-label,summary { font-weight:600; font-size:.92rem; }
-button,select,textarea,input { font:inherit; }
-button,select { padding:7px 12px; border:1px solid #8a9da6; color:inherit; background:#fff; border-radius:5px; }
-button,select,summary,input[type=range] { cursor:pointer; }
-form button { background:#164c60; color:white; border-color:#164c60; }
-:focus-visible { outline:3px solid #227ac2; outline-offset:3px; }
-details { flex:1; min-width:160px; }
-details[open] { flex-basis:100%; order:2; }
-textarea { display:block; width:100%; margin-top:10px; padding:8px; font:13px/1.55 ui-monospace,monospace; }
-.alert { padding:16px 0; color:#a32d1a; }
-.panel { margin:20px 0; padding:20px; background:white; border-radius:8px; box-shadow:0 1px 4px #163a4c13; }
-.chartbar,.playback { display:flex; align-items:center; gap:10px; }
-.chartbar { justify-content:space-between; flex-wrap:wrap; }
-#plot { width:100%; height:clamp(300px,38vh,445px); }
-.playback { padding-top:4px; }
-.playback button { min-width:70px; }
-input[type=range] { flex:1; min-width:0; accent-color:#126b71; }
-output,td { font-variant-numeric:tabular-nums; }
-output { min-width:60px; text-align:right; }
-table { border-collapse:collapse; width:100%; font-size:.93rem; }
-caption { text-align:left; font-weight:650; font-size:1.1rem; padding:0 0 10px; }
-td,th { padding:6px 10px; text-align:right; }
-td:first-child,th:first-child { text-align:left; }
-thead { color:#405967; }
-tbody tr:nth-child(odd) { background:#e9f0f3; }
-tfoot { border-top:1px solid #92a7af; font-weight:bold; }
-.cohort { margin-top:18px; }
-.cohort table { margin-top:12px; }
-@media(max-width:560px) { main{padding-top:20px} .panel{padding:12px} form{gap:8px;padding:10px} td,th{padding:6px 3px;font-size:.82rem} .chartbar{gap:6px} }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152b49">
+  <title>Finger force replay · EMGForce</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
+  <script src="{{ url_for('plot_library') }}" defer></script>
+  <script src="{{ url_for('static', filename='demo.js') }}" defer></script>
 </head>
 <body>
-<main>
-<header><h1>Finger force replay</h1><p>HySER participant 18 · Day 1</p></header>
-<form method="post">
-<label for="seconds">Trial 1 calibration</label>
-<select id="seconds" name="seconds">{% for n in [5,25] %}<option value="{{n}}" {% if n==seconds %}selected{% endif %}>{{n}} seconds</option>{% endfor %}</select>
-<button type="submit">Refit models</button>
-<details {% if error %}open{% endif %}><summary>Edit fingertip readings</summary>
-<label for="readings">EMG sample and five force readings in volts</label>
-<textarea id="readings" name="readings" rows="7" spellcheck="false">{{readings}}</textarea></details>
-{% if result %}<span class="count">{{result.paired}} of {{result.readings}} readings paired with EMG</span>{% endif %}
-</form>
-{% if error %}<p class="alert" role="alert">{{error}}</p>{% endif %}
-{% if result %}
-<section class="panel" aria-labelledby="trial">
-<div class="chartbar"><h2 id="trial">Held-out trial 2</h2><label>Finger
-<select id="finger">{% for finger, values in result.scores %}<option value="{{loop.index0}}">{{finger|title}}</option>{% endfor %}</select></label></div>
-<div id="plot" role="img" aria-label="Measured and predicted signed finger force over time. Negative force is flexion."></div>
-<div class="playback"><button type="button" id="play">Play</button>
-<input type="range" id="seek" aria-label="Replay time" min="0" value="0" max="{{result.chart.time|length - 1}}"><output id="time" for="seek"></output></div>
-</section>
-<table><caption>Held-out RMSE (%MVC)</caption>
-<thead><tr><th>Finger</th><th>Directional population</th><th>Original fit</th><th>Directional fit</th></tr></thead>
-<tbody>{% for finger, values in result.scores %}<tr><th scope="row">{{finger|title}}</th>{% for v in values %}<td>{{"%.2f"|format(v)}}</td>{% endfor %}</tr>{% endfor %}</tbody>
-<tfoot><tr><th scope="row">Mean</th>{% for v in result.mean %}<td>{{"%.2f"|format(v)}}</td>{% endfor %}</tr></tfoot></table>
-<details class="cohort"><summary>25-second benchmark across 20 wearers</summary>
-<table><caption>Held-out RMSE (%MVC), 125 readings per wearer and day</caption>
-<thead><tr><th>Day</th><th>Original fit</th><th>Directional fit</th><th>Improved</th><th>Paired change [95% interval]</th></tr></thead>
-<tbody>{% for row in cohort %}<tr><th scope="row">{{row.session}}</th><td>{{"%.2f"|format(row.reference_rmse_pct_mvc|float)}}</td>
-<td>{{"%.2f"|format(row.candidate_rmse_pct_mvc|float)}}</td><td>{{row.improved}} / {{row.participants}}</td>
-<td>{{"%+.2f [%+.2f, %+.2f]"|format(row.delta_points|float, row.ci95_low|float, row.ci95_high|float)}}</td></tr>{% endfor %}</tbody></table></details>
-<script src="/plotly.min.js"></script>
-<script>
-const data = {{ result.chart|tojson }};
-const plot = document.getElementById('plot'), finger = document.getElementById('finger');
-const play = document.getElementById('play'), seek = document.getElementById('seek'), time = document.getElementById('time');
-const labels = ['Measured', 'Directional population', 'Original fit', 'Directional fit'];
-const colors = ['#263746', '#718790', '#aa5721', '#007971'];
-const dashes = ['solid', 'dot', 'dash', 'solid'];
-function series() {
-  return data.forces.map((values, i) => ({x:data.time, y:values[Number(finger.value)], name:labels[i],
-    mode:'lines', line:{color:colors[i], dash:dashes[i], width:i === 0 || i === 3 ? 2.1 : 1.4},
-    hovertemplate:'%{y:.2f}% MVC<extra>%{fullData.name}</extra>'}));
-}
-function position() {
-  const t = data.time[Number(seek.value)];
-  time.value = t.toFixed(2) + ' s';
-  seek.setAttribute('aria-valuetext', time.value);
-  return t;
-}
-const cursor = {type:'line',xref:'x',yref:'paper',x0:position(),x1:position(),y0:0,y1:1,line:{color:'#637b89',width:1}};
-Plotly.newPlot(plot, series(), {margin:{l:52,r:12,t:12,b:88}, font:{family:'Arial, sans-serif',color:'#263746'},
-  xaxis:{title:{text:'Time in trial (s)'},range:[data.time[0],data.time.at(-1)],gridcolor:'#e7eff1'},
-  yaxis:{title:{text:'Force (%MVC)'},gridcolor:'#e7eff1',zerolinecolor:'#9aaeb6'},
-  legend:{orientation:'h',x:0,y:-0.23},shapes:[cursor],hovermode:'x unified'}, {responsive:true,displayModeBar:false});
-finger.onchange = () => Plotly.restyle(plot, {y:data.forces.map(values => values[Number(finger.value)])});
-function move() { const t = position(); Plotly.relayout(plot, {'shapes[0].x0':t, 'shapes[0].x1':t}); }
-let timer;
-function pause() { clearInterval(timer); timer = undefined; play.textContent = 'Play'; }
-seek.oninput = () => { pause(); move(); };
-play.onclick = () => {
-  if (timer !== undefined) { pause(); return; }
-  if (seek.value === seek.max) seek.value = 0;
-  const start = Number(seek.value), startTime = performance.now(), dt = data.time[1] - data.time[0];
-  play.textContent = 'Pause';
-  timer = setInterval(() => {
-    seek.value = Math.min(Number(seek.max), start + Math.floor((performance.now()-startTime)/(1000*dt)));
-    move(); if (seek.value === seek.max) pause();
-  }, 75);
-};
-</script>
-{% endif %}
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="mast-inner">
+    <a class="brand" href="#replay" aria-label="EMGForce replay"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>EMGForce</a>
+    <nav aria-label="Workspace">
+      <a data-nav="replay" href="#replay">Replay</a>
+      <a data-nav="pipeline" href="#pipeline/acquire">Pipeline</a>
+      <a data-nav="calibration" href="#calibration">Calibration</a>
+      <a data-nav="evidence" href="#evidence">Evidence</a>
+    </nav>
+    <a class="present-button" id="present" href="#present/acquire"><span class="present-icon" aria-hidden="true"></span>Present</a>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <aside id="guide" class="guide" aria-label="Interview walkthrough" hidden>
+    <div><div class="guide-label" id="guide-label"></div><p id="guide-cue"></p></div>
+    <div class="guide-actions"><button id="previous" type="button">Back</button><button class="primary" id="next" type="button">Next</button><button id="exit" type="button" aria-label="Exit presentation">Exit</button></div>
+  </aside>
+  <section id="view-replay" data-view="replay" {% if error %}hidden{% endif %}>
+    <div class="page-head"><h1>Finger force replay</h1><div class="record-id"><span>Participant <b>18</b></span><span>Day <b>1</b></span><span>Trial <b>2</b></span></div></div>
+    <div class="replay-grid">
+      <section class="monitor" aria-labelledby="trace-title">
+        <div class="monitor-head"><div><div class="monitor-kicker"><span class="signal-dot"></span><span id="source-label">Recorded EMG</span></div><h2 id="trace-title">Thumb force</h2></div><span class="unit-mark">% MVC</span></div>
+        <div id="trace-legend" class="trace-legend" aria-label="Visible force traces">
+          <button type="button" data-series="0" aria-pressed="true"><i class="line measured"></i>Measured</button>
+          <button type="button" data-series="1" aria-pressed="true"><i class="line before"></i>Before calibration</button>
+          <button type="button" data-series="3" aria-pressed="true"><i class="line after"></i>After calibration</button>
+          <button type="button" data-series="2" aria-pressed="false"><i class="line signed"></i>Signed fit</button>
+        </div>
+        <div id="force-plot" role="img" aria-label="Signed thumb force over the held-out trial"></div>
+        <div class="transport">
+          <button type="button" id="play" aria-label="Play replay"><span aria-hidden="true" class="play-icon"></span></button>
+          <output id="time" for="seek"></output>
+          <input type="range" id="seek" aria-label="Replay time" min="0" value="0">
+          <span id="end-time"></span>
+        </div>
+      </section>
+      <section class="finger-panel panel" aria-labelledby="output-title">
+        <div class="panel-head"><h2 id="output-title">Five-finger output</h2><span class="unit">% MVC</span></div>
+        <div class="finger-head"><span>Finger</span><span>Measured</span><span>After fit</span></div>
+        <div class="finger-rows" role="group" aria-label="Finger to inspect">
+        {% for finger in fingers %}
+          <button class="finger-row" type="button" data-finger="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+            <span><i aria-hidden="true"></i>{{ finger|title }}</span><span class="measured-value"></span><span class="fit-value"></span>
+          </button>
+        {% endfor %}
+        </div>
+        <p class="sign-key"><b>−</b> Flexion <span></span> <b>+</b> Extension</p>
+      </section>
+    </div>
+    <div class="lower-grid">
+      <section class="panel input-panel" aria-labelledby="input-title">
+        <div class="panel-head"><h2 id="input-title">Forearm EMG</h2>
+          <label class="select-label"><span class="sr-only">Raw electrode</span><select id="electrode">{% for electrode in electrodes %}<option value="{{ loop.index0 }}">{{ electrode }} · {{ 'flexor' if electrode.startswith('F') else 'extensor' }}</option>{% endfor %}</select></label>
+        </div>
+        <div class="raw-chart"><canvas id="raw-plot" role="img" aria-label="Recorded voltage over the 410 milliseconds preceding the force prediction"></canvas></div>
+        <div class="axis-caption"><span>−410 ms</span><span>Current prediction</span></div>
+        <details id="adjust"><summary>Adjust EMG input</summary>
+          <p>The waveform shows one electrode. Each gain scales all eight channels in its muscle group throughout the recording.</p>
+          <div class="gain-row"><label for="flexor">Flexor gain</label><input id="flexor" type="range" min="0" max="2" step="0.05" value="1"><output for="flexor" id="flexor-val">1.00×</output></div>
+          <div class="gain-row"><label for="extensor">Extensor gain</label><input id="extensor" type="range" min="0" max="2" step="0.05" value="1"><output for="extensor" id="extensor-val">1.00×</output></div>
+          <button type="button" class="quiet" id="reset-input">Restore recorded EMG</button><span role="status" id="gain-status"></span>
+        </details>
+      </section>
+      <section class="panel error-panel" aria-labelledby="error-title">
+        <div class="panel-head"><h2 id="error-title">Held-out error</h2><div class="segmented" aria-label="Error metric"><button type="button" data-metric="rmse" aria-pressed="true">RMSE</button><button type="button" data-metric="mae" aria-pressed="false">MAE</button></div></div>
+        <div id="error-values">
+          <div class="metric-flow"><div><span>Before calibration</span><strong id="mean-before"></strong></div><i aria-hidden="true">→</i><div><span>After calibration</span><strong id="mean-after"></strong></div></div>
+          <p id="error-context" class="metric-context"></p>
+          <details><summary>Per-finger errors</summary>
+            <div class="table-scroll"><table><caption class="sr-only">Error by finger as a percentage of maximum voluntary contraction</caption><thead><tr><th>Finger</th><th>Before</th><th>Signed fit</th><th>After</th></tr></thead><tbody id="score-rows"></tbody></table></div>
+            <p id="metric-definition"></p><p>Before and after use the same directional model, with population and personal weights respectively. The signed fit uses one head per finger.</p>
+            <p>The shared scoring interval covers 1,060 timestamps, from 2.36 to 23.05 s. It trims 100 feature windows from each end of the trial. Each finger uses its own flexion and extension MVC references.</p>
+          </details>
+        </div>
+        <p id="unscored" hidden>These gains change the EMG supplied to the decoder. The recorded force belongs to the original signal. Restore recorded EMG to score the predictions.</p>
+      </section>
+    </div>
+  </section>
+
+  {% include 'pipeline.html' %}
+
+  <section id="view-calibration" data-view="calibration" {% if not error %}hidden{% endif %}>
+    <div class="page-head"><h1>Wearer calibration</h1><div class="record-id"><span>Participant <b>18</b></span><span>Day <b>1</b></span><span>Trial <b>1</b></span></div></div>
+    <div class="cal-grid">
+      <form method="post" action="#calibration" class="panel cal-form" id="cal-form">
+        <div class="panel-head"><h2>Fingertip measurements</h2><label class="select-label">Window <select id="seconds" name="seconds">{% for n in [5,25] %}<option value="{{n}}" {% if n==seconds %}selected{% endif %}>{{n}} seconds</option>{% endfor %}</select></label></div>
+        <p class="intro">Pair trial 1 EMG with the force measured at each fingertip. Each row supplies five signed transducer voltages.</p>
+        <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
+          <label class="field-title" for="sample-choice">Measurement time</label>
+          <select id="sample-choice"></select>
+          <p id="aligned-window" class="fine"></p>
+          <div id="paired-emg" class="paired-emg" hidden><span>Mean EMG RMS, latest 59 ms</span><span>Flexors <b id="pair-flexor"></b></span><span>Extensors <b id="pair-extensor"></b></span></div>
+          <div class="force-fields">{% for finger in fingers %}<label>{{finger|title}} (V)<input type="number" step="any" data-voltage="{{loop.index0}}" required></label>{% endfor %}</div>
+        </fieldset>
+        <details {% if error %}open{% endif %} id="csv-editor"><summary>Edit measurement CSV</summary>
+          <label for="readings" class="fine">Timestamp in EMG samples, followed by the five finger voltages</label>
+          <textarea id="readings" name="readings" rows="6" spellcheck="false">{{readings}}</textarea>
+        </details>
+        <div class="form-actions"><button class="primary" type="submit" id="fit">Refit models</button><button type="button" class="quiet" id="restore-labels">Restore example</button></div>
+        <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
+      </form>
+      <aside class="panel profile" aria-labelledby="profile-title">
+        <div class="panel-head"><h2 id="profile-title">Applied profile</h2></div>
+        <p class="profile-number" id="pair-count"></p><p id="pair-caption"></p>
+        <dl class="profile-list"><div><dt>Personalization</dt><dd>Directional ridge</dd></div><div><dt>Update rate</dt><dd>51.2 Hz</dd></div><div><dt>Evaluation</dt><dd>Trial 2</dd></div></dl>
+        <p id="fit-result"></p>
+        <a class="text-link" data-go="replay" href="#replay">View held-out replay <span aria-hidden="true">→</span></a>
+      </aside>
+    </div>
+    <div class="method-note"><h2>What changes in the fit?</h2><p>Both decoders start from weights learned on other people. Ridge regression adjusts those weights toward this wearer’s measurements while penalizing large changes. The signed model fits one output per finger. The directional model adapts separate flexion and extension outputs. Each prediction after calibration uses EMG alone.</p></div>
+  </section>
+
+  {% include 'evidence.html' %}
 </main>
+<footer><div><span class="footer-brand">EMGForce</span><span>HySER v2.0.0, Jiang et al.</span></div><a href="https://physionet.org/content/hd-semg/2.0.0/" target="_blank" rel="noreferrer">Dataset &amp; attribution <span aria-hidden="true">↗</span></a></footer>
+<script type="application/json" id="boot">{{ dict(result=result, defaultReadings=default_readings, fingers=fingers, electrodes=electrodes, hz=hz, historySamples=history_samples, cohort=cohort)|tojson }}</script>
 </body>
 </html>
