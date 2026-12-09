@@ -37,7 +37,7 @@ class Trial(NamedTuple):
         return self.features[TRIM:-TRIM]
 
 
-def load_session(root, subject, session, electrodes):
+def load_session(root, subject, session, electrodes, *, ordered=False):
     directory = root / "random_dataset" / f"subject{subject:02d}_session{session}"
     trials = []
     for t in range(1, 6):
@@ -45,7 +45,8 @@ def load_session(root, subject, session, electrodes):
         force = read_volts(directory / f"random_force_sample{t}", FORCE_HZ, len(FINGERS))
         if len(raw) * FORCE_HZ != len(force) * EMG_HZ:
             raise ValueError(f"EMG and force duration differ in {directory}, trial {t}")
-        _, features = EMGStream(len(electrodes)).push(raw, 0)
+        stream = EMGStream(len(electrodes))
+        _, features = stream.push_histories(raw, 0) if ordered else stream.push(raw, 0)
         trials.append(Trial(features, force, windowed_force(force)[SCORED]))
     return trials
 
@@ -130,7 +131,7 @@ def score_person(root, subject, sessions, base):
         carried = profiles[25][0]
 
 
-def time_updates(root, model):
+def time_updates(root, model, *, transform=None):
     directory = root / "random_dataset" / "subject18_session1"
     raw = read_emg(directory, 2, model.electrodes)
     stream = EMGStream(len(model.electrodes))
@@ -138,9 +139,9 @@ def time_updates(root, model):
     for start in range(0, len(raw), WINDOW):
         packet = raw[start:start + WINDOW]
         begin = perf_counter_ns()
-        _, x = stream.push(packet, start)
+        _, x = stream.push(packet, start) if transform is None else stream.push_histories(packet, start)
         if len(x):
-            model.predict(x)
+            model.predict(x if transform is None else transform(x))
             times.append((perf_counter_ns() - begin) / 1e6)
     warmup = 20
     steady = np.array(times[warmup:])

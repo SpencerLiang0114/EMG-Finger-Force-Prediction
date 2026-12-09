@@ -1,0 +1,4 @@
+model,subject,session,test_trial,channels,warmup_predictions,timed_predictions,first_prediction_ms,median_ms,p95_ms,p99_ms,deadline_ms,missed_deadlines
+three_bins,18,1,2,16,20,1240,0.063458,0.03625,0.037958,0.043442619999999994,19.53125,0
+ordered_ridge,18,1,2,16,20,1240,0.054333,0.040083,0.041583,0.04835562999999994,19.53125,0
+temporal_conv,18,1,2,16,20,1240,0.266125,0.149292,0.16850210000000002,0.18689762999999995,19.53125,0

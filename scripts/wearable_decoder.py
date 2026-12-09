@@ -46,6 +46,11 @@ class EMGStream:
         self.history = np.empty((0, self.channels))
 
     def push(self, samples, first_sample):
+        ends, histories = self.push_histories(samples, first_sample)
+        return ends, pool_histories(histories)
+
+    def push_histories(self, samples, first_sample):
+        """Return each completed history as 21 chronological RMS blocks by electrode."""
         first_sample = index(first_sample)
         samples = np.asarray(samples, dtype=float)
         if samples.ndim != 2 or samples.shape[1] != self.channels or not np.isfinite(samples).all():
@@ -53,7 +58,7 @@ class EMGStream:
         if first_sample < 0 or (self.next_sample is not None and first_sample < self.next_sample):
             raise ValueError("Packet overlaps previous samples or has a negative sample index")
         if not len(samples):
-            return np.empty(0, dtype=np.int64), np.empty((0, 3 * self.channels))
+            return np.empty(0, dtype=np.int64), np.empty((0, HISTORY, self.channels))
         if self.next_sample != first_sample:
             self._clear_history()
         if self.state is None:
@@ -69,13 +74,16 @@ class EMGStream:
         envelopes = np.concatenate((self.history, rms))
         self.history = envelopes[-(HISTORY - 1):].copy()
         if len(envelopes) < HISTORY:
-            return np.empty(0, dtype=np.int64), np.empty((0, 3 * self.channels))
-        histories = sliding_window_view(envelopes, HISTORY, axis=0)
-        features = np.concatenate([histories[:, :, span].mean(axis=2)
-                                   for span in (slice(-3, None), slice(-9, -3), slice(0, -9))], axis=1)
+            return np.empty(0, dtype=np.int64), np.empty((0, HISTORY, self.channels))
+        histories = sliding_window_view(envelopes, HISTORY, axis=0).swapaxes(1, 2)
         last_end = start + complete
-        ends = last_end - np.arange(len(features) - 1, -1, -1) * WINDOW
-        return ends, features
+        ends = last_end - np.arange(len(histories) - 1, -1, -1) * WINDOW
+        return ends, histories
+
+
+def pool_histories(histories):
+    return np.concatenate([histories[:, span, :].mean(axis=1)
+                           for span in (slice(-3, None), slice(-9, -3), slice(0, -9))], axis=1)
 
 
 def prefix_pairs(features, raw_force, seconds):

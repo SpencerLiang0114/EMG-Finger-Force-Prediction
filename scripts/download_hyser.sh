@@ -5,8 +5,9 @@ case "${1-}" in
     '')         cohort=subset;   manifest=SHA256SUMS.selected; expected=203 ;;
     --paper)    cohort=paper;    manifest=SHA256SUMS.paper;    expected=1603 ;;
     --wearable) cohort=wearable; manifest=SHA256SUMS.wearable; expected=1603 ;;
+    --guided)   cohort=guided;   manifest=SHA256SUMS.guided;   expected=643 ;;
     --example)  cohort=example;  manifest=SHA256SUMS.example;  expected=31 ;;
-    *) echo "Usage: bash scripts/download_hyser.sh [--paper|--wearable|--example]" >&2; exit 2 ;;
+    *) echo "Usage: bash scripts/download_hyser.sh [--paper|--wearable|--guided|--example]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/.."
@@ -32,6 +33,8 @@ awk -v cohort="$cohort" -v expected="$expected" '
     (cohort == "subset" && $2 ~ /^random_dataset\/subject(0[1-9]|10)_session1\/random_(preprocess|force)_sample[1-5]\.(dat|hea)$/) ||
     (cohort == "paper" && $2 ~ /^random_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/random_(preprocess|force)_sample[1-5]\.(dat|hea)$/) ||
     (cohort == "wearable" && $2 ~ /^random_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/random_(raw|force)_sample[1-5]\.(dat|hea)$/) ||
+    (cohort == "guided" && $2 ~ /^ndof_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/ndof_(raw|force)_combination1[015]_sample1\.(dat|hea)$/) ||
+    (cohort == "guided" && $2 ~ /^1dof_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/1dof_(raw|force)_finger1_sample1\.(dat|hea)$/) ||
     ((cohort == "paper" || cohort == "wearable") && $2 ~ /^mvc_dataset\/subject(0[1-9]|1[0-9]|20)_session[12]\/mvc_force_finger[1-5]_(flexion|extension)\.(dat|hea)$/) ||
     (cohort == "example" && $2 ~ /^random_dataset\/subject18_session1\/random_(raw|force)_sample[12]\.(dat|hea)$/) ||
     (cohort == "example" && $2 ~ /^mvc_dataset\/subject18_session1\/mvc_force_finger[1-5]_(flexion|extension)\.(dat|hea)$/) {
