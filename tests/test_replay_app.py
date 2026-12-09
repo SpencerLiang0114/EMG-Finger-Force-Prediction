@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from force_signal import EMG_HZ, FINGERS
-from replay_calibration import DIRECTIONAL, LABELS, app, example, fit_profiles
+from replay_calibration import DIRECTIONAL, LABELS, RESULTS, app, example, fit_profiles, paper_results
 from reproduce_random import percent_mvc
 from wearable_decoder import ELECTRODES, EMGStream, read_emg
 
@@ -15,6 +15,28 @@ class ReplayAppTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
         self.labels = LABELS.read_text()
+
+    def test_benchmark_trace_matches_the_two_scored_folds(self):
+        paper = paper_results()
+        trace = paper["trace"]
+        self.assertEqual(paper["recording"], {"subject": 18, "session": 1, "trial": 2})
+        raw = example()[2]
+        np.testing.assert_array_equal(trace["time"], raw["time_s"])
+        measured = np.asarray(trace["measured"]).T
+        np.testing.assert_allclose(measured, raw["measured_pct_mvc"], rtol=0, atol=5.1e-6)
+        for model, file in (("fir", "random_fir_folds.csv"), ("transformer", "within_subject_models.csv")):
+            with (RESULTS / file).open() as stream:
+                scores = {r["finger"]: float(r["rmse_pct_mvc"]) for r in csv.DictReader(stream)
+                          if (r["subject"], r["session"], r["test_trial"], r.get("model", model)) == ("18", "1", "2", model)}
+            expected = [scores[f] for f in FINGERS]
+            actual = np.sqrt(np.mean((np.asarray(trace[model]).T - measured)**2, axis=0))
+            np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-5)
+            np.testing.assert_allclose(trace["rmse"][model], expected, rtol=0, atol=1e-5)
+        self.assertEqual(round(paper["fir"], 4), 8.5745)
+        self.assertEqual(round(paper["transformer"], 4), 7.4065)
+        self.assertEqual(round(paper["percent"], 2), 13.62)
+        self.assertEqual(paper["improved"], 20)
+        np.testing.assert_array_equal(paper["ci"].round(2), [0.94, 1.43])
 
     def test_both_budgets_match_each_published_trial_finger_score(self):
         with (DIRECTIONAL / "scores.csv").open() as stream:

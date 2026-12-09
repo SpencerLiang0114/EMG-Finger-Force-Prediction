@@ -9,6 +9,7 @@ from collections import defaultdict
 import csv
 from functools import cache
 from io import StringIO
+from itertools import product
 from pathlib import Path
 
 from flask import Flask, Response, render_template, request, send_from_directory
@@ -89,6 +90,33 @@ def replay(readings, seconds):
 
 
 @cache
+def paper_results():
+    # Pair methods by participant, session, trial and finger, independently of CSV row order.
+    keys = list(product(range(1, 21), (1, 2), range(1, 6), FINGERS))
+    models = []
+    for filename, model in (("random_fir_folds.csv", None), ("within_subject_models.csv", "transformer")):
+        with (RESULTS / filename).open() as stream:
+            scores = {(int(r["subject"]), int(r["session"]), int(r["test_trial"]), r["finger"]): float(r["rmse_pct_mvc"])
+                      for r in csv.DictReader(stream) if model is None or r["model"] == model}
+        trial_scores = np.array([scores[key] for key in keys]).reshape(20, 10, len(FINGERS))
+        models.append(trial_scores.mean(axis=1))
+    fir, transformer = models
+    reduction = (fir - transformer).mean(axis=1)
+    draws = np.random.default_rng(17).choice(reduction, size=(20_000, len(reduction)))
+    ci = np.percentile(draws.mean(axis=1), [2.5, 97.5])
+    with np.load(RESULTS / "within_subject_replay.npz", allow_pickle=False) as data:
+        trace = {name: data[name].T.round(5).tolist() for name in ("measured", "fir", "transformer")}
+        trace["time"] = data["time_s"].tolist()
+        trace["rmse"] = {name: np.sqrt(np.mean((data[name] - data["measured"])**2, axis=0)).tolist()
+                         for name in ("fir", "transformer")}
+        recording = {key: int(data[key]) for key in ("subject", "session", "trial")}
+    return dict(fir=fir.mean(), transformer=transformer.mean(), points=reduction.mean(),
+                percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
+                fingers=list(zip(FINGERS, fir.mean(axis=0), transformer.mean(axis=0), strict=True)),
+                trace=trace, recording=recording)
+
+
+@cache
 def cohort():
     with (DIRECTIONAL / "paired.csv").open() as stream:
         days = [r for r in csv.DictReader(stream) if (r["calibration_s"], r["reference"]) == ("25", "legacy_sparse")]
@@ -118,7 +146,7 @@ def index():
         result, error = None, str(exc)
     data = example()[2]
     return render_template("calibration.html", readings=readings, default_readings=default, seconds=seconds,
-                           result=result, error=error, fingers=FINGERS, cohort=cohort(),
+                           result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
                            electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW), 400 if error else 200
 

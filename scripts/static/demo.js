@@ -29,7 +29,6 @@ let day = "2";
 let playing = false;
 let animation;
 let activeView;
-let slide = -1;
 let gainTimer;
 let gainRequest;
 let gainVersion = 0;
@@ -50,17 +49,25 @@ function nearestFrame(time) {
 }
 
 const steps = [
-  {key: "acquire", view: "pipeline", name: "The problem", cue: "Can a forearm band estimate how hard each finger is pushing or pulling? During calibration I can measure both the forearm and the fingertips. Once the wearer leaves the calibration rig, the decoder has to predict force from the forearm alone."},
-  {key: "design", view: "pipeline", name: "The baseline", cue: "I first reproduced the paper on a familiar wearer, then tested what happened on new people. The Transformer was strong on familiar users. For the wearable I wanted to know how much accuracy I could keep with fewer electrodes and 25 seconds of labels."},
-  {key: "features", view: "pipeline", name: "One prediction", cue: "At each prediction time I look back 410 milliseconds. Three time averages capture the latest burst and the activity leading up to it. I can update that history every 19.53 milliseconds as packets arrive."},
-  {key: "model", view: "pipeline", name: "The model", cue: "A finger can press in two directions. I give each direction its own set of weights, learn both from other people, and subtract the two outputs. That gives me a starting prediction for a new wearer."},
-  {key: "calibration", view: "calibration", name: "Fit the wearer", cue: "I fit the wearer on trial 1. With the recorded readings, five seconds gives me 22 usable pairs and 25 seconds gives me 122. Try both windows and refit. Trial 2 stays separate, so the change in its error tells me whether the adjustment transfers."},
+  {key: "results", view: "results", name: "Benchmark result", cue: "I reproduced the paper’s 8.57% MVC error, then tested a causal Transformer on exactly the same trials. It cut mean error by 13.62%. The trace shows what that looks like on one recording. The thumb improved here, while the little finger still favored the FIR."},
+  {key: "acquire", view: "pipeline", name: "Data collection", cue: "The HySER team measured the input and the target independently. Four forearm arrays observed muscle activity. Five fingertip sensors recorded the signed force that each model would have to recover from EMG."},
+  {key: "sync", view: "pipeline", name: "Synchronization", cue: "The trigger gives both recorders a common time origin. For the benchmark I need one force label per EMG block. For sparse calibration I start with an actual fingertip reading and look backward to the last complete EMG window."},
+  {key: "features", view: "pipeline", name: "Preprocessing", cue: "I kept the paper’s preprocessing for both benchmark models. Each block becomes one 200-component token. Fitting the scaling and PCA inside each training fold keeps the held-out recording independent."},
+  {key: "model", view: "pipeline", name: "Model architectures", cue: "Both paths start with the same 21 tokens. The FIR assigns a fixed coefficient to every component at every lag. The Transformer retains the sequence and can change which earlier blocks matter for the current estimate."},
+  {key: "design", view: "pipeline", name: "Training and evaluation", cue: "A test fold is an entire recording from a familiar wearer. Every recording takes a turn as the held-out trial. I used a fixed training schedule for the Transformer and estimated uncertainty by resampling people, who each contributed repeated trials."},
+  {key: "wearable", view: "pipeline", name: "New-wearer model", cue: "For a new wearer I started a separate experiment. I reduced the layout to 16 electrodes, used past-only features and trained population weights on other people. The controlled comparison here is one signed head versus two directional heads per finger."},
+  {key: "calibration", view: "calibration", name: "Wearer calibration", cue: "The paper learned from four complete trials for this person. Here I start with population weights and use just trial 1. At 5 Hz the first three readings arrive before a full EMG history, leaving 22 usable pairs in five seconds or 122 in 25 seconds."},
   {key: "replay", view: "replay", name: "Test on a different trial"},
   {key: "evidence", view: "evidence", name: "Test across people"}
 ];
 
+function presentationIndex() {
+  const [page, key] = location.hash.slice(1).split("/");
+  return page === "present" ? Math.max(0, steps.findIndex(step => step.key === key)) : -1;
+}
+
 function updateCue() {
-  const step = steps[slide];
+  const step = steps[presentationIndex()];
   if (!step) return;
   let cue = step.cue;
   if (step.key === "replay" && profile) {
@@ -80,11 +87,11 @@ function route(scroll = true) {
   const [page, key] = location.hash.slice(1).split("/");
   if (page === "main") { byId("main").focus(); return; }
   const lastView = activeView;
-  slide = page === "present" ? Math.max(0, steps.findIndex(step => step.key === key)) : -1;
+  const slide = presentationIndex();
   const step = steps[slide];
-  activeView = step?.view || (["pipeline", "replay", "evidence", "calibration"].includes(page) ? page : "replay");
+  activeView = step?.view || (steps.some(item => item.view === page) ? page : (profile ? "results" : "calibration"));
   if (!profile && activeView === "replay") activeView = "calibration";
-  const stage = step?.key || (["design", "features", "model"].includes(key) ? key : "acquire");
+  const stage = step?.key || steps.find(item => item.view === "pipeline" && item.key === key)?.key || "acquire";
   all("[data-view]").forEach(section => { section.hidden = section.dataset.view !== activeView; });
   all("[data-nav]").forEach(link => {
     if (link.dataset.nav === activeView) link.setAttribute("aria-current", "page");
@@ -110,16 +117,18 @@ function route(scroll = true) {
     byId("next").textContent = slide === steps.length - 1 ? "Finish" : "Next";
   }
   if (lastView !== activeView) pause();
+  if (activeView === "results") drawBenchmark();
   if (activeView === "replay" && profile) { drawForce(); updateFrame(); }
   if (activeView === "evidence") drawCohort();
   document.title = byId("view-" + activeView).querySelector("h1").textContent + " · EMGForce";
   if (scroll) window.scrollTo(0, 0);
 }
 function exitGuide() {
-  const step = steps[slide];
-  location.hash = step.view === "pipeline" ? "pipeline/" + step.key : step.view;
+  const step = steps[presentationIndex()];
+  if (step) location.hash = step.view === "pipeline" ? "pipeline/" + step.key : step.view;
 }
 function advance(direction) {
+  const slide = presentationIndex();
   if (slide < 0 || slide + direction < 0) return;
   if (slide + direction >= steps.length) exitGuide();
   else location.hash = "present/" + steps[slide + direction].key;
@@ -127,9 +136,13 @@ function advance(direction) {
 byId("previous").onclick = () => advance(-1);
 byId("next").onclick = () => advance(1);
 byId("exit").onclick = exitGuide;
+document.querySelector(".skip").onclick = event => {
+  event.preventDefault();
+  byId("main").focus();
+};
 window.addEventListener("hashchange", () => route());
 document.addEventListener("keydown", event => {
-  if (slide < 0 || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey ||
+  if (presentationIndex() < 0 || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey ||
       event.target.closest("input,textarea,select,[contenteditable]")) return;
   if (event.key === "Escape") exitGuide();
   if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -139,6 +152,31 @@ document.addEventListener("keydown", event => {
 });
 
 const plotMargin = {l: 37, r: 8, t: 9, b: 24};
+const benchmarkPlot = byId("benchmark-plot");
+const benchmarkFinger = byId("benchmark-finger");
+function drawBenchmark() {
+  const index = Number(benchmarkFinger.value);
+  const name = titleCase(boot.fingers[index]);
+  const trace = boot.paperTrace;
+  const series = ["measured", "fir", "transformer"].map((key, i) => ({
+    x: trace.time, y: trace[key][index], name: ["Measured", "Paper FIR", "Transformer"][i],
+    type: "scatter", mode: "lines",
+    line: {color: [traceColors[0], traceColors[1], traceColors[3]][i], width: i === 0 ? 2.1 : 1.7, dash: i === 1 ? "dash" : "solid"},
+    hovertemplate: "%{y:.1f}% MVC<extra>%{fullData.name}</extra>"
+  }));
+  const axis = {fixedrange: true, gridcolor: "#344963", zerolinecolor: "#8495a8", nticks: 6};
+  Plotly.react(benchmarkPlot, series, {
+    width: benchmarkPlot.clientWidth, height: benchmarkPlot.clientHeight, margin: {l: 55, r: 12, t: 12, b: 44},
+    font: {...chartFont, color: "#d8e5ef"}, paper_bgcolor: "#172e4d", plot_bgcolor: "#172e4d",
+    xaxis: {...axis, title: {text: "Time in trial (s)"}, range: [trace.time[0], trace.time.at(-1)]},
+    yaxis: {...axis, title: {text: "Force (%MVC)"}}, showlegend: false, hovermode: "x unified", dragmode: false
+  }, plotConfig);
+  benchmarkPlot.setAttribute("aria-label", name + " force measured at the fingertip and predicted by the paper FIR and causal Transformer, in percent MVC.");
+  byId("benchmark-errors").textContent = name + " RMSE on this trial · FIR " + trace.rmse.fir[index].toFixed(2) +
+    "% MVC · Transformer " + trace.rmse.transformer[index].toFixed(2) + "% MVC";
+}
+benchmarkFinger.onchange = drawBenchmark;
+
 const cursor = document.createElement("div");
 cursor.className = "time-cursor";
 cursor.setAttribute("aria-hidden", "true");
@@ -244,6 +282,7 @@ const chartResize = new ResizeObserver(entries => {
   }
 });
 chartResize.observe(plot);
+chartResize.observe(benchmarkPlot);
 chartResize.observe(byId("cohort-plot"));
 
 function moveCursor() {
@@ -370,7 +409,10 @@ byId("reset-input").onclick = () => {
 function renderProfile() {
   byId("pair-count").textContent = profile.paired;
   byId("pair-caption").textContent = "usable pairs from " + profile.readings + " readings in " + profile.seconds + " seconds";
-  byId("fit-result").textContent = "Trial 2 RMSE goes from " + mean("rmse", 0).toFixed(2) + " to " + mean("rmse", 2).toFixed(2) + "% MVC with this profile.";
+  all("[data-fit-score]").forEach(cell => {
+    cell.textContent = mean("rmse", Number(cell.dataset.fitScore)).toFixed(2);
+  });
+  byId("fit-result").hidden = false;
 }
 const sampleChoice = byId("sample-choice");
 const voltageInputs = all("[data-voltage]");

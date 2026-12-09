@@ -1,8 +1,8 @@
 # EMGForce · Five-finger force prediction from forearm EMG
 
-EMGForce estimates five signed fingertip forces from 16 forearm electrodes at 51.2 Hz. A wearer supplies 25 seconds of timestamped force readings to fit a 7.1 KiB decoder that models flexion and extension separately. [System architecture](docs/pipeline.md#wearer-calibration-and-inference)
+**On the HySER Random benchmark, a causal Transformer reduced mean force prediction error by 13.62% relative to the reproduced paper model.** Jiang et al. reported 8.57% MVC root mean squared error (RMSE). The reproduced finite impulse response (FIR) model scored 8.5745% MVC and the Transformer scored 7.4065% MVC on the same 200 held-out trials. All 20 participants improved on average. The paired 95% bootstrap interval for the reduction was 0.94–1.43 percentage points of maximum voluntary contraction (MVC). [Published Table VII](https://doi.org/10.1109/TNSRE.2021.3082551) · [Paired comparison](docs/reproduction.md#within-subject-neural-comparison)
 
-**Direction-specific calibration reduced day-two error for 19 of 20 wearers.** The original and new models received the same 125 readings from trial 1. On held-out trials, mean RMSE fell from **11.97 to 11.23% MVC** on day two, a 6.2% relative reduction (paired 95% interval for the reduction, 0.53–0.95 points). Day one fell from 11.28 to 10.89% MVC, with an interval that includes zero. [Method and controlled comparisons](docs/directional_calibration.md)
+**For new wearers, directional calibration reduced day-two error for 19 of 20 participants.** A 16-electrode decoder estimates five signed fingertip forces at 51.2 Hz. The signed baseline and directional decoder received the same 125 readings over 25 seconds of trial 1. Day-two RMSE on held-out trials fell from **11.97 to 11.23% MVC**, a 6.2% relative reduction (paired 95% interval for the reduction, 0.53–0.95 points). Day one fell from 11.28 to 10.89% MVC, with an interval that includes zero. [Wearable architecture](docs/pipeline.md#wearer-calibration-and-inference) · [Controlled comparisons](docs/directional_calibration.md)
 
 ## Run the interview demo
 
@@ -10,12 +10,12 @@ EMGForce estimates five signed fingertip forces from 16 forearm electrodes at 51
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-Open the app and select **Present** for a seven-step walkthrough with speaking cues. Use **Next** or the arrow keys to advance. The HySER example, models, charts and font are bundled, so the demo runs offline after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/acquire) · [Open the replay](http://127.0.0.1:8050/#replay)
+The app opens on the paper comparison. Select **Present** for the guided research walkthrough. The recordings, results, models, charts and font are bundled for offline use after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/results) · [Compare the architectures](http://127.0.0.1:8050/#pipeline/model) · [Open the wearable replay](http://127.0.0.1:8050/#replay)
 
-1. **Explain the design.** Start with synchronized EMG and fingertip recordings. Show the published benchmark on familiar wearers, then follow 16 electrodes through a 410 ms causal feature window into the flexion and extension heads.
-2. **Fit one wearer.** On **Calibration**, choose five or 25 seconds from participant 18’s first trial. Edit a finger voltage or paste timestamped readings, then refit. The original 25-second example gives 122 usable pairs from 125 measurements.
-3. **Test the fit.** On **Replay**, select a finger, play or scrub trial 2, and compare measured force with both predictions. The default directional profile changes mean five-finger RMSE from 14.32 to 12.04% MVC. Open **Adjust EMG input** to vary flexor or extensor amplitude. Restore the recorded input to score against measured force.
-4. **Test the claim across people.** On **Evidence**, compare the signed and directional fits with identical reading budgets. The chart shows every held-out wearer, including regressions. The paired interval and day selector show how the conclusion changes across sessions.
+1. **Show the paper comparison.** Alongside the cohort result, inspect the measured, FIR and Transformer traces for any finger on participant 18’s held-out trial 2. The little finger illustrates a regression on an individual trial.
+2. **Explain the pipeline.** Follow HySER acquisition, the shared trigger, force alignment and fold-specific preprocessing. Compare the FIR and Transformer architectures side by side, then inspect the training folds and the separate 16-electrode decoder. [Research pipeline and diagrams](docs/pipeline.md)
+3. **Fit a new wearer.** On **Calibration**, choose five or 25 seconds from participant 18’s first trial. Edit a fingertip voltage or paste timestamped readings and refit. The recorded 25-second example gives 122 usable pairs from 125 measurements.
+4. **Test the fit.** On **Replay**, compare measured force with the predictions on trial 2. The default directional profile reduces mean five-finger RMSE from 14.32 to 12.04% MVC. Use **Adjust EMG input** to vary flexor or extensor amplitude and restore the recording to score the fit. On **Evidence**, compare the signed and directional fits for every held-out wearer on each day.
 
 ![Recorded forearm EMG, five fingertip readouts, held-out force predictions and before/after trial error](results/directional_calibration/replay.png)
 
@@ -99,6 +99,7 @@ The within-person FIR reproduction reached **8.5745% MVC**, matching Jiang et al
 bash scripts/download_hyser.sh --paper
 uv run --python 3.12 scripts/reproduce_random.py --output results/random_fir_folds.csv
 uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
+uv run --python 3.12 scripts/export_benchmark_replay.py
 ```
 
 The research pipeline also compares new-user FIR, ridge, Mamba and Transformer models, context lengths, and affine, neural-head and local calibration. Each experiment includes its selection rule, scores and reproduction command. [Pipeline design](docs/pipeline.md) · [Four-model comparison](docs/cross_user_models.md) · [Context lengths](docs/context_calibration.md) · [Five-second calibration studies](docs/five_second_calibration.md)

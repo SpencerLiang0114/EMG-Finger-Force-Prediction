@@ -1,0 +1,36 @@
+<section id="view-results" data-view="results" {% if error %}hidden{% endif %}>
+  <div class="page-head"><h1>Five-finger force prediction</h1><span class="record-id">HySER Random task</span></div>
+  <div class="results-grid">
+    <article class="panel result-summary">
+      <h2><strong>{{ '%.2f'|format(paper.percent) }}%</strong> lower mean RMSE</h2>
+      <dl class="result-scores">
+        <div><dt>Reproduced FIR</dt><dd>{{ '%.4f'|format(paper.fir) }} <small>%MVC</small></dd></div>
+        <div><dt>Causal Transformer</dt><dd>{{ '%.4f'|format(paper.transformer) }} <small>%MVC</small></dd></div>
+      </dl>
+      <p>Jiang et al.’s finite impulse response (FIR) model had a root mean squared error of 8.57% of maximum voluntary contraction (MVC). Both decoders trained on four trials from one person and day, then predicted the fifth. The comparison covers 200 held-out trials.</p>
+      <p>Mean error fell for <strong>{{ paper.improved }} of 20 participants</strong>. The reduction was {{ '%.2f'|format(paper.points) }} MVC points, with a paired 95% bootstrap interval of {{ '%.2f'|format(paper.ci[0]) }} to {{ '%.2f'|format(paper.ci[1]) }} points.</p>
+      <details><summary>Compare all five fingers</summary>
+        <table><caption>Mean held-out RMSE (%MVC)</caption>
+          <thead><tr><th scope="col">Finger</th><th scope="col">FIR</th><th scope="col">Transformer</th></tr></thead>
+          <tbody>{% for name, fir, transformer in paper.fingers %}<tr><th scope="row">{{ name|title }}</th><td>{{ '%.2f'|format(fir) }}</td><td>{{ '%.2f'|format(transformer) }}</td></tr>{% endfor %}</tbody>
+        </table>
+        <p>The reproduction matches all 100 participant–finger means in the published table at its two-decimal precision. Each participant contributes ten trials per finger. The interval resamples participants as paired units.</p>
+      </details>
+      <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Jiang et al. (2021), Table VII</a>
+    </article>
+    <figure class="monitor result-trace">
+      <figcaption class="monitor-head">
+        <div><span class="monitor-kicker">Participant {{ paper.recording.subject }} · Day {{ paper.recording.session }} · Held-out trial {{ paper.recording.trial }}</span><h2>Measured and predicted force</h2></div>
+        <label class="select-label"><span class="sr-only">Benchmark finger</span><select id="benchmark-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}">{{ finger|title }}</option>{% endfor %}</select></label>
+      </figcaption>
+      <div class="trace-legend benchmark-legend"><span><i class="line measured"></i>Measured</span><span><i class="line before"></i>Paper FIR</span><span><i class="line after"></i>Transformer</span></div>
+      <div id="benchmark-plot" role="img" aria-label="Measured thumb force and the two models’ predictions in percent MVC"></div>
+      <p id="benchmark-errors" aria-live="polite"></p>
+    </figure>
+  </div>
+  {% set day_two = cohort|selectattr('session', 'equalto', '2')|first %}
+  <div class="method-note result-calibration"><h2>Calibration on new wearers</h2><div>
+    <p>With 16 electrodes and 125 readings per wearer, fitting flexion and extension separately reduced day-two RMSE from <strong>{{ '%.2f'|format(day_two.reference_rmse_pct_mvc|float) }} to {{ '%.2f'|format(day_two.candidate_rmse_pct_mvc|float) }}% MVC</strong> versus a single signed head. {{ day_two.improved }} of 20 wearers improved after both models calibrated on the same trial.</p>
+    <a class="text-link" data-go="acquire" href="#pipeline/acquire">Follow the study from data collection <span aria-hidden="true">→</span></a>
+  </div></div>
+</section>

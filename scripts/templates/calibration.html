@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#152b49">
-  <title>Finger force replay · EMGForce</title>
+  <title>Five-finger force prediction · EMGForce</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
   <script src="{{ url_for('plot_library') }}" defer></script>
@@ -14,22 +14,25 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="mast">
   <div class="mast-inner">
-    <a class="brand" href="#replay" aria-label="EMGForce replay"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>EMGForce</a>
+    <a class="brand" href="#results" aria-label="EMGForce results"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>EMGForce</a>
     <nav aria-label="Workspace">
-      <a data-nav="replay" href="#replay">Replay</a>
+      <a data-nav="results" href="#results">Results</a>
       <a data-nav="pipeline" href="#pipeline/acquire">Pipeline</a>
       <a data-nav="calibration" href="#calibration">Calibration</a>
+      <a data-nav="replay" href="#replay">Replay</a>
       <a data-nav="evidence" href="#evidence">Evidence</a>
     </nav>
-    <a class="present-button" id="present" href="#present/acquire"><span class="present-icon" aria-hidden="true"></span>Present</a>
+    <a class="present-button" id="present" href="#present/results"><span class="present-icon" aria-hidden="true"></span>Present</a>
   </div>
 </header>
 <main id="main" tabindex="-1">
   <aside id="guide" class="guide" aria-label="Interview walkthrough" hidden>
-    <div><div class="guide-label" id="guide-label"></div><p id="guide-cue"></p></div>
+    <div><div class="guide-label" id="guide-label" aria-live="polite"></div><p id="guide-cue"></p></div>
     <div class="guide-actions"><button id="previous" type="button">Back</button><button class="primary" id="next" type="button">Next</button><button id="exit" type="button" aria-label="Exit presentation">Exit</button></div>
   </aside>
-  <section id="view-replay" data-view="replay" {% if error %}hidden{% endif %}>
+  {% include 'results.html' %}
+
+  <section id="view-replay" data-view="replay" hidden>
     <div class="page-head"><h1>Finger force replay</h1><div class="record-id"><span>Participant <b>18</b></span><span>Day <b>1</b></span><span>Trial <b>2</b></span></div></div>
     <div class="replay-grid">
       <section class="monitor" aria-labelledby="trace-title">
@@ -95,6 +98,10 @@
 
   <section id="view-calibration" data-view="calibration" {% if not error %}hidden{% endif %}>
     <div class="page-head"><h1>Wearer calibration</h1><div class="record-id"><span>Participant <b>18</b></span><span>Day <b>1</b></span><span>Trial <b>1</b></span></div></div>
+    <div class="calibration-methods">
+      <section><h2>Paper protocol · Four labeled trials</h2><p>The FIR learns all its weights from this person and day. Separate maximal contractions set each finger’s flexion and extension reference. The personal model predicts the fifth trial.</p></section>
+      <section><h2>Wearable protocol · One calibration trial</h2><p>Other people supply the initial weights and scales. Trial 1 readings update the head weights and intercepts with a ridge penalty toward the population fit. Trials 2–5 use EMG alone. Independent MVC references put the errors in %MVC.</p></section>
+    </div>
     <div class="cal-grid">
       <form method="post" action="#calibration" class="panel cal-form" id="cal-form">
         <div class="panel-head"><h2>Fingertip measurements</h2><label class="select-label">Window <select id="seconds" name="seconds">{% for n in [5,25] %}<option value="{{n}}" {% if n==seconds %}selected{% endif %}>{{n}} seconds</option>{% endfor %}</select></label></div>
@@ -117,16 +124,21 @@
         <div class="panel-head"><h2 id="profile-title">Applied profile</h2></div>
         <p class="profile-number" id="pair-count"></p><p id="pair-caption"></p>
         <dl class="profile-list"><div><dt>Personalization</dt><dd>Directional ridge</dd></div><div><dt>Update rate</dt><dd>51.2 Hz</dd></div><div><dt>Evaluation</dt><dd>Trial 2</dd></div></dl>
-        <p id="fit-result"></p>
+        <div id="fit-result" {% if not result %}hidden{% endif %}>
+          <table class="profile-errors"><caption>Trial 2 mean RMSE (%MVC)</caption>
+            <tbody><tr><th scope="row">Directional before calibration</th><td data-fit-score="0"></td></tr>
+              <tr><th scope="row">Signed fit</th><td data-fit-score="1"></td></tr>
+              <tr><th scope="row">Directional fit</th><td data-fit-score="2"></td></tr></tbody>
+          </table>
+        </div>
         <a class="text-link" data-go="replay" href="#replay">View held-out replay <span aria-hidden="true">→</span></a>
       </aside>
     </div>
-    <div class="method-note"><h2>What changes in the fit?</h2><p>Both decoders start from weights learned on other people. Ridge regression adjusts those weights toward this wearer’s measurements while penalizing large changes. The signed model fits one output per finger. The directional model adapts separate flexion and extension outputs. Each prediction after calibration uses EMG alone.</p></div>
   </section>
 
   {% include 'evidence.html' %}
 </main>
 <footer><div><span class="footer-brand">EMGForce</span><span>HySER v2.0.0, Jiang et al.</span></div><a href="https://physionet.org/content/hd-semg/2.0.0/" target="_blank" rel="noreferrer">Dataset &amp; attribution <span aria-hidden="true">↗</span></a></footer>
-<script type="application/json" id="boot">{{ dict(result=result, defaultReadings=default_readings, fingers=fingers, electrodes=electrodes, hz=hz, historySamples=history_samples, cohort=cohort)|tojson }}</script>
+<script type="application/json" id="boot">{{ dict(result=result, defaultReadings=default_readings, fingers=fingers, electrodes=electrodes, hz=hz, historySamples=history_samples, cohort=cohort, paperTrace=paper.trace)|tojson }}</script>
 </body>
 </html>
