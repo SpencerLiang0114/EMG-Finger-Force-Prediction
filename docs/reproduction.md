@@ -1,0 +1,34 @@
+# Reproducing the HySER Random-task FIR benchmark
+
+Jiang et al. report a mean finger-force prediction error of **8.57% MVC** for the Random task in Table VII. Each fold predicts a new 25 s trial from the same participant and recording session. The reference implementation is the authors' MATLAB toolbox at commit `ec26459026bef12246dfb1658d05298ee5442457`. [Paper, Table VII](https://doi.org/10.1109/TNSRE.2021.3082551) · [Authors' Random-task script](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/main_random.m)
+
+## Results
+
+The Python run obtained **8.5745 ± 5.2679% MVC** across the full cohort. All **100 subject–finger mean RMSEs** match their published entries when rounded to two decimals. The largest absolute difference from a printed cell was 0.00492 percentage points of MVC. The 200 held-out trials each contributed 1,060 timestamps with five simultaneous predictions. [Per-trial and per-finger results](../results/random_fir_folds.csv)
+
+| Finger | Table VII RMSE, %MVC (mean ± SD) | Reproduced RMSE, %MVC (mean ± SD) | Reproduced MAE, %MVC | Mean trial R² |
+| --- | ---: | ---: | ---: | ---: |
+| Thumb | 8.03 ± 2.72 | 8.0261 ± 2.7238 | 6.1681 | −0.628 |
+| Index | 8.63 ± 2.48 | 8.6296 ± 2.4783 | 6.8749 | 0.394 |
+| Middle | 7.59 ± 2.58 | 7.5922 ± 2.5844 | 6.0393 | 0.531 |
+| Ring | 7.23 ± 3.01 | 7.2335 ± 3.0056 | 5.6066 | 0.583 |
+| Little | 11.39 ± 10.19 | 11.3910 ± 10.1854 | 9.0404 | −0.088 |
+| **All fingers** | **8.57 ± 5.27** | **8.5745 ± 5.2679** | **6.7458** | **0.158** |
+
+The largest subject–finger mean was 50.6427% MVC for subject 12's little finger (paper 50.64). MAE and R² are additional measurements. R² uses each held-out trial and finger's own force variance. For example, subject 04's thumb in session 1, trial 4 had a target standard deviation of 0.56% MVC and RMSE of 2.85% MVC, giving R² = −25.04. Across all 1,000 trial–finger scores, median R² was 0.569.
+
+The run used Python 3.12.13 on an Apple M5 Pro CPU with NumPy 2.3.5, SciPy 1.15.3 and WFDB 6.2.0. The runner pins its Python dependencies. [Runnable implementation](../scripts/reproduce_random.py)
+
+## Data
+
+The experiment uses 200 Random trials (20 subjects × 2 sessions × 5 trials) and 400 independent MVC force records (one per subject, session, finger and direction). The 1,600 signal files and three release metadata files total 5,256,145,027 bytes. Including local checksum manifests, the dataset occupies **5.26 GB**. [Download and rerun instructions](../README.md#reproduce-the-paper) · [HySER v2.0.0](https://physionet.org/content/hd-semg/2.0.0/)
+
+The v1.0.0 and v2.0.0 manifests agree on all 1,599 benchmark signal files they share. Version 2 includes the remaining force signal for subject 10, session 1, trial 1. All selected v2 files passed SHA-256 verification. [Original manifest](https://physionet.org/files/hd-semg/1.0.0/SHA256SUMS.txt) · [v2 manifest](https://physionet.org/files/hd-semg/2.0.0/SHA256SUMS.txt)
+
+## Protocol
+
+1. **Decode the signals.** Apply the WFDB header gains and baselines. Each trial contains 256 preprocessed EMG channels at 2,048 Hz and five force channels at 100 Hz. The force channels are thumb, index, middle, ring and little finger.
+2. **Build the targets.** For each finger and direction, average the largest 200 absolute readings in its MVC recording. Divide each force measurement by that finger's flexion MVC for negative values or extension MVC for positive values. Apply an eighth-order zero-phase 10 Hz Butterworth low-pass filter, resample to 2,048 Hz and average each successive 40 samples. Report the targets and errors in percentage points of MVC. [MVC reference](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/function/get_mvc.m) · [Force preprocessing](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/function/preprocess_force.m)
+3. **Extract and scale features.** In each 40-sample EMG window, compute channelwise RMS, waveform length (sum of absolute differences × 2,048/40), zero crossings and slope sign changes. Both count features use a 0.0004 V difference threshold. Using all windows from the four training trials, fit the mean, sample standard deviation and top 200 PCA directions. Apply those training statistics to the held-out trial. [Feature extraction](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/main_random.m) · [Fold-specific normalization](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/function/feature_normalize.m)
+4. **Fit and score the FIR.** The toolbox trims 100 feature windows at each end (1.953 s at the actual 51.2 Hz update rate). Each remaining prediction uses the current window and 20 past windows of the same trial. This leaves 1,060 scored timestamps per trial, or 4,240 training rows and 4,200 input columns per fold. Solve least squares with a singular-value cutoff of 0.05 times the largest singular value and no intercept. The Python runner solves all five right-hand sides together. [FIR training](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/function/e_sifir_trn.m) · [Python runner](../scripts/reproduce_random.py)
+5. **Aggregate like Table VII.** Compute each finger's RMSE over the 1,060 held-out predictions. Average the ten trial RMSEs per subject and finger across the two sessions. Each finger's reported mean and sample SD are across 20 subjects. The grand mean and sample SD are across the 100 subject–finger means.
