@@ -45,6 +45,10 @@ Use `--models mamba` for Mamba alone or add `--cpu-latency` to time batch-one pr
 
 With 25 labeled seconds, refitting Mamba's final layer reduced test RMSE to **8.84% MVC** on the three held-out participants. The five-second FIR achieved **11.00% MVC**. Validation selected a 21-window Mamba and a 50-window Transformer. [Results and reproduction commands](docs/context_calibration.md) · [Saved checkpoints](results/context_models/) · [Held-out replay traces](docs/context_calibration.md#cpu-inference-and-replay)
 
+## Five-second calibration with the original Mamba head
+
+A local EMG correction around half the original Mamba output reached **10.16% MVC RMSE** on test participants 18–20, compared with **11.00%** for five-second FIR. On their second-session recordings it scored **15.21%** against **16.49%** for FIR. The fixed 0.5× gain alone scored 10.21% and 15.37%, respectively. A separate electrode-shift calibration won on validation and trailed FIR on the first test. [Protocol, controls and participant results](docs/five_second_calibration.md) · [Trial and finger scores](results/local_calibration.csv)
+
 ## Get the smaller exploratory subset
 
 From the repository root, run the following command with Bash, `curl`, and `shasum` installed.

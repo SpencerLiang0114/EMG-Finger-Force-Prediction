@@ -23,8 +23,8 @@ PENALTIES = (1, 10, 100, 1000)
 SCORED = slice(TRIM + HISTORY - 1, -TRIM)
 
 
-def read_trial(root, subject, trial):
-    directory = root / "random_dataset" / f"subject{subject:02d}_session1"
+def read_trial(root, subject, trial, *, session=1):
+    directory = root / "random_dataset" / f"subject{subject:02d}_session{session}"
     features = emg_features(read_volts(directory / f"random_preprocess_sample{trial}", EMG_HZ, 256))
     force = read_volts(directory / f"random_force_sample{trial}", FORCE_HZ, len(FINGERS))
     if len(features) * WINDOW * FORCE_HZ != len(force) * EMG_HZ:
@@ -113,6 +113,15 @@ def metrics(prediction, actual):
     return rmse, mae, r2
 
 
+def trial_metrics(prediction, actual_v, actual_pct, scales):
+    values = {}
+    for unit, estimate, actual in (("v", prediction, actual_v),
+                                   ("pct_mvc", percent_mvc(prediction, scales), actual_pct)):
+        for key, vector in zip(("rmse", "mae", "r2"), metrics(estimate, actual), strict=True):
+            values[f"{key}_{unit}"] = vector
+    return values
+
+
 def score_subject(root, split, subject, data, training_sd, penalty):
     prefixes, trials = data
     profiles = {0: (0, 1, 0)}
@@ -125,14 +134,11 @@ def score_subject(root, split, subject, data, training_sd, penalty):
         actual_pct = force_targets(raw_force, scales)[SCORED]
         for seconds, (count, gain, offset) in profiles.items():
             prediction = base * gain + offset
-            rmse_v, mae_v, r2_v = metrics(prediction, actual_v)
-            rmse_pct, mae_pct, r2_pct = metrics(percent_mvc(prediction, scales), actual_pct)
+            values = trial_metrics(prediction, actual_v, actual_pct, scales)
             for i, finger in enumerate(FINGERS):
                 yield dict(split=split, subject=subject, session=1, test_trial=trial, finger=finger,
                            calibration_s=seconds, calibration_windows=count, test_windows=len(base),
-                           penalty=penalty if seconds else "", rmse_v=rmse_v[i], mae_v=mae_v[i],
-                           r2_v=r2_v[i], rmse_pct_mvc=rmse_pct[i], mae_pct_mvc=mae_pct[i],
-                           r2_pct_mvc=r2_pct[i])
+                           penalty=penalty if seconds else "", **{key: vector[i] for key, vector in values.items()})
 
 
 def main():
