@@ -1,0 +1,3 @@
+session,reference_schedule,reference_seconds,candidate_schedule,candidate_seconds,force_readings_each,fitted_pairs_each,participants,improved,reference_rmse_pct_mvc,candidate_rmse_pct_mvc,delta_points,ci95_low,ci95_high
+1,compressed,5,regular,25,125,122,20,18,13.462961365523409,11.275026127728442,-2.1879352377949695,-3.0688697019770115,-1.2798143781470621
+2,compressed,5,regular,25,125,122,20,20,14.99003127919698,11.971056062394501,-3.018975216802483,-3.769775755413251,-2.281812634483177

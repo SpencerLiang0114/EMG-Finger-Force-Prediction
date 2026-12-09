@@ -11,6 +11,8 @@ from pathlib import Path
 import numpy as np
 from scipy import linalg
 
+from force_signal import calibration_target as calibration_target
+
 from reproduce_random import (
     EMG_HZ, FINGERS, FORCE_HZ, HISTORY, TRIM, WINDOW, design_matrix, emg_features,
     force_targets, metrics, mvc_scales, pca_from_training, percent_mvc, read_volts, windowed_force,
@@ -59,11 +61,6 @@ def train_base(root):
     observed = np.concatenate(targets)
     print(f"Fitted FIR on {len(observed)} training windows, retained rank {rank}/{width}.", flush=True)
     return pca, weights, observed.std(axis=0, ddof=1)
-
-
-def calibration_target(raw_force, seconds, context=HISTORY):
-    # Cut before the two-sided label filter and resampler so later labels cannot enter the fit.
-    return windowed_force(raw_force[:seconds * FORCE_HZ])[context - 1:]
 
 
 def calibration_prefix(features, raw_force, pca, weights, seconds):

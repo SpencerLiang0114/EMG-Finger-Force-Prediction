@@ -1,14 +1,39 @@
 # EMGForce pipeline design
 
-The project answers three questions with different training and scoring contracts.
+The project answers four questions with different training and scoring contracts.
 
 | Question | EMG input | Training and evaluation | Output |
 | --- | --- | --- | --- |
 | Can we reproduce the published benchmark on a familiar person? | 256 released, preprocessed channels | Train on four trials from one person and session, score the fifth | Five signed %MVC forces |
 | How do sequence models and few-shot calibration compare on new people? | Same 256 channels | Train on participants 01–14, select on 15–17, score 18–20 | Five transducer voltages, also scored in %MVC |
 | How much accuracy does a smaller sensor layout retain across people and days? | 16 named raw electrodes, plus a matched 256-channel control | Five participant-grouped outer folds, both recording days, and the original split for comparison | Timestamped voltages from arbitrary-sized packets and a reusable personal profile |
+| How many fingertip readings does a new wearer need? | Same 16 raw electrodes and timestamped force readings during calibration | Select the prior on day-one validation people, evaluate the frozen recipe across five outer folds on both days | A personal decoder plus a paired estimate of the accuracy cost at each reading rate |
 
 The raw decoder is the entry point for recorded-signal inference. The within-person and cross-person research models establish different reference points. [Raw decoder and operating measurements](wearable.md) · [Runnable example](../README.md#run-a-held-out-prediction)
+
+## Wearer calibration and inference
+
+```mermaid
+flowchart TB
+    T["Day-one training participants"] --> B["Population decoder and feature scales"]
+    T --> P["Candidate coefficient priors"]
+    P --> S["Select prior and strength"]
+    V["Day-one validation participants"] --> S
+    S --> K["Calibration model"]
+    B --> K
+    R["16-channel EMG packets"] --> X["Causal filter and trailing RMS features"]
+    X --> J["Match latest completed window"]
+    L["Timestamped fingertip readings"] --> J
+    J --> F["Accumulate observations and fit"]
+    K --> F
+    F --> D["5.2 KiB personal decoder"]
+    D --> Y["Five signed force estimates"]
+    X --> Y
+```
+
+The acquisition adapter resolves electrode names, gain and units from the WFDB header. The array-based runtime needs NumPy and SciPy. Each wearer gets independent packet state and calibration statistics. Training, the calibration CLI and inference use the same causal features. A gap restarts the filter and window history. [Acquisition adapter](../scripts/recording_io.py) · [Decoder](../scripts/wearable_decoder.py) · [Calibration session](../scripts/sparse_calibration.py)
+
+Two artifacts cross the training and deployment boundary. The 99.8 KiB calibration model contains the population weights, feature scales, coefficient prior and its selected strength. Fitting a profile incorporates the wearer’s measurements into five linear outputs. The resulting 5.2 KiB decoder can run alone. Independent scoring trials supply force and MVC references only for evaluation. [Training and scoring](../scripts/evaluate_sparse_calibration.py) · [Calibration experiment](sparse_calibration.md)
 
 ## Experiment A · Within-subject benchmark
 

@@ -1,8 +1,18 @@
-"""Write a complete result table before replacing an earlier run."""
+"""Write complete artifacts before replacing an earlier run."""
 
 import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+import numpy as np
+
+
+def save_npz(path, **arrays):
+    path = Path(path)
+    with TemporaryDirectory(dir=path.parent) as staging:
+        pending = Path(staging) / "model.npz"
+        np.savez(pending, **arrays)
+        pending.replace(path)
 
 
 def save_csv(path, rows):

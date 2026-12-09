@@ -49,6 +49,8 @@ The 20-person experiment rotates five groups of four participants. In each fold,
 
 ## Using the decoder
 
+For timestamped or intermittent fingertip readings, the sparse calibration interface exports a personal profile in this same decoder format. Its validation study compares 1, 5 and 20 Hz against the continuous 100 Hz protocol below. [Sparse calibration and input contract](sparse_calibration.md)
+
 The model takes raw volts at 2,048 Hz in its stored electrode order. `first_sample` is the absolute index of the first sample in a packet. Returned indices mark the exclusive end of each completed window. A gap flushes the filter, partial window and feature history. Duplicate or overlapping samples and nonfinite inputs raise an error before the stream advances. [Decoder](../scripts/wearable_decoder.py) · [Regression tests](../tests/test_wearable.py)
 
 ```python

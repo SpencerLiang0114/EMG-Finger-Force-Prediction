@@ -1,15 +1,36 @@
 # EMGForce · Five-finger force prediction from forearm EMG
 
-EMGForce estimates signed thumb, index, middle, ring and little-finger forces from raw forearm EMG. A 5.2 KiB model takes packets from 16 electrodes and emits five force estimates at 51.2 Hz. A short recording of synchronized EMG and fingertip forces personalizes the model for a new wearer.
+EMGForce estimates the signed force of each finger from 16 forearm electrodes. The decoder takes raw EMG packets and emits five transducer voltages at 51.2 Hz. A wearer can personalize it by supplying timestamped fingertip measurements. The exported personal model is 5.2 KiB. [System architecture](docs/pipeline.md#wearer-calibration-and-inference)
 
-Across 20 held-out participants, 25 seconds of calibration gave the 16-channel decoder **11.14% MVC RMSE on day one** and **11.87% on day two**. The matched 256-channel decoder scored **10.72%** and **10.90%**. The sparse layout uses **one-sixteenth of the raw sample bandwidth**. Both layouts use channels from the same HySER recordings. [Paired comparisons](results/wearable/paired_effects.csv) · [Experiment and failure analysis](docs/wearable.md)
+**Calibration used 20× fewer force readings over 25 seconds.** Across 20 held-out people and 160 scoring trials, mean RMSE rose by 0.13 MVC points on day one and 0.10 on day two. The upper bounds of both paired 95% intervals were 0.28 points, within the 0.5-point margin set before evaluation. Each reading contains all five fingertip voltages. [Paired results](results/sparse_calibration/paired.csv)
 
-## Run a held-out prediction
+| Calibration input | Readings | Elapsed time | Day 1 RMSE (%MVC) | Day 2 RMSE (%MVC) |
+| --- | ---: | ---: | ---: | ---: |
+| Continuous force at 100 Hz | 2,500 | 25 s | 11.14 | 11.87 |
+| Sparse force at 5 Hz | 125 | 25 s | 11.28 | 11.97 |
+| Sparse readings concentrated in the first five seconds | 125 | 5 s | 13.46 | 14.99 |
 
-From the repository root, use Bash, `curl`, `shasum` and `uv`. The example downloads about 53 MB of signals and reuses the saved model. It fits a personal profile on participant 18’s first trial, processes trial 2 in 40-sample packets, and prints before/after RMSE and MAE for every finger.
+Spreading the readings across 25 seconds helped 18 of 20 people on day one and all 20 on day two compared with concentrating them in five seconds. Both schedules supplied 122 distinct usable EMG windows. [Matched-reading comparison](results/sparse_calibration/schedule.csv) · [Method, ablations and failure cases](docs/sparse_calibration.md)
+
+## Fit a personal model
+
+From the repository root, use Bash, `curl`, `shasum` and `uv`. The first command downloads about 53 MB of HySER signals. The second fits a decoder from participant 18's first recording and the supplied 125-row measurement file.
 
 ```sh
 bash scripts/download_hyser.sh --example
+uv run --python 3.12 scripts/calibrate_wearer.py \
+  --emg data/hyser/2.0.0/random_dataset/subject18_session1/random_raw_sample1 \
+  --labels results/sparse_calibration/subject18_s1_t1_5hz.csv \
+  --output /tmp/wearer.npz
+```
+
+To supply your own measurements, use the same CSV columns and timestamp each reading on the EMG sample clock. The input adapter reads named channels from a WFDB record. The Python interface also accepts raw voltage packets directly. [Input contract and Python API](docs/sparse_calibration.md#calibration-interface)
+
+## Run a held-out prediction
+
+The continuous-label baseline uses the same example download. It fits a profile on participant 18’s first trial, processes trial 2 in 40-sample packets, and prints before/after RMSE and MAE for every finger.
+
+```sh
 uv run --python 3.12 scripts/predict_wearable.py
 ```
 
@@ -19,7 +40,7 @@ Use `--seconds 5` to try the shorter calibration, `--trace /tmp/forces.csv` to e
 
 ## What calibration changes
 
-Each new wearer supplies labels from trial 1. Trials 2–5 are held back for scoring. Five participant-grouped folds cover all 20 people on both days, giving 160 distinct evaluation trials. RMSE is expressed as a percentage of the finger’s maximum voluntary contraction (MVC). [Splits and selected penalties](results/wearable/selections.csv) · [Trial and finger scores](results/wearable/scores.csv)
+For the continuous-label baseline, each wearer supplies forces from trial 1. Trials 2–5 are held back for scoring. Five participant-grouped folds cover all 20 people on both days, giving 160 distinct evaluation trials. RMSE is expressed as a percentage of the finger’s maximum voluntary contraction (MVC). [Splits and selected penalties](results/wearable/selections.csv) · [Trial and finger scores](results/wearable/scores.csv)
 
 | 16-channel model | Day 1 RMSE (%MVC) | Day 2 RMSE (%MVC) |
 | --- | ---: | ---: |
@@ -32,10 +53,17 @@ Fresh 25-second calibration beat the population model for 19 of 20 people on day
 
 ## Reproduce the experiments
 
-For the raw-signal comparison, download the Random recordings and MVC references for both days. The runner fits both electrode layouts, selects regularization on separate validation participants and also runs the original 14/3/3 participant split. The report produces the paired uncertainty intervals and figure.
+Download the raw Random recordings and MVC references for both days. The sparse-calibration runner fits its population model and priors, selects settings on separate validation participants, exports the reference calibrator and scores all 20 outer-fold participants.
 
 ```sh
 bash scripts/download_hyser.sh --wearable
+uv run --python 3.12 scripts/evaluate_sparse_calibration.py
+uv run --python 3.12 scripts/report_sparse_calibration.py
+```
+
+The electrode-layout comparison uses the same download and the original continuous force recordings. With 25 seconds of calibration, 256 electrodes scored 10.72% MVC on day one and 10.90% on day two. The 16-electrode layout uses one-sixteenth of the raw sample bandwidth. [Electrode comparison](docs/wearable.md)
+
+```sh
 uv run --python 3.12 scripts/evaluate_wearable.py
 uv run --python 3.12 scripts/predict_wearable.py --trace results/wearable/example.csv
 uv run --python 3.12 scripts/report_wearable.py
@@ -55,7 +83,7 @@ The research pipeline also compares new-user FIR, ridge, Mamba and Transformer m
 
 ## Tests
 
-Run after the example download to include the raw-record integration test. The suite covers packet timing, gaps, prefix isolation, calibration fits, fold membership and parity between streamed predictions and saved scores.
+Run after the example download to include both raw-record integration tests. The suite covers packet timing, gaps, sparse-label alignment, independent calibration solves, fold membership, legacy score parity and reconstruction of the paired comparisons.
 
 ```sh
 PYTHONPATH=scripts uv run --python 3.12 --with numpy==2.3.5 --with scipy==1.15.3 \

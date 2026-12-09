@@ -10,30 +10,14 @@ from pathlib import Path
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
-from scipy import linalg, signal
-import wfdb
+from scipy import linalg
+
+from force_signal import EMG_HZ, FINGERS, FORCE_HZ, HISTORY, WINDOW, windowed_force
+from recording_io import read_volts
 
 
-FINGERS = ("thumb", "index", "middle", "ring", "little")
-EMG_HZ, FORCE_HZ = 2048, 100
-WINDOW, HISTORY, TRIM = 40, 21, 100
+TRIM = 100
 THRESHOLD = 0.0004  # volts, for zero crossings and slope sign changes
-
-
-def read_volts(path, hz, channels, *, names=None, stop=None):
-    record = wfdb.read_record(path, layout="uniform", channel_names=names, stop=stop)
-    values = record.signals.values
-    if record.metadata.fs != hz or values.shape[1] != channels:
-        raise ValueError(f"Unexpected sampling rate or channel count in {path}")
-    signals = record.metadata.signals
-    expected = names if names is not None else (FINGERS if channels == 5 else None)
-    if expected is not None and tuple(s.name for s in signals) != tuple(expected):
-        raise ValueError(f"Unexpected channel order in {path}")
-    if any(s.units != "V" for s in signals):
-        raise ValueError(f"Expected physical volts in {path}")
-    if not np.isfinite(values).all():
-        raise ValueError(f"Nonfinite signal in {path}")
-    return values
 
 
 def emg_features(emg):
@@ -61,14 +45,6 @@ def mvc_scales(directory):
 
 def percent_mvc(force, scales):
     return 100 * force / np.where(force < 0, scales[0], scales[1])
-
-
-def windowed_force(force):
-    b, a = signal.butter(8, 10, fs=FORCE_HZ)
-    smooth = signal.filtfilt(b, a, force, axis=0, padlen=3 * (len(b) - 1))
-    aligned = signal.resample_poly(smooth, EMG_HZ, FORCE_HZ, axis=0)
-    end = len(aligned) // WINDOW * WINDOW
-    return aligned[:end].reshape(-1, WINDOW, len(FINGERS)).mean(axis=1)
 
 
 def force_targets(force, scales):

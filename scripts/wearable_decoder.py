@@ -2,15 +2,13 @@
 
 from dataclasses import dataclass, replace
 from operator import index
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy import linalg, signal
 
-from cross_user_fir import calibration_target
-from reproduce_random import EMG_HZ, FINGERS, FORCE_HZ, HISTORY, WINDOW, read_volts
+from force_signal import EMG_HZ, FINGERS, FORCE_HZ, HISTORY, WINDOW, calibration_target
+from result_io import save_npz
 
 
 GRIDS = ("ED", "EP", "FD", "FP")
@@ -26,6 +24,9 @@ INITIAL_STATE = signal.sosfilt_zi(SOS)
 
 
 def read_emg(directory, trial, electrodes=ELECTRODES, *, stop=None):
+    # WFDB is an acquisition adapter. Array-based inference and calibration only need NumPy and SciPy.
+    from recording_io import read_volts
+
     return read_volts(directory / f"random_raw_sample{trial}", EMG_HZ, len(electrodes),
                       names=electrodes, stop=stop)
 
@@ -109,23 +110,25 @@ class ForceDecoder:
         delta = linalg.solve(gram, design.T @ residual, assume_a="pos")
         return replace(self, weights=self.weights + delta[:-1], bias=self.bias + delta[-1])
 
+    def arrays(self):
+        return dict(format=FORMAT, electrodes=self.electrodes, fingers=FINGERS, mean=self.mean,
+                    scale=self.scale, weights=self.weights, bias=self.bias, penalty=self.penalty)
+
     def save(self, path):
-        path = Path(path)
-        with TemporaryDirectory(dir=path.parent) as staging:
-            pending = Path(staging) / "decoder.npz"
-            np.savez(pending, format=FORMAT, electrodes=self.electrodes, fingers=FINGERS,
-                     mean=self.mean, scale=self.scale, weights=self.weights, bias=self.bias,
-                     penalty=self.penalty)
-            pending.replace(path)
+        save_npz(path, **self.arrays())
 
     @classmethod
     def load(cls, path):
         with np.load(path, allow_pickle=False) as data:
-            if str(data["format"]) != FORMAT or tuple(data["fingers"]) != FINGERS:
-                raise ValueError("Incompatible decoder format or finger order")
-            names = tuple(data["electrodes"].tolist())
-            model = cls(names, data["mean"], data["scale"], data["weights"], data["bias"],
-                        float(data["penalty"]))
+            return cls.from_arrays(data)
+
+    @classmethod
+    def from_arrays(cls, data):
+        if str(data["format"]) != FORMAT or tuple(data["fingers"]) != FINGERS:
+            raise ValueError("Incompatible decoder format or finger order")
+        names = tuple(data["electrodes"].tolist())
+        model = cls(names, data["mean"], data["scale"], data["weights"], data["bias"],
+                    float(data["penalty"]))
         width = 3 * len(names)
         if (not names or len(set(names)) != len(names) or model.mean.shape != (width,) or
                 model.scale.shape != (width,) or model.weights.shape != (width, len(FINGERS)) or
