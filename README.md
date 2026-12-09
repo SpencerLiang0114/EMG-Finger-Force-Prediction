@@ -10,12 +10,12 @@
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-The app opens on the paper comparison. Select **Present** for the guided research walkthrough. The recordings, results, models, charts and font are bundled for offline use after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/results) · [Compare the architectures](http://127.0.0.1:8050/#pipeline/model) · [Open the wearable replay](http://127.0.0.1:8050/#replay)
+The app opens on the paper comparison. Select **Present** for the guided walkthrough. The recordings, results, models, charts and font are bundled for offline use after dependency setup. [Interview opening and technical follow-ups](docs/pipeline.md#interview-opening) · [Start the walkthrough](http://127.0.0.1:8050/#present/results)
 
 1. **Show the paper comparison.** Alongside the cohort result, inspect the measured, FIR and Transformer traces for any finger on participant 18’s held-out trial 2. The little finger illustrates a regression on an individual trial.
-2. **Explain the pipeline.** Follow HySER acquisition, the shared trigger, force alignment and fold-specific preprocessing. Compare the FIR and Transformer architectures side by side, then inspect the training folds and the separate 16-electrode decoder. [Research pipeline and diagrams](docs/pipeline.md)
-3. **Fit a new wearer.** On **Calibration**, choose five or 25 seconds from participant 18’s first trial. Edit a fingertip voltage or paste timestamped readings and refit. The recorded 25-second example gives 122 usable pairs from 125 measurements.
-4. **Test the fit.** On **Replay**, compare measured force with the predictions on trial 2. The default directional profile reduces mean five-finger RMSE from 14.32 to 12.04% MVC. Use **Adjust EMG input** to vary flexor or extensor amplitude and restore the recording to score the fit. On **Evidence**, compare the signed and directional fits for every held-out wearer on each day.
+2. **Defend the benchmark.** Adjacent histories share 20 of 21 EMG blocks. Hold out whole trials and fit scaling and PCA inside each fold. A ridge FIR tuned inside the training fold reached 8.18% MVC. The Transformer still gained 0.78 points over that control. [Models and training folds](docs/pipeline.md#model-training-and-evaluation)
+3. **Fit a new wearer.** On **Calibration**, fit five seconds and then 25 seconds from participant 18’s first trial. Five seconds yields only 22 usable measurements for 49 coefficients per directional head. The revised solver strengthens the population prior for short recordings. [Five-second comparison](docs/directional_calibration.md#five-second-calibration)
+4. **Show where calibration helps.** On **Replay**, mean trial-2 RMSE is 14.32% MVC before personalization, 16.09% after five seconds and 12.04% after 25 seconds. Select **MAE** or inspect each finger’s trace. On **Evidence**, the same five-second revision lowers day-two error from 14.65 to 13.94% MVC relative to the original five-second update across 20 held-out wearers.
 
 ![Recorded forearm EMG, five fingertip readouts, held-out force predictions and before/after trial error](results/directional_calibration/replay.png)
 

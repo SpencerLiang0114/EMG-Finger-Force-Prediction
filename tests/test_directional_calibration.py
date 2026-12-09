@@ -60,11 +60,12 @@ class DirectionalCalibrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "dimensions"):
                 ForceDecoder.load(path)
 
-    def test_shipped_replay_matches_all_three_reference_curves_at_both_budgets(self):
+    def test_shipped_replay_matches_reference_curves_at_both_budgets(self):
         with np.load(RESULTS / "replay.npz", allow_pickle=False) as data:
             at, volts = read_measurements(LABELS)
             old = CalibrationModel.load(LEGACY / "calibrator.npz")
             new = CalibrationModel.load(RESULTS / "calibrator.npz")
+            self.assertEqual(new.min_prior_pairs, 122)
             with (RESULTS / "scores.csv").open() as stream:
                 rows = {(r["method"], int(r["calibration_s"]), r["finger"]): r for r in csv.DictReader(stream)
                         if (r["protocol"], r["subject"], r["session"], r["test_trial"]) == ("reference", "18", "1", "2")}
@@ -73,7 +74,8 @@ class DirectionalCalibrationTests(unittest.TestCase):
                 keep = at < seconds * 2048
                 x, y = match_windows(data["support_ends"], data["support_x"], at[keep], volts[keep])
                 self.assertEqual(len(x), count)
-                for method, model in (("legacy_sparse", old), ("anatomical", new)):
+                for method, model in (("legacy_sparse", old), ("anatomical", replace(new, min_prior_pairs=0)),
+                                      ("prior_floor", new)):
                     session = model.start()
                     session.add_pairs(x, y)
                     profiles.append((method, seconds, session.fit()))

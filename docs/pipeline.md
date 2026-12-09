@@ -1,8 +1,12 @@
 # Predicting fingertip force from forearm EMG
 
-On the HySER Random task, Jiang et al. reported **8.57% MVC** mean root mean squared error (RMSE). The FIR reproduction scored **8.5745% MVC** and the causal Transformer scored **7.4065% MVC** on the same 200 test trials. The reduction was **1.1680 MVC points (13.62% relative)**. All 20 participants improved on average. Resampling the 20 paired participant means gave a 95% bootstrap interval of **0.94–1.43 points** for the reduction. [Jiang et al., Table VII](https://doi.org/10.1109/TNSRE.2021.3082551) · [Per-trial FIR scores](../results/random_fir_folds.csv) · [Per-trial neural scores](../results/within_subject_models.csv)
+## Interview opening
 
-On participant 18’s day-one trial 2, thumb RMSE fell from 7.30 to 6.23% MVC, while little-finger error rose from 11.58 to 13.21% MVC. The replay shows the measured and predicted forces for each finger on this recording. [Open the benchmark trace](http://127.0.0.1:8050/#present/results) · [Trace export](../scripts/export_benchmark_replay.py)
+> How many force measurements do I need from a new wearer before I can predict all five fingertip forces from forearm EMG alone? I started by reproducing the HySER paper. All 100 participant–finger results matched. I held out whole trials from each person and day. A tuned linear model had a root mean squared error of 8.18% of maximum voluntary contraction. A Transformer given the same 410 milliseconds of EMG brought that down to 7.41%.
+>
+> For a new wearer, I built a streaming decoder using 16 electrodes. It starts with weights learned from other people. Five seconds of calibration gave me only 22 usable force readings for 49 coefficients per head. My original update actually raised average error. I put a floor on the ridge penalty so a short recording had less leverage. That beat the original five-second fit for 18 of 20 wearers on day two. With 25 seconds of fresh calibration, the model reached 11.23% MVC on the wearer’s other trials that day.
+
+**Show one success and one failure.** On participant 18’s held-out trial 2, switch the benchmark trace from thumb (FIR 7.30, Transformer 6.23% MVC) to little finger (11.58, 13.21%). Then open Calibration. On this same recording, five seconds of wearable calibration raises RMSE from 14.32 to 16.09% MVC. Using 25 seconds of trial 1 brings it down to 12.04%. The Evidence view puts this person beside the other held-out wearers. [Benchmark trace](http://127.0.0.1:8050/#present/results) · [Fit the wearer](http://127.0.0.1:8050/#present/calibration) · [Trial-level scores](../results/directional_calibration/scores.csv)
 
 ## Data collection
 
@@ -43,12 +47,12 @@ The 21 lag matrices form a single 4,200 × 5 linear map with zero intercept. [Pu
 
 ![Two pre-normalized encoders apply four-head causal self-attention and a GELU feedforward network with residual connections. A linear head reads the last token and restores each finger’s force scale.](../scripts/static/causal-transformer.svg)
 
-Attention weights depend on the current history. The mask limits each token to its own and earlier blocks. Training uses 0.1 dropout. [Transformer implementation](../scripts/sequence_models.py)
+The model projects each 200-component token to width 64 and adds a learned position. Two four-head attention layers can weight the same lag differently as the observed muscle activity changes. A five-output head reads the last token. The mask limits attention to current and earlier tokens. HySER’s zero-phase signal filters use samples on both sides of each time point, so this result measures **offline decoding**. The wearable starts from raw EMG and carries causal filter state across packets. [Transformer implementation](../scripts/sequence_models.py) · [Streaming filters](../scripts/wearable_decoder.py)
 
 ### Model training and evaluation
 
-1. **Split by complete trial.** For each participant and day, train on four Random trials and hold out the fifth. Rotate all five choices. The 20 participants and two days produce 200 test folds. Keeping overlapping histories in one trial prevents shared raw samples across training and testing.
-2. **Fit the original and refined models.** Fit the FIR by least squares, discarding singular values below 5% of the largest to limit noise amplification. Initialize the Transformer afresh in each fold. Standardize force targets on the training trials and minimize mean squared error with AdamW for 15 fixed epochs (learning rate 0.001, weight decay 0.01, batch size 128). Use the final checkpoint.
+1. **Split by complete trial.** Adjacent histories share 20 of 21 blocks (800 of 840 EMG samples). A random window split could place nearly identical histories in training and test. For each participant and day, train on four Random trials and hold out the fifth. Rotate across trials for 200 test folds.
+2. **Fit the original and refined models.** Fit the FIR by least squares, discarding singular values below 5% of the largest to limit noise amplification. Initialize the Transformer afresh in each fold with seed 17. Standardize force targets on the training trials and minimize mean squared error with AdamW for 15 fixed epochs (learning rate 0.001, weight decay 0.01, batch size 128). Use the final checkpoint.
 3. **Score identical timestamps.** Trim 100 blocks at each end for filter transients and construct complete histories within the retained segment. Each fold contains 4,240 training histories and 1,060 test timestamps. Compute RMSE by trial and finger, average ten trials per participant–finger cell, then average the 100 cells. The FIR reproduces all 100 published cells at their printed precision. [FIR protocol and results](reproduction.md) · [Neural fold runner](../scripts/within_subject_models.py)
 
 | Model | Mean RMSE (%MVC) | Participants with lower mean RMSE than FIR |
@@ -58,7 +62,7 @@ Attention weights depend on the current history. The mask limits each token to i
 | Mamba | 9.0993 | 3/20 |
 | Causal Transformer | **7.4065** | **20/20** |
 
-Ridge FIR tests how far linear regularization alone takes the benchmark. The Transformer improved on ridge by another 0.7754 MVC points and lowered mean error for all 20 participants in that comparison. [Paired estimates and per-finger results](reproduction.md#within-subject-neural-comparison)
+With 4,240 overlapping training histories and 4,200 predictors, regularization is a serious alternative explanation for a gain over FIR. The published singular-value cutoff retained a median of 159 directions across folds. In each outer fold, four inner trial splits chose the ridge penalty. The Transformer still beat tuned ridge by **0.7754 MVC points** (paired participant-bootstrap 95% interval **0.55–1.05**) and beat the paper FIR by **1.1680 points** (**0.94–1.43**). Both comparisons favored the Transformer for all 20 participant means. The comparison tests the whole architecture. Isolating attention’s contribution would require a matched model with attention removed. [Paired estimates and per-finger results](reproduction.md#within-subject-neural-comparison) · [Fold ranks](../results/random_fir_folds.csv) · [Nested ridge fit](../scripts/within_subject_ridge.py)
 
 ## Experiment B · Cross-subject generalization and calibration
 
@@ -66,7 +70,7 @@ The linear FIR scored **18.65% MVC RMSE** on the three unseen test participants 
 
 The session-1 comparison evaluates ridge FIR, Mamba and a causal Transformer on the same 21-token histories and calibration budgets. Mamba projects each token to 64 features and uses two residual state-space blocks (state size 16, convolution width 4, expansion 2) and a final five-output head. In a separate context study, validation compared 21, 50 and 100 tokens at identical target times, selecting 21 for Mamba and 50 for the Transformer. Refitting the Mamba head with 25 seconds of labels reduced RMSE from 10.09% MVC with affine calibration to 8.84% MVC. [21-token comparison](cross_user_models.md) · [Context and calibration results](context_calibration.md)
 
-Use session 1 for the initial comparison. Keep each participant's trials in one group and fit feature scaling, PCA and each base model on subjects 01–14.
+The initial comparison used session 1. All trials from a participant stayed in one group.
 
 | Participants | Trials | Purpose |
 | --- | --- | --- |
@@ -74,17 +78,7 @@ Use session 1 for the initial comparison. Keep each participant's trials in one 
 | 15–17 | 1 for calibration, 2–5 for scoring | Select the model settings, regularization and context length |
 | 18–20 | 1 for calibration, 2–5 for scoring | Evaluate the fixed protocol on unseen users |
 
-Train the primary cross-subject models to predict force-transducer volts. Zero-shot inference uses EMG and training-set statistics alone. If MVC-normalized errors are also reported, use the independent MVC recordings for scoring and label that evaluation explicitly. Experiment A uses subject- and session-specific MVC to construct its training targets.
-
-Use the same evaluation trials for all three calibration conditions.
-
-1. **Zero-shot.** Use the frozen base model.
-2. **Per-finger affine calibration.** Fit five gains and five offsets to paired base predictions and forces. Penalize deviations from unit gain and zero offset. At each 1, 5, 10 and 25 s budget, start again from the base model and use only the corresponding prefix of trial 1. Every model receives the same timestamps. Filter calibration labels within the available prefix and build history within that trial.
-3. **Head adaptation.** For Mamba and Transformer, freeze the encoder and refit the final regression head with a penalty toward its pretrained weights. Compare with affine calibration at the same budgets.
-
-Measure calibration time from the start of trial 1 and use windows with a complete history inside the prefix. At the default 21-token context, a 1 s prefix gives 31 labeled predictions. With 100 tokens, the first prediction arrives after 1.95 s, so mark the 1 s condition unavailable. Report the usable window counts with every budget.
-
-Report RMSE and MAE in volts and R² by finger and held-out participant. For each budget, calculate error reduction as `100 × (zero-shot RMSE − calibrated RMSE) / zero-shot RMSE` on the same evaluation trials. Average participants equally. Measure batch-one CPU feature extraction and model latency against the 19.53 ms update interval, with warm-up reported separately.
+The shared models predicted transducer volts. A new user could start from the frozen model, fit one gain and offset per finger, or refit a neural model’s output head with the encoder frozen. Each calibration fit started from the population model and accessed only its trial-1 prefix. For dense targets, the runner cut the prefix **before** two-sided filtering. At 21 tokens, one second supplied 31 labeled predictions. At 100 tokens, a single history took 1.95 seconds to acquire. The held-out force and independent MVC references entered scoring after prediction. [Contexts, calibration budgets and CPU timings](context_calibration.md)
 
 ## Wearer calibration and inference
 
@@ -113,4 +107,6 @@ flowchart TB
 
 The day-two reduction is **6.2% relative** to the signed calibration baseline. With the same 125 readings, spreading them across 25 seconds also beat concentrating them in the first five seconds for every wearer on day two in the signed-model duration control. The intervals resample participants and are conditional on the fitted folds. Some day-one participants contributed to exploratory development. Day two supplied an independent recording session. [Paired directional results](../results/directional_calibration/paired.csv) · [Equal-reading duration control](../results/sparse_calibration/schedule.csv) · [Ablations and evaluation details](directional_calibration.md)
 
-The portable calibration model stores population weights, feature scales and selected penalties. Fitting exports a standalone profile with electrode order, scales and personal coefficients, 5.2 KiB for the signed decoder or 7.1 KiB for the directional decoder. Each stream keeps its own filter and window state. CPU timings cover recorded data in memory. [Streaming API and timing](wearable.md) · [Calibration and inference commands](../README.md#fit-a-personal-model)
+**What happens with only five seconds?** A head has 48 feature weights and an intercept. With 22 usable readings, its design matrix has rank at most 22. The original fit scaled the total ridge penalty by the number of observations. The revised fit gives that penalty a floor equal to its value at 122 pairs. Five-second day-two RMSE fell from 14.65 to **13.94% MVC**. Day one fell from 13.39 to 12.81%, while the frozen population model scored 12.48%. Both rules coincide at 122 pairs. This follow-up used the original cohort after observing the short-fit failure. [Paired comparisons and uncertainty](directional_calibration.md#five-second-calibration) · [Solver](../scripts/sparse_calibration.py)
+
+**What does the latency measure?** After startup or a packet gap, the decoder needs 840 new samples (410.16 ms) to produce its first estimate. It then advances every 40 samples (19.53 ms). Filtering one such packet, computing features and predicting all five forces took 0.035 ms at p95 on an Apple M5 Pro with recorded data in memory. The exported directional profile is 7.1 KiB. Acquisition, transport and end-to-end delay on a physical band require a device test. [Measured CPU timings](../results/directional_calibration/latency.csv) · [Streaming API](wearable.md) · [Calibration and inference commands](../README.md#fit-a-personal-model)

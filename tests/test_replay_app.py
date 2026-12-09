@@ -33,6 +33,8 @@ class ReplayAppTests(unittest.TestCase):
             np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-5)
             np.testing.assert_allclose(trace["rmse"][model], expected, rtol=0, atol=1e-5)
         self.assertEqual(round(paper["fir"], 4), 8.5745)
+        self.assertEqual(round(paper["ridge"], 4), 8.1819)
+        self.assertEqual(round(paper["ridge_reduction"], 4), 0.7754)
         self.assertEqual(round(paper["transformer"], 4), 7.4065)
         self.assertEqual(round(paper["percent"], 2), 13.62)
         self.assertEqual(paper["improved"], 20)
@@ -57,7 +59,7 @@ class ReplayAppTests(unittest.TestCase):
             recent = data["support_x"][i, :16] * 1000
             np.testing.assert_allclose(first_pair["rms_mv"], [recent[8:].mean(), recent[:8].mean()])
             for f, finger in enumerate(FINGERS):
-                for column, method in enumerate(("directional_population", "legacy_sparse", "anatomical")):
+                for column, method in enumerate(("directional_population", "legacy_sparse", "prior_floor")):
                     expected = rows[method, 0 if column == 0 else seconds, finger]
                     for metric in ("rmse", "mae"):
                         self.assertAlmostEqual(result["metrics"][metric][f][column],

@@ -94,13 +94,14 @@ def paper_results():
     # Pair methods by participant, session, trial and finger, independently of CSV row order.
     keys = list(product(range(1, 21), (1, 2), range(1, 6), FINGERS))
     models = []
-    for filename, model in (("random_fir_folds.csv", None), ("within_subject_models.csv", "transformer")):
+    for filename, model in (("random_fir_folds.csv", None), ("within_subject_ridge.csv", "ridge"),
+                            ("within_subject_models.csv", "transformer")):
         with (RESULTS / filename).open() as stream:
             scores = {(int(r["subject"]), int(r["session"]), int(r["test_trial"]), r["finger"]): float(r["rmse_pct_mvc"])
                       for r in csv.DictReader(stream) if model is None or r["model"] == model}
         trial_scores = np.array([scores[key] for key in keys]).reshape(20, 10, len(FINGERS))
         models.append(trial_scores.mean(axis=1))
-    fir, transformer = models
+    fir, ridge, transformer = models
     reduction = (fir - transformer).mean(axis=1)
     draws = np.random.default_rng(17).choice(reduction, size=(20_000, len(reduction)))
     ci = np.percentile(draws.mean(axis=1), [2.5, 97.5])
@@ -110,16 +111,18 @@ def paper_results():
         trace["rmse"] = {name: np.sqrt(np.mean((data[name] - data["measured"])**2, axis=0)).tolist()
                          for name in ("fir", "transformer")}
         recording = {key: int(data[key]) for key in ("subject", "session", "trial")}
-    return dict(fir=fir.mean(), transformer=transformer.mean(), points=reduction.mean(),
+    return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), points=reduction.mean(),
+                ridge_reduction=(ridge - transformer).mean(),
                 percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
-                fingers=list(zip(FINGERS, fir.mean(axis=0), transformer.mean(axis=0), strict=True)),
+                fingers=list(zip(FINGERS, fir.mean(axis=0), ridge.mean(axis=0), transformer.mean(axis=0), strict=True)),
                 trace=trace, recording=recording)
 
 
 @cache
 def cohort():
     with (DIRECTIONAL / "paired.csv").open() as stream:
-        days = [r for r in csv.DictReader(stream) if (r["calibration_s"], r["reference"]) == ("25", "legacy_sparse")]
+        effects = {(r["session"], r["calibration_s"], r["reference"], r["candidate"]): r for r in csv.DictReader(stream)}
+    days = [effects[day, "25", "legacy_sparse", "anatomical"] for day in ("1", "2")]
     by_wearer = defaultdict(list)
     with (DIRECTIONAL / "scores.csv").open() as stream:
         for r in csv.DictReader(stream):
@@ -127,6 +130,8 @@ def cohort():
                 by_wearer[r["session"], int(r["subject"]), r["method"]].append(float(r["rmse_pct_mvc"]))
     for day in days:
         session = day["session"]
+        day["short_fit"] = effects[session, "5", "anatomical", "prior_floor"]
+        day["population_rmse"] = effects[session, "5", "directional_population", "prior_floor"]["reference_rmse_pct_mvc"]
         day["wearers"] = [
             float(np.mean(by_wearer[session, person, "legacy_sparse"]) - np.mean(by_wearer[session, person, "anatomical"]))
             for person in range(1, int(day["participants"]) + 1)

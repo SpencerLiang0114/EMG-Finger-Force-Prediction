@@ -100,7 +100,7 @@
     <div class="page-head"><h1>Wearer calibration</h1><div class="record-id"><span>Participant <b>18</b></span><span>Day <b>1</b></span><span>Trial <b>1</b></span></div></div>
     <div class="calibration-methods">
       <section><h2>Paper protocol · Four labeled trials</h2><p>The FIR learns all its weights from this person and day. Separate maximal contractions set each finger’s flexion and extension reference. The personal model predicts the fifth trial.</p></section>
-      <section><h2>Wearable protocol · One calibration trial</h2><p>Other people supply the initial weights and scales. Trial 1 readings update the head weights and intercepts with a ridge penalty toward the population fit. Trials 2–5 use EMG alone. Independent MVC references put the errors in %MVC.</p></section>
+      <section><h2>Wearable protocol · One calibration trial</h2><p>Other people supply the starting weights. Each directional head has 48 EMG coefficients and one intercept. The 5 Hz schedule gives 22 usable readings in five seconds. A ridge penalty anchors the fit to the population weights. Trials 2–5 use EMG alone.</p></section>
     </div>
     <div class="cal-grid">
       <form method="post" action="#calibration" class="panel cal-form" id="cal-form">

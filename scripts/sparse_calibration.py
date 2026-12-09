@@ -25,9 +25,12 @@ class CalibrationModel:
     base: ForceDecoder
     precision: np.ndarray  # One positive-definite coefficient penalty per head, including intercept.
     strength: float
+    min_prior_pairs: int = 0  # Lower bound on the count used to scale the ridge penalty.
 
     def __post_init__(self):
         width = len(self.base.mean) + 1
+        if not isinstance(self.min_prior_pairs, (int, np.integer)) or self.min_prior_pairs < 0:
+            raise ValueError("Expected a nonnegative integer minimum count for the calibration prior")
         if (self.precision.shape != (len(self.base.bias), width, width) or
                 not np.isfinite(self.precision).all() or not np.isfinite(self.strength) or
                 self.strength <= 0 or not np.allclose(self.precision, self.precision.transpose(0, 2, 1))):
@@ -41,15 +44,22 @@ class CalibrationModel:
         return CalibrationSession(self)
 
     def save(self, path):
-        save_npz(path, **self.base.arrays(), calibration_format="sparse-ridge-v1",
-                 precision=self.precision, strength=self.strength)
+        fields = dict(calibration_format="sparse-ridge-v1", precision=self.precision, strength=self.strength)
+        if self.min_prior_pairs:
+            fields.update(calibration_format="sparse-ridge-prior-floor-v1", min_prior_pairs=self.min_prior_pairs)
+        save_npz(path, **self.base.arrays(), **fields)
 
     @classmethod
     def load(cls, path):
         with np.load(path, allow_pickle=False) as data:
-            if str(data.get("calibration_format", "")) != "sparse-ridge-v1":
+            layout = str(data.get("calibration_format", ""))
+            if layout == "sparse-ridge-prior-floor-v1":
+                min_prior_pairs = data["min_prior_pairs"].item()
+            elif layout == "sparse-ridge-v1":
+                min_prior_pairs = 0
+            else:
                 raise ValueError("Expected a sparse calibration model")
-            return cls(ForceDecoder.from_arrays(data), data["precision"], float(data["strength"]))
+            return cls(ForceDecoder.from_arrays(data), data["precision"], float(data["strength"]), min_prior_pairs)
 
 
 class CalibrationSession:
@@ -103,7 +113,7 @@ class CalibrationSession:
         if self.used == 0:
             raise ValueError("No force measurements have a complete EMG history")
         base = self.model.base
-        penalty = self.used * self.model.strength
+        penalty = max(self.used, self.model.min_prior_pairs) * self.model.strength
         delta = np.column_stack([
             linalg.solve(self.gram + penalty * p, self.cross[:, f], assume_a="pos")
             for f, p in enumerate(self.model.precision)

@@ -49,14 +49,14 @@ function nearestFrame(time) {
 }
 
 const steps = [
-  {key: "results", view: "results", name: "Benchmark result", cue: "I reproduced the paper’s 8.57% MVC error, then tested a causal Transformer on exactly the same trials. It cut mean error by 13.62%. The trace shows what that looks like on one recording. The thumb improved here, while the little finger still favored the FIR."},
+  {key: "results", view: "results", name: "Benchmark result", cue: "I first checked whether I could recover the published result for every participant and finger. All 100 cells matched. On the same held-out trials, the Transformer cut mean RMSE by 13.62%. The thumb improved on this recording, while the little finger favored the FIR."},
   {key: "acquire", view: "pipeline", name: "Data collection", cue: "The HySER team measured the input and the target independently. Four forearm arrays observed muscle activity. Five fingertip sensors recorded the signed force that each model would have to recover from EMG."},
   {key: "sync", view: "pipeline", name: "Synchronization", cue: "The trigger gives both recorders a common time origin. For the benchmark I need one force label per EMG block. For sparse calibration I start with an actual fingertip reading and look backward to the last complete EMG window."},
-  {key: "features", view: "pipeline", name: "Preprocessing", cue: "I kept the paper’s preprocessing for both benchmark models. Each block becomes one 200-component token. Fitting the scaling and PCA inside each training fold keeps the held-out recording independent."},
-  {key: "model", view: "pipeline", name: "Model architectures", cue: "Both paths start with the same 21 tokens. The FIR assigns a fixed coefficient to every component at every lag. The Transformer retains the sequence and can change which earlier blocks matter for the current estimate."},
-  {key: "design", view: "pipeline", name: "Training and evaluation", cue: "A test fold is an entire recording from a familiar wearer. Every recording takes a turn as the held-out trial. I used a fixed training schedule for the Transformer and estimated uncertainty by resampling people, who each contributed repeated trials."},
-  {key: "wearable", view: "pipeline", name: "New-wearer model", cue: "For a new wearer I started a separate experiment. I reduced the layout to 16 electrodes, used past-only features and trained population weights on other people. The controlled comparison here is one signed head versus two directional heads per finger."},
-  {key: "calibration", view: "calibration", name: "Wearer calibration", cue: "The paper learned from four complete trials for this person. Here I start with population weights and use just trial 1. At 5 Hz the first three readings arrive before a full EMG history, leaving 22 usable pairs in five seconds or 122 in 25 seconds."},
+  {key: "features", view: "pipeline", name: "Preprocessing", cue: "Four features per electrode give 1,024 numbers every 19.5 milliseconds. I fit the scaler and PCA on the training trials and kept 200 components per block. HySER’s released signals use zero-phase filtering, so this accuracy result belongs to an offline benchmark."},
+  {key: "model", view: "pipeline", name: "Model architectures", cue: "The FIR learns a fixed weight for each feature at each lag. The Transformer projects the same 21 blocks to 64 dimensions. Masked attention lets each block weight its past according to the observed EMG, and the last token predicts all five forces."},
+  {key: "design", view: "pipeline", name: "Training and evaluation", cue: "Two consecutive histories share 800 of 840 samples, so I held out whole trials. I also tuned ridge inside each training fold. That stronger linear model scored 8.18% MVC, and the Transformer still gained 0.78 points. I resampled participants for the interval because each person supplied ten test trials."},
+  {key: "wearable", view: "pipeline", name: "New-wearer model", cue: "A new wearer changes the problem. I reduced the raw stream to 16 electrodes and carried the filter state between packets. Three RMS summaries per electrode give 48 features. The decoder estimates flexion and extension magnitudes separately, then subtracts them to recover signed force."},
+  {key: "calibration", view: "calibration", name: "Wearer calibration", cue: "Each head has 49 coefficients, including its intercept. At 5 Hz, five seconds gives only 22 usable observations. I kept the ridge penalty at its 25-second strength when readings were scarce. Switch between five and 25 seconds and compare both fits on the same held-out trial."},
   {key: "replay", view: "replay", name: "Test on a different trial"},
   {key: "evidence", view: "evidence", name: "Test across people"}
 ];
@@ -71,9 +71,11 @@ function updateCue() {
   if (!step) return;
   let cue = step.cue;
   if (step.key === "replay" && profile) {
+    const before = mean(metric, 0), after = mean(metric, 2);
     cue = isAdjusted()
       ? "Here I can change the EMG and see all five estimates respond. Restore the recording to compare both predictions against the measured fingertip forces."
-      : "On this held-out trial, mean error goes from " + mean("rmse", 0).toFixed(2) + " to " + mean("rmse", 2).toFixed(2) + "% MVC. Play the trace and watch the peaks. The gap to the measured force shows exactly where the estimate still misses.";
+      : "I fit on trial 1 and replayed trial 2 from EMG alone. Mean " + metric.toUpperCase() + " went from " + before.toFixed(2) + " to " + after.toFixed(2) + "% MVC after " + profile.seconds + " seconds of calibration. " +
+        (after > before ? "The population model did better on this recording." : "The per-finger errors show where the fit gained or lost accuracy.");
   }
   if (step.key === "evidence") {
     const row = boot.cohort.find(record => record.session === day);
@@ -352,7 +354,7 @@ function renderMetrics() {
     row.forEach(value => { tr.insertCell().textContent = value.toFixed(2); });
   });
 }
-all("[data-metric]").forEach(button => { button.onclick = () => { metric = button.dataset.metric; renderMetrics(); }; });
+all("[data-metric]").forEach(button => { button.onclick = () => { metric = button.dataset.metric; renderMetrics(); updateCue(); }; });
 
 function displayInput(values, predicted) {
   gains = values;

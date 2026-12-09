@@ -109,6 +109,8 @@ def select_models(training, validation):
         row["selected"] = row is winners[row["method"]]
     models = {method: model for method, (_, model) in best.items()}
     models["legacy_sparse"] = legacy[winner]
+    # Use the number of usable pairs in the 25-second schedule as the minimum prior weight.
+    models["prior_floor"] = replace(anatomical, min_prior_pairs=len(supports[0][0]))
     return models, residual["strength"], grid
 
 
@@ -142,12 +144,15 @@ def paired_results(rows):
                 raise ValueError(f"Duplicate paired observation {key}")
             cell[key] = row["rmse_pct_mvc"]
     draws = np.random.default_rng(17).integers(20, size=(20_000, 20))
+    comparisons = [(method, "anatomical") for method in
+                   ("legacy_sparse", "signed_ridge", "signed_update", "two_heads", "directional_population")]
+    comparisons.extend([("anatomical", "prior_floor"), ("directional_population", "prior_floor")])
     for day in (1, 2):
         for seconds in BUDGETS:
-            for method in ("legacy_sparse", "signed_ridge", "signed_update", "two_heads", "directional_population"):
-                budget = 0 if method == "directional_population" else seconds
-                effect = paired_comparison(cells[day, budget, method], cells[day, seconds, "anatomical"], draws)
-                yield dict(session=day, calibration_s=seconds, reference=method, candidate="anatomical", **effect)
+            for reference, candidate in comparisons:
+                budget = 0 if reference == "directional_population" else seconds
+                effect = paired_comparison(cells[day, budget, reference], cells[day, seconds, candidate], draws)
+                yield dict(session=day, calibration_s=seconds, reference=reference, candidate=candidate, **effect)
 
 
 def save_replay(path, trials, scales, directory):
@@ -186,7 +191,7 @@ def main():
         print(f"Selected {protocol} fold {fold} from day-one validation participants {list(valid)}.", flush=True)
 
     save_csv(args.output / "selections.csv", selections)
-    reference = fitted[0][2]["anatomical"]
+    reference = fitted[0][2]["prior_floor"]
     reference.save(args.output / "calibrator.npz")
     scores = []
     for tag, test, models, residual in fitted:
@@ -208,8 +213,10 @@ def main():
         timings.append(dict(method=name, **time_updates(args.data, profile)))
     save_csv(args.output / "latency.csv", timings)
     for row in effects:
-        if row["calibration_s"] == PRIMARY_SECONDS and row["reference"] == "legacy_sparse":
-            print(f"Day {row['session']}: {row['reference_rmse_pct_mvc']:.3f} -> {row['candidate_rmse_pct_mvc']:.3f}% MVC, "
+        if (row["calibration_s"], row["reference"], row["candidate"]) in (
+                (5, "anatomical", "prior_floor"), (PRIMARY_SECONDS, "legacy_sparse", "anatomical")):
+            print(f"Day {row['session']}, {row['calibration_s']} s, {row['reference']} vs {row['candidate']}: "
+                  f"{row['reference_rmse_pct_mvc']:.3f} -> {row['candidate_rmse_pct_mvc']:.3f}% MVC, "
                   f"paired change {row['delta_points']:+.3f} [{row['ci95_low']:+.3f}, {row['ci95_high']:+.3f}]")
 
 

@@ -1,4 +1,5 @@
 import csv
+from dataclasses import replace
 from pathlib import Path
 import subprocess
 import sys
@@ -68,6 +69,33 @@ class SparseCalibrationTests(unittest.TestCase):
         paired_x, paired_y = match_windows(ends, x, at, at[:, None])
         np.testing.assert_array_equal(paired_x.ravel(), [0, 0, 1, 1, 2, 2])
         np.testing.assert_array_equal(paired_y.ravel(), [840, 879, 880, 919, 1680, 1719])
+
+    def test_prior_floor_anchors_short_fits_and_recovers_the_original_fit_at_and_above_it(self):
+        rng = np.random.default_rng(19)
+        x, y = rng.normal(size=(18, 6)), rng.normal(size=(18, 5))
+        model = replace(self.model, min_prior_pairs=12)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calibrator.npz"
+            model.save(path)
+            session = CalibrationModel.load(path).start()
+        original = self.model.start()
+        design = np.column_stack(((x - self.base.mean) / self.base.scale, np.ones(len(x))))
+        residual = y - self.base.predict(x)
+        start = 0
+        for count in (4, 12, 18):
+            for fit in (session, original):
+                fit.add_pairs(x[start:count], y[start:count])
+            profile = session.fit()
+            if count < model.min_prior_pairs:
+                for finger, precision in enumerate(model.precision):
+                    prior = np.sqrt(model.min_prior_pairs * model.strength) * np.linalg.cholesky(precision).T
+                    delta = np.linalg.lstsq(np.vstack((design[:count], prior)),
+                                            np.r_[residual[:count, finger], np.zeros(len(prior))], rcond=None)[0]
+                    np.testing.assert_allclose(profile.predict(x)[:, finger],
+                                               self.base.predict(x)[:, finger] + design @ delta)
+            else:
+                np.testing.assert_array_equal(profile.predict(x), original.fit().predict(x))
+            start = count
 
     def test_arbitrary_packet_boundaries_and_short_gap_match_separate_recordings(self):
         rng = np.random.default_rng(31)

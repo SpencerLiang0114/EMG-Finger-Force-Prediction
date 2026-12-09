@@ -50,7 +50,7 @@
   <article class="stage-panel" data-stage="features" hidden>
     <div class="stage-copy"><h2>Represent each 410 ms history</h2>
       <h3>Clean the signal</h3>
-      <p>HySER’s offline filters retain 10–500 Hz and suppress 50 Hz mains interference and its harmonics through 400 Hz.</p>
+      <p>HySER’s zero-phase filters retain 10–500 Hz and suppress mains harmonics through 400 Hz. They use samples on both sides of each time point. The benchmark therefore measures offline decoding.</p>
       <h3>Measure each channel</h3>
       <dl class="stage-facts">
         <dt>Amplitude</dt><dd>Root mean square</dd>
@@ -90,10 +90,11 @@
 
   <article class="stage-panel" data-stage="design" hidden>
     <div class="stage-copy"><h2>Train on four trials and predict the fifth</h2>
-      <p>Hold out one whole recording so overlapping EMG windows stay in the same fold. Refit scaling, PCA and model weights for each split.</p>
+      <p>Adjacent predictions share 20 of 21 EMG blocks. Splitting by whole recording keeps those shared samples inside one fold. Fit scaling, PCA and model weights on the four training trials.</p>
       <h3>Fit the decoders</h3>
       <dl class="stage-facts">
-        <dt>Linear FIR</dt><dd>Least squares on 4,240 histories. Retain singular values above 5% of the largest.</dd>
+        <dt>Linear FIR</dt><dd>4,240 histories, 4,200 predictors. The 5% singular-value cutoff retained a median of 159 directions across folds.</dd>
+        <dt>Ridge FIR</dt><dd>Tune shrinkage by holding out each of the four training trials in turn, then refit on all four.</dd>
         <dt>Transformer</dt><dd>Standardize force on the training set. Fit with AdamW for 15 epochs, minimizing mean squared error.</dd>
       </dl>
       <details><summary>Scoring and control models</summary><p>Trim 100 blocks from each end and require a full 21-block history. All models score the same 1,060 timestamps per test trial.</p><p>Mean RMSE (%MVC) · FIR 8.57 · Ridge FIR 8.18 · Mamba 9.10 · Transformer 7.41.</p></details>
@@ -111,9 +112,9 @@
   <article class="stage-panel" data-stage="wearable" hidden>
     <div class="stage-copy"><h2>Predict force for a new wearer</h2>
       <h3>Streaming input</h3>
-      <p>Use four electrodes per array. Apply a causal 20–450 Hz bandpass and 50 Hz harmonic notches as packets arrive.</p>
+      <p>Four sites per array reduce the 16-bit raw stream from 1,024 to 64 KiB/s. A causal 20–450 Hz bandpass and harmonic notches carry their state from packet to packet.</p>
       <h3>Summarize the last 410 ms</h3>
-      <p>Compute RMS every 40 samples. Average it within three intervals for each electrode.</p>
+      <p>Compute RMS every 40 samples. Three interval means per electrode give 48 features. The first estimate needs 840 samples, then each new 40-sample packet can yield another.</p>
       <div class="history-intervals" aria-label="Oldest 12 blocks, middle 6 blocks, newest 3 blocks"><span>12</span><span>6</span><span>3</span></div>
       <div class="history-labels"><span>Oldest blocks</span><span>Newest</span></div>
       <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 18 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>

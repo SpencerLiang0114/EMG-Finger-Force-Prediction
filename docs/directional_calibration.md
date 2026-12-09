@@ -27,7 +27,18 @@ The **same-start comparison** holds the population prediction fixed. Refitting b
 
 Against the original sparse calibrator, day-one error fell for 14 of 20 participants. Its mean change of −0.39 points had a paired 95% interval of −0.75 to +0.01. Participant 05 regressed by 2.12 points. Mean RMSE in transducer units also fell, from 63.73 to 62.27 mV on day one and 65.02 to 61.58 mV on day two. [Trial and finger scores](../results/directional_calibration/scores.csv)
 
-Five seconds provided only 22 usable readings. With the settings selected for 25 seconds, directional calibration scored 13.39 and 14.65% MVC across days, above the respective uncalibrated directional population means of 12.48 and 14.54. The 25-second result is the basis for using this method. [Short-budget comparison](../results/directional_calibration/paired.csv)
+## Five-second calibration
+
+Five seconds at 5 Hz gives 25 readings. Three fall inside the initial EMG warm-up. Each head therefore has **22 observations for 49 coefficients** (48 standardized features and an intercept). The original fit increased mean error on both days compared with using the population weights. That failure motivated a follow-up on the same cohort.
+
+For one head, let $Z$ contain the observed feature rows plus an intercept, $r$ the measured target minus the population head’s linear output, and $P$ the existing electrode penalty matrix. The original fit solved $(Z^T Z + n\lambda P)\Delta w = Z^T r$. The revised fit uses $\max(n,122)\lambda P$. The reference count comes from the 25-second schedule used to select $\lambda$ on day-one validation participants. With 22 observations the total penalty is 5.55 times the original. At 122 or more observations the two solves coincide. The features, population weights, calibration readings and scoring timestamps are shared. [Calibration solver](../scripts/sparse_calibration.py) · [Fold runner](../scripts/evaluate_directional_calibration.py)
+
+| Five-second trial-1 prefix | Population RMSE (%MVC) | Original fit | Revised fit | Reduction vs original, MVC points (paired 95% interval) | Wearers improved vs original |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Day 1 | 12.48 | 13.39 | 12.81 | 0.59 (−0.05 to 1.36) | 14/20 |
+| Day 2 | 14.54 | 14.65 | 13.94 | 0.71 (0.41 to 1.02) | 18/20 |
+
+Compared directly with skipping calibration, the revised five-second fit raised day-one mean error by 0.33 points and lowered day-two mean error by 0.60 points. Both paired intervals include zero. The clearer five-second result is the improvement over the original update on day two. For the 25-second fit, both rules produced identical scores for every trial and finger. The downloadable calibrator and the demo use the revised rule. [Paired results](../results/directional_calibration/paired.csv) · [Trial and finger scores](../results/directional_calibration/scores.csv)
 
 ## Evaluation
 
@@ -35,7 +46,7 @@ The five outer folds each train on 12 participants, select settings on four and 
 
 For each fold, the new models select the population ridge penalty from 0.01, 0.1, 1 and 10 and the calibration strength from 0.001, 0.01, 0.03, 0.1, 0.3 and 1. The criterion is mean validation trial–finger voltage RMSE after 25 seconds. The same-start control uses the chosen directional population model and selects its own signed-correction strength. The original sparse baseline uses its published selection procedure. All fold choices are written before scoring. [Fold membership and validation grid](../results/directional_calibration/selections.csv)
 
-Each test participant supplies labels from trial 1 only. Trials 2–5 on both days supply 160 distinct test recordings, with 1,060 scoring timestamps per trial. Independent MVC references convert predictions to %MVC for scoring. Results weight participants equally after averaging across their trials and fingers. Intervals use 20,000 paired participant bootstrap samples, conditional on the fitted folds. A second run reproduced the score and selection tables, paired estimates and exported calibrator byte for byte. [Evaluation code](../scripts/evaluate_directional_calibration.py)
+Each test participant supplies labels from trial 1 only. Trials 2–5 on both days supply 160 distinct test recordings, with 1,060 scoring timestamps per trial. Independent MVC references convert predictions to %MVC for scoring. Results weight participants equally after averaging across their trials and fingers. Intervals use 20,000 paired participant bootstrap samples, conditional on the fitted folds. The short-budget follow-up retained all 11,040 original trial–finger score rows and the original fold selections. [Evaluation code](../scripts/evaluate_directional_calibration.py)
 
 ## Replay and reproduce
 
@@ -47,7 +58,7 @@ uv run --python 3.12 scripts/replay_calibration.py
 
 The reference models trained on participants 01–14 and selected settings on 15–17. The bundled example contains causal EMG features from participant 18's first two day-one recordings and two raw trial-2 electrode traces. Both models refit on the editable trial-1 measurements. Trial 2 supplies the prediction trace and reference forces for scoring. A constant nonnegative gain on an electrode scales its filtered signal, RMS and all three time averages by the same factor. The interactive gain controls use this property to recompute all five predictions. The app scores the original recorded input. [Guided walkthrough](http://127.0.0.1:8050/#present/results) · [HySER dataset and attribution](../README.md#dataset)
 
-At 25 seconds, the fixed example scores **14.32% MVC before directional calibration, 13.69% with the original sparse fit, and 12.04% with the directional fit**. Switch to five seconds and refit to see how label coverage changes the result. The raw-record CLI exports the same profile and reproduces the held-out trace. [Raw-record commands](../README.md#fit-a-personal-model)
+The example scores **14.32% MVC before calibration, 16.09% after the revised five-second directional fit, and 12.04% after 25 seconds**. The signed baseline scores 13.69% at 25 seconds. The raw-record CLI exports the same profile and reproduces the held-out trace. [Raw-record commands](../README.md#fit-a-personal-model)
 
 To regenerate the benchmark, reference calibrator and bundled replay from raw HySER files, run the following commands.
 
