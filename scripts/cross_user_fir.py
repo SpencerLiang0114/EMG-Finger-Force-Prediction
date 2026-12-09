@@ -61,9 +61,9 @@ def train_base(root):
     return pca, weights, observed.std(axis=0, ddof=1)
 
 
-def calibration_target(raw_force, seconds):
+def calibration_target(raw_force, seconds, context=HISTORY):
     # Cut before the two-sided label filter and resampler so later labels cannot enter the fit.
-    return windowed_force(raw_force[:seconds * FORCE_HZ])[HISTORY - 1:]
+    return windowed_force(raw_force[:seconds * FORCE_HZ])[context - 1:]
 
 
 def calibration_prefix(features, raw_force, pca, weights, seconds):

@@ -6,9 +6,9 @@ Can a causal sequence model estimate five finger forces more accurately than a l
 
 Within each subject and session, train on four complete Random trials and predict the fifth. Rotate the held-out trial five times. The linear FIR run obtained **8.5745% MVC RMSE** across both sessions for all 20 people, matching the **8.57% MVC** reported in Table VII of Jiang et al. This gives the other models a baseline for prediction on a familiar user. [Paper](https://doi.org/10.1109/TNSRE.2021.3082551) · [Reproduction protocol and results](reproduction.md)
 
-Mamba and the causal Transformer use the same 200 folds, with fresh weights for every fold. [Within-subject neural comparison](reproduction.md#within-subject-neural-comparison)
+On the same 200 folds, ridge FIR scored 8.1819% MVC, Mamba 9.0993% and the causal Transformer 7.4065%. Ridge selected its penalty within each training fold. Both neural models started with fresh weights in every fold. [Within-subject results](reproduction.md#within-subject-neural-comparison)
 
-All models in the proposed comparison share the same input representation. Compute 256-channel RMS, waveform length, zero crossings and slope sign changes in nonoverlapping 40-sample windows at 2,048 Hz. Standardize the 1,024 features and fit 200 principal components on the training trials for each fold. Predict five signed forces from the current token and 20 preceding tokens. Each prediction spans 410.16 ms of EMG and advances by 19.53 ms (51.2 Hz). Reset the history at each trial boundary.
+All four models share the same input representation. Compute 256-channel RMS, waveform length, zero crossings and slope sign changes in nonoverlapping 40-sample windows at 2,048 Hz. Standardize the 1,024 features and fit 200 principal components on the training trials for each fold. Predict five signed forces from the current token and 20 preceding tokens. Each prediction spans 410.16 ms of EMG and advances by 19.53 ms (51.2 Hz). Reset the history at each trial boundary.
 
 | Model | Configuration at 21 tokens | Role |
 | --- | --- | --- |
@@ -17,13 +17,13 @@ All models in the proposed comparison share the same input representation. Compu
 | Causal Mamba | Project 200 → 64, two pre-normalized residual Mamba blocks, state size 16, convolution width 4, expansion 2, final normalization and five-output head | Test input-dependent temporal dynamics |
 | Causal Transformer | Project 200 → 64, learned positions, two layers with four heads, 128-wide feedforward layers, dropout 0.1, causal mask, five-output head | Compare attention with the state-space model |
 
-Both neural models read the last token to estimate current force. For a context-length ablation, compare 21, 50 and 100 tokens (0.410, 0.977 and 1.953 s). Score the same target timestamps for every context after allowing the longest history to warm up. Choose settings on validation data before the cross-subject test.
+Both neural models read the last token to estimate current force. The cross-user context experiment compared 21, 50 and 100 tokens (0.410, 0.977 and 1.953 s) on identical target timestamps. Validation selected 21 tokens for Mamba and 50 for the Transformer. [Context ablation](context_calibration.md#context-length)
 
 ## Experiment B · Cross-subject generalization and calibration
 
 The linear FIR scored **18.65% MVC RMSE** on the three unseen test participants before calibration, **11.00% MVC** with five labeled seconds, and **10.63% MVC** with 25 seconds. [Cross-user FIR protocol and results](cross_user_fir.md)
 
-The session-1 comparison now evaluates ridge FIR, Mamba and a causal Transformer on the same 21-token histories and calibration budgets. [Cross-user model results](cross_user_models.md)
+The session-1 comparison evaluates ridge FIR, Mamba and a causal Transformer on the same 21-token histories and calibration budgets. The head-calibration experiment reduced 25-second Mamba RMSE from 10.09% MVC with affine calibration to 8.84% MVC. [21-token model comparison](cross_user_models.md) · [Head-calibration results](context_calibration.md#held-out-calibration)
 
 Use session 1 for the initial comparison. Keep each participant's trials in one group and fit feature scaling, PCA and each base model on subjects 01–14.
 
@@ -49,4 +49,4 @@ Report RMSE and MAE in volts and R² by finger and held-out participant. For eac
 
 Start with the published FIR, then use the same split and features for Ridge FIR, Mamba and the Transformer. Implement shared calibration before building the replay app. The app should switch models and calibration profiles while displaying timestamped predictions and measured force on a held-out trial. CSV replay should use the same pipeline. Record which models run on CPU and keep GPU-specific Mamba dependencies optional for replay.
 
-Dataset replay uses HySER's offline-filtered signals. A live hardware path requires causal preprocessing and a separate end-to-end latency measurement. The proposed 4 h 45 min budget allocates 45 min to data, 30 min to the FIR, 50 min to the neural models, 40 min to calibration and scoring, 90 min to replay, and 30 min to documentation and testing. The longer-context ablation, head adaptation and replay are planned work.
+The offline experiments are complete. The replay interface can now use the saved preprocessing, checkpoints, fitted calibration profiles and measured and predicted force traces. Dataset replay uses HySER's offline-filtered signals. A live hardware path requires causal preprocessing and a separate end-to-end latency measurement. [Replay artifacts and timing](context_calibration.md#cpu-inference-and-replay)

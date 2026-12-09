@@ -17,25 +17,25 @@ STRIDE = 5
 
 
 class ForceRegressor(nn.Module):
-    def __init__(self, name, components):
+    def __init__(self, name, components, context=HISTORY):
         super().__init__()
         self.input_projection = nn.Linear(components, 64)
         if name == "mamba":
             self.encoder = Mamba(MambaConfig(d_model=64, n_layers=2, d_state=16,
                                              d_conv=4, expand_factor=2))
         elif name == "transformer":
-            self.positions = nn.Parameter(torch.empty(HISTORY, 64))
+            self.positions = nn.Parameter(torch.empty(context, 64))
             nn.init.normal_(self.positions, std=0.02)
             self.encoder = nn.ModuleList([
                 nn.TransformerEncoderLayer(64, 4, 128, dropout=0.1, activation="gelu",
                                            batch_first=True, norm_first=True) for _ in range(2)
             ])
-            self.register_buffer("mask", torch.ones(HISTORY, HISTORY, dtype=torch.bool).triu(1))
+            self.register_buffer("mask", torch.ones(context, context, dtype=torch.bool).triu(1))
         else:
             raise ValueError(f"Unknown sequence model: {name}")
         self.head = nn.Sequential(nn.LayerNorm(64), nn.Linear(64, len(FINGERS)))
 
-    def forward(self, history):
+    def encode(self, history):
         tokens = self.input_projection(history)
         if isinstance(self.encoder, Mamba):
             tokens = self.encoder(tokens)
@@ -43,7 +43,10 @@ class ForceRegressor(nn.Module):
             tokens = tokens + self.positions
             for layer in self.encoder:
                 tokens = layer(tokens, src_mask=self.mask)
-        return self.head(tokens[:, -1])
+        return self.head[0](tokens[:, -1])
+
+    def forward(self, history):
+        return self.head[1](self.encode(history))
 
 
 @torch.inference_mode()
@@ -64,12 +67,13 @@ def fit_sequence(name, train, validate, mean, sd, seed, device):
     """Use the final epoch for a fixed schedule, or select a checkpoint with validate."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    model = ForceRegressor(name, train[0][0].shape[-1]).to(device)
+    context, components = train[0][0].shape[1:]
+    model = ForceRegressor(name, components, context).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
     predict = partial(predict_force, model, mean, sd)
     best_score = np.inf
     for epoch in range(1, EPOCHS + 1):
-        # Adjacent contexts overlap in 20 tokens. Rotate offsets to visit every training label.
+        # Rotate offsets through overlapping histories to visit every training label.
         offset = (epoch - 1) % STRIDE
         inputs = np.concatenate([x[offset::STRIDE] for x, _ in train], dtype=np.float32)
         targets = np.concatenate([y[offset::STRIDE] for _, y in train])

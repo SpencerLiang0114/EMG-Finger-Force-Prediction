@@ -19,6 +19,8 @@ On those same 200 within-subject folds, the causal Transformer scored **7.4065% 
 uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
 ```
 
+Ridge FIR, tuned using only the four training trials in each fold, scored **8.1819% MVC**. The Transformer beat tuned ridge for all 20 participants. [Ridge protocol and results](docs/reproduction.md#ridge-fir-control)
+
 ## Run the cross-user FIR
 
 With the paper dataset downloaded, run the session-1 experiment from the repository root.
@@ -31,13 +33,17 @@ Participants 01–14 train the FIR, 15–17 select the calibration penalty, and 
 
 ## Compare Mamba, Transformer and the FIR baselines
 
-On the same three held-out participants, the Transformer had the lowest zero-shot RMSE (12.81% MVC), FIR led at five labeled seconds (11.00% MVC), and Mamba led at 25 seconds (10.09% MVC). The command runs all four models, with three training seeds per neural model.
+In the 21-window comparison with affine calibration, the Transformer had the lowest zero-shot RMSE (12.81% MVC), FIR led at five labeled seconds (11.00% MVC), and Mamba led at 25 seconds (10.09% MVC). The command runs all four models, with three training seeds per neural model.
 
 ```sh
 uv run --python 3.12 scripts/compare_models.py
 ```
 
 Use `--models mamba` for Mamba alone or add `--cpu-latency` to time batch-one predictions. [Model comparison](docs/cross_user_models.md) · [Per-trial scores](results/cross_user_models.csv)
+
+## Compare history length and head calibration
+
+With 25 labeled seconds, refitting Mamba's final layer reduced test RMSE to **8.84% MVC** on the three held-out participants. The five-second FIR achieved **11.00% MVC**. Validation selected a 21-window Mamba and a 50-window Transformer. [Results and reproduction commands](docs/context_calibration.md) · [Saved checkpoints](results/context_models/) · [Held-out replay traces](docs/context_calibration.md#cpu-inference-and-replay)
 
 ## Get the smaller exploratory subset
 

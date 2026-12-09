@@ -1,2 +1,18 @@
 /data/hyser/
+
+.venv/
 __pycache__/
+*.py[co]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Temporary outputs and model-subset comparisons
+/results/**/tmp*/
+/results/comparison_*.csv
+
+# Keep the checkpoints and preprocessing used to reproduce the reported results.
+*.pt
+preprocessing.npz
+!/results/context_models/*.pt
+!/results/context_models/preprocessing.npz

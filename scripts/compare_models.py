@@ -43,23 +43,35 @@ def project(trials, pca):
     return {key: (((emg - mean) / sd) @ axes, force) for key, (emg, force) in trials.items()}
 
 
-def histories(tokens, trim=TRIM):
-    """One trial, with each 21-token history ordered from oldest to current."""
+def histories(tokens, trim=TRIM, context=HISTORY):
+    """One trial, with each history ordered from oldest to current."""
     trimmed = tokens[trim:len(tokens) - trim]
-    return sliding_window_view(trimmed, HISTORY, axis=0).swapaxes(1, 2)
+    return sliding_window_view(trimmed, context, axis=0).swapaxes(1, 2)
+
+
+def scored_histories(tokens, context):
+    # Keep the paper's target indices; longer histories can read earlier EMG in this trial.
+    start = SCORED.start - context + 1
+    if start < 0:
+        raise ValueError("Context exceeds the EMG available before the first scored target")
+    return histories(tokens[start:-TRIM], trim=0, context=context)
 
 
 def held_out_inputs(root, subjects, pca):
     trials = project(read_split(root, subjects), pca)
+    return held_out_trials(trials, subjects, HISTORY)
+
+
+def held_out_trials(trials, subjects, context):
     inputs = {}
     for subject in subjects:
         tokens, raw = trials[subject, 1]
-        calibration = histories(tokens, trim=0)
-        prefix_targets = {s: calibration_target(raw, s) for s in BUDGETS}
+        calibration = histories(tokens, trim=0, context=context)
+        prefix_targets = {s: calibration_target(raw, s, context) for s in BUDGETS}
         scoring = {}
         for trial in range(2, 6):
             tokens, raw = trials[subject, trial]
-            scoring[trial] = (histories(tokens), windowed_force(raw)[SCORED], raw)
+            scoring[trial] = (scored_histories(tokens, context), windowed_force(raw)[SCORED], raw)
         inputs[subject] = (calibration, prefix_targets, scoring)
     return inputs
 
@@ -114,6 +126,7 @@ def fit_linear(names, train, validate):
 
 def benchmark_cpu(root, pca, windows, predictors):
     torch.set_num_threads(1)
+    timings = {}
     path = root / "random_dataset" / "subject01_session1" / "random_preprocess_sample1"
     emg = read_volts(path, EMG_HZ, 256).reshape(-1, WINDOW, 256)
     mean, sd, axes = pca
@@ -126,11 +139,13 @@ def benchmark_cpu(root, pca, windows, predictors):
             operation(i)
             times.append((perf_counter_ns() - start) / 1e6)
         median, p95 = np.percentile(times[20:], [50, 95])
+        timings[name] = dict(first_ms=times[0], median_ms=median, p95_ms=p95)
         print(f"{name} CPU ms: first {times[0]:.4f}, warm median {median:.4f}, p95 {p95:.4f}")
 
     measure("EMG features + PCA", lambda i: ((emg_features(emg[i]) - mean) / sd) @ axes)
     for name, predict in predictors.items():
         measure(name, lambda i: predict(windows[i:i + 1]))
+    return timings
 
 
 def main():
