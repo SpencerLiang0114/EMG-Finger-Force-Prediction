@@ -36,6 +36,18 @@ def example():
         return signed, directional, dict(data)
 
 
+def window_pairs(data, samples, volts, seconds):
+    keep = samples < seconds * EMG_HZ
+    x, y = match_windows(data["support_ends"], data["support_x"], samples[keep], volts[keep])
+    return x, y, int(keep.sum())
+
+
+def fit_wearer(model, x, y):
+    session = model.start()
+    session.add_pairs(x, y)
+    return session.fit()
+
+
 def fit_profiles(readings, seconds):
     signed, directional, data = example()
     samples, volts = parse_measurements(StringIO(readings))
@@ -43,14 +55,9 @@ def fit_profiles(readings, seconds):
         raise ValueError("Choose a 5 or 25 second calibration window.")
     if samples[-1] >= data["support_ends"][-1]:
         raise ValueError(f"Trial 1 timestamps must be between 0 and {data['support_ends'][-1] - 1} EMG samples.")
-    keep = samples < seconds * EMG_HZ
-    x, y = match_windows(data["support_ends"], data["support_x"], samples[keep], volts[keep])
-    profiles = [directional.base]
-    for model in (signed, directional):
-        session = model.start()
-        session.add_pairs(x, y)
-        profiles.append(session.fit())
-    return profiles, samples, volts, int(keep.sum()), len(y)
+    x, y, count = window_pairs(data, samples, volts, seconds)
+    profiles = [directional.base, fit_wearer(signed, x, y), fit_wearer(directional, x, y)]
+    return profiles, samples, volts, count, len(y)
 
 
 def prediction_curves(profiles, flexor=1.0, extensor=1.0):
@@ -66,7 +73,7 @@ def prediction_curves(profiles, flexor=1.0, extensor=1.0):
 
 
 def replay(readings, seconds):
-    _, _, data = example()
+    _, directional, data = example()
     profiles, samples, volts, count, paired = fit_profiles(readings, seconds)
     measured = data["measured_pct_mvc"]
     predictions = prediction_curves(profiles)
@@ -74,6 +81,12 @@ def replay(readings, seconds):
     # Keep one error per finger and method. The trial summary weights all five fingers equally.
     metrics = {"rmse": np.sqrt(np.mean(errors**2, axis=1)).T.tolist(),
                "mae": np.mean(np.abs(errors), axis=1).T.tolist()}
+    other = 25 if seconds == 5 else 5
+    x, y, _ = window_pairs(data, samples, volts, other)
+    window_rmse = {seconds: float(np.mean([row[2] for row in metrics["rmse"]])), other: None}
+    if len(y):
+        curve, = prediction_curves([fit_wearer(directional, x, y)])
+        window_rmse[other] = float(np.sqrt(np.mean((curve - measured)**2, axis=0)).mean())
     ends = data["support_ends"]
     flexors = np.array([name.startswith("F") for name in profiles[0].electrodes])
     editor = []
@@ -85,7 +98,7 @@ def replay(readings, seconds):
             recent = data["support_x"][i, :len(flexors)] * 1000
             rms_mv = [float(recent[flexors].mean()), float(recent[~flexors].mean())]
         editor.append(dict(sample=int(at), volts=force.tolist(), end=end, rms_mv=rms_mv))
-    return dict(seconds=seconds, readings=count, paired=paired, rows=editor, metrics=metrics,
+    return dict(seconds=seconds, readings=count, paired=paired, rows=editor, metrics=metrics, window_rmse=window_rmse,
                 time=data["time_s"].tolist(), forces=[c.T.round(4).tolist() for c in [measured, *predictions]])
 
 
@@ -153,7 +166,7 @@ def index():
     return render_template("calibration.html", readings=readings, default_readings=default, seconds=seconds,
                            result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
                            electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
-                           history_samples=HISTORY * WINDOW), 400 if error else 200
+                           history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
 
 
 @app.post("/api/fit")

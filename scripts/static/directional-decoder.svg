@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="446" viewBox="0 0 384 446" role="img" aria-labelledby="title desc">
+  <title id="title">Predicting signed force with the fitted directional decoder</title>
+  <desc id="desc">Filter the 16 EMG channels and compute three amplitude summaries per electrode. Apply fixed population scaling. For each finger, project all 48 features through its fitted flexion and extension heads, rectify each, and subtract flexion from extension. Repeat across all five fingers.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#46665f"/></marker>
+    <style>
+      text{font:15px Arial,sans-serif;text-anchor:middle;fill:#182d49}
+      .label{font-size:13px;fill:#3f605a}.heading{font-weight:bold}
+      .edge{fill:none;stroke:#46665f;stroke-width:1.6;marker-end:url(#arrow)}
+      .op{fill:white;stroke:#83aaa0}.head{fill:#def0e9;stroke:#679b8d}
+    </style>
+  </defs>
+  <rect width="384" height="446" fill="white"/>
+  <text x="192" y="29" class="heading">16 channels of causal EMG</text>
+  <text x="192" y="49" class="label">21 blocks × 40 samples</text>
+  <path class="edge" d="M192 56v21"/>
+  <rect class="op" x="37" y="79" width="310" height="54" rx="5"/>
+  <text x="192" y="102">48 standardized RMS features</text>
+  <text x="192" y="123" class="label">Oldest 12 blocks · middle 6 · newest 3</text>
+  <rect x="6" y="151" width="372" height="212" rx="8" fill="#f5faf8" stroke="#8cafa5" stroke-dasharray="5 4"/>
+  <text x="58" y="173" class="label">Per finger × 5</text>
+  <path d="M192 133v43" fill="none" stroke="#46665f" stroke-width="1.6"/>
+  <path class="edge" d="M192 176H99v15"/><path class="edge" d="M192 176h93v15"/>
+  <g class="head">
+    <rect x="21" y="193" width="156" height="47" rx="5"/>
+    <rect x="207" y="193" width="156" height="47" rx="5"/>
+  </g>
+  <text x="99" y="213">Flexion head</text><text x="99" y="232" class="label">48 weights + bias</text>
+  <text x="285" y="213">Extension head</text><text x="285" y="232" class="label">48 weights + bias</text>
+  <path class="edge" d="M99 240v18"/><path class="edge" d="M285 240v18"/>
+  <rect class="op" x="28" y="260" width="142" height="31" rx="5"/>
+  <rect class="op" x="214" y="260" width="142" height="31" rx="5"/>
+  <text x="99" y="281">max(0, flexion)</text><text x="285" y="281">max(0, extension)</text>
+  <path class="edge" d="M99 291v39h17"/><path class="edge" d="M285 291v39h-17"/>
+  <rect class="op" x="118" y="314" width="148" height="32" rx="5"/>
+  <text x="192" y="335">Extension − flexion</text>
+  <path class="edge" d="M192 346v37"/>
+  <rect x="21" y="385" width="342" height="55" rx="5" fill="#176655"/>
+  <text x="192" y="408" style="fill:white;font-weight:bold">Five signed force voltages · 51.2 Hz</text>
+  <text x="192" y="428" style="fill:#e4f4ef;font-size:13px">Thumb · Index · Middle · Ring · Little</text>
+</svg>

@@ -1,6 +1,6 @@
 <section id="view-results" data-view="results" {% if error %}hidden{% endif %}>
   <div class="page-head"><h1>Five-finger force prediction</h1><span class="record-id">HySER Random task</span></div>
-  <div class="results-grid">
+  <div class="results-grid" id="benchmark-results">
     <article class="panel result-summary">
       <h2><strong>{{ '%.2f'|format(paper.percent) }}%</strong> lower mean RMSE</h2>
       <dl class="result-scores">
@@ -28,6 +28,26 @@
       <p id="benchmark-errors" aria-live="polite"></p>
     </figure>
   </div>
+  <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title">
+    <div class="panel-head"><h2 id="profile-title">Held-out calibration results</h2><span class="trial-tag">Participant 18 · Day 1 · Trial 2</span></div>
+    <div id="fit-result" {% if not result %}hidden{% endif %}>
+      <div class="fit-outcome">
+        <p id="fit-window-label"></p>
+        <p class="fit-score"><strong id="fit-rmse"></strong><span>% MVC</span></p>
+        <p id="fit-delta"></p>
+      </div>
+      <div class="fit-comparison">
+        <figure class="window-chart"><figcaption>Mean five-finger RMSE <span>Lower is better</span></figcaption>
+          {% for n, label in [(0,'Before fit'),(5,'5 seconds'),(25,'25 seconds')] %}
+          <div class="window-row" data-duration="{{n}}"><span>{{label}}</span><i aria-hidden="true"><b></b></i><output></output></div>
+          {% endfor %}
+        </figure>
+        <p id="signed-comparison"></p>
+      </div>
+      <a class="text-link" data-go="replay" href="#replay">View trial 2 force traces <span aria-hidden="true">→</span></a>
+    </div>
+    <p id="fit-empty" {% if result %}hidden{% endif %}>Fit trial 1 measurements to see the trial 2 result. <a data-go="calibration" href="#pipeline/calibration">Open the calibration step</a></p>
+  </section>
   {% set day_two = cohort|selectattr('session', 'equalto', '2')|first %}
   <div class="method-note result-calibration"><h2>Calibration on new wearers</h2><div>
     <p>With 16 electrodes and 125 readings per wearer, fitting flexion and extension separately reduced day-two RMSE from <strong>{{ '%.2f'|format(day_two.reference_rmse_pct_mvc|float) }} to {{ '%.2f'|format(day_two.candidate_rmse_pct_mvc|float) }}% MVC</strong> versus a single signed head. {{ day_two.improved }} of 20 wearers improved after both models calibrated on the same trial.</p>

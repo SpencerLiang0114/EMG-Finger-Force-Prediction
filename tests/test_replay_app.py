@@ -49,6 +49,9 @@ class ReplayAppTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             result = response.get_json()
             self.assertEqual(result["paired"], count)
+            for window in (5, 25):
+                expected_rmse = np.mean([float(rows["prior_floor", window, f]["rmse_pct_mvc"]) for f in FINGERS])
+                self.assertAlmostEqual(result["window_rmse"][str(window)], expected_rmse)
             self.assertEqual(result["readings"], seconds * 5)
             self.assertEqual(len(result["time"]), 1060)
             self.assertIsNone(result["rows"][0]["rms_mv"])
@@ -117,6 +120,20 @@ class ReplayAppTests(unittest.TestCase):
             self.assertTrue(response.get_json()["error"])
         self.assertEqual(self.client.post("/", data={"seconds": "25", "readings": "broken"}).status_code, 400)
         self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_retiming_a_reading_changes_only_windows_that_use_it(self):
+        header = self.labels.splitlines()[0]
+        def fit_at(sample):
+            lines = [header, f"{sample},0.1,0.2,-0.1,-0.2,0.0", "25000,0.0,0.1,0.1,0.1,0.0"]
+            response = self.client.post("/api/fit", data=dict(seconds=25, readings="\n".join(lines)))
+            self.assertEqual(response.status_code, 200)
+            return response.get_json()["window_rmse"]
+        original = fit_at(1200)
+        self.assertEqual(original, fit_at(1239))
+        self.assertNotEqual(original["5"], fit_at(1240)["5"])
+        late = fit_at(11000)
+        self.assertIsNone(late["5"])
+        self.assertNotEqual(original["25"], late["25"])
 
 
 if __name__ == "__main__":

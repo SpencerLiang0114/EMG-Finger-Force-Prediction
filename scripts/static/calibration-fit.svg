@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="446" viewBox="0 0 384 446" role="img" aria-labelledby="title desc">
+  <title id="title">Fitting a personal directional force decoder</title>
+  <desc id="desc">Trial 1 EMG and fingertip readings share a clock. Each force reading supplies one standardized 48-feature EMG vector and two direction targets per finger. Ridge regression fits corrections to the population weights and biases. The ten corrected heads form the wearer profile.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#50657b"/></marker>
+    <style>
+      text{font:15px Arial,sans-serif;text-anchor:middle;fill:#182d49}
+      .label{font-size:13px;fill:#415a71}.heading{font-weight:bold}
+      .edge{fill:none;stroke:#50657b;stroke-width:1.6;marker-end:url(#arrow)}
+      .input{fill:#edf3f9;stroke:#89a5bf}.fit{fill:#d9e8f7;stroke:#6089af}
+    </style>
+  </defs>
+  <rect width="384" height="446" fill="white"/>
+  <g class="input">
+    <rect x="6" y="10" width="179" height="54" rx="5"/>
+    <rect x="199" y="10" width="179" height="54" rx="5"/>
+  </g>
+  <text x="96" y="33" class="heading">Forearm EMG</text>
+  <text x="96" y="52" class="label">16 electrodes · 2,048 Hz</text>
+  <text x="288" y="33" class="heading">Fingertip force</text>
+  <text x="288" y="52" class="label">5 fingers · 5 Hz</text>
+  <path class="edge" d="M96 64v24"/><path class="edge" d="M288 64v24"/>
+  <rect class="input" x="21" y="90" width="342" height="52" rx="5"/>
+  <text x="192" y="112">Align each force reading to EMG</text>
+  <text x="192" y="131" class="label">Use the latest complete 410 ms history</text>
+  <path class="edge" d="M96 142v26"/><path class="edge" d="M288 142v26"/>
+  <g class="input">
+    <rect x="6" y="170" width="179" height="56" rx="5"/>
+    <rect x="199" y="170" width="179" height="56" rx="5"/>
+  </g>
+  <text x="96" y="193">48 scaled features</text>
+  <text x="96" y="214" class="label">3 RMS means per electrode</text>
+  <text x="288" y="193">Split signed force y</text>
+  <text x="288" y="214" class="label">max(−y, 0) and max(y, 0)</text>
+  <path class="edge" d="M96 226v32"/><path class="edge" d="M288 226v32"/>
+  <rect class="fit" x="21" y="260" width="342" height="72" rx="5"/>
+  <text x="192" y="282" class="heading">Anchored ridge · one fit per head</text>
+  <text x="192" y="303" class="label">Residual = target − population head’s linear output</text>
+  <text x="192" y="321" class="label">Adjust 48 coefficients and one intercept</text>
+  <path class="edge" d="M192 332v51"/>
+  <rect x="21" y="385" width="342" height="55" rx="5" fill="#244f80"/>
+  <text x="192" y="408" style="fill:white;font-weight:bold">Personal weights = population + correction</text>
+  <text x="192" y="428" style="fill:#e4eef8;font-size:13px">5 flexion heads and 5 extension heads</text>
+</svg>

@@ -1,13 +1,12 @@
-<section id="view-pipeline" data-view="pipeline" hidden>
+<section id="view-pipeline" data-view="pipeline" {% if not error %}hidden{% endif %}>
   <div class="page-head"><h1>From forearm EMG to fingertip force</h1></div>
   <nav class="pipeline-nav" aria-label="Research pipeline stages">
-    {% for key, name in [('acquire', 'Collection'), ('sync', 'Synchronization'), ('features', 'Preprocessing'), ('model', 'Architectures'), ('design', 'Training'), ('wearable', 'Wearable decoder')] %}
+    {% for key, name in [('acquire', 'Collection'), ('sync', 'Synchronization'), ('features', 'Preprocessing'), ('model', 'Architectures'), ('design', 'Training'), ('wearable', 'Wearable decoder'), ('calibration', 'Calibration')] %}
     <a href="#pipeline/{{ key }}" data-stage-link="{{ key }}"><span>{{ loop.index }}</span>{{ name }}</a>
     {% endfor %}
-    <a href="#calibration" data-go="calibration"><span>7</span>Calibration</a>
   </nav>
 
-  <article class="stage-panel" data-stage="acquire">
+  <article class="stage-panel" data-stage="acquire" {% if error %}hidden{% endif %}>
     <div class="stage-copy"><h2>Record muscle activity and force together</h2>
       <h3>HySER Random task</h3>
       <p>20 participants × 2 days × 5 trials. In each 25-second trial, participants pushed or pulled with any combination of fingers held in fixed supports.</p>
@@ -128,7 +127,7 @@
       <div class="history-intervals" aria-label="Oldest 12 blocks, middle 6 blocks, newest 3 blocks"><span>12</span><span>6</span><span>3</span></div>
       <div class="history-labels"><span>Oldest blocks</span><span>Newest</span></div>
       <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 18 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>
-      <a class="text-link" data-go="calibration" href="#calibration">Fit the wearer on trial 1 <span aria-hidden="true">→</span></a>
+      <a class="text-link" data-go="calibration" href="#pipeline/calibration">See the calibration model <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Two wearable decoders <small>Same 16 electrodes and 48 standardized RMS features</small></figcaption>
       <div class="wearable-models">
@@ -143,5 +142,53 @@
         </ol></div>
       </div>
     </figure>
+  </article>
+
+  <article class="panel architecture-panel" data-stage="calibration" {% if not error %}hidden{% endif %}>
+    <h2>Calibrate the directional decoder</h2>
+    <div class="model-figures">
+      <figure>
+        <h3>Fit the wearer on trial 1</h3>
+        <img src="{{ url_for('static', filename='calibration-fit.svg') }}" width="384" height="446"
+             alt="Align each measured force with its preceding EMG history. Fit a ridge correction to each population head using the flexion or extension target. Save ten personal weight vectors and biases.">
+        <figcaption>Each head starts with weights learned from other wearers. The ridge penalty keeps the correction small, with four times the penalty on weights from electrodes over the opposing muscle group.</figcaption>
+      </figure>
+      <figure>
+        <h3>Predict from EMG alone</h3>
+        <img src="{{ url_for('static', filename='directional-decoder.svg') }}" width="384" height="446"
+             alt="Sixteen electrodes produce 48 standardized RMS features. For each finger, a flexion head and an extension head independently project those features and clip their outputs at zero. Extension minus flexion gives signed force.">
+        <figcaption>The fitted weights stay fixed during replay. Every 19.53 ms the model estimates five signed transducer voltages. Each finger’s MVC reference converts the prediction to % MVC for scoring.</figcaption>
+      </figure>
+    </div>
+    <details><summary>Why measurement time matters</summary>
+      <p>Moving a reading across an EMG window boundary pairs its force with different muscle activity. Readings during the initial 410 ms of warm-up and readings outside the selected duration are skipped.</p>
+      <p>At 5 Hz, a five-second recording supplies 22 usable observations for the 49 coefficients in each head. The solver keeps the ridge penalty at its 25-second strength. A 25-second recording supplies 122 pairs and can capture a wider range of movements.</p>
+    </details>
+    <details><summary>How the paper trained its model</summary><p>The paper’s FIR learned from four fully labeled trials from the same person and day. The wearable starts with population weights and uses one trial for personalization.</p></details>
+    <details class="cal-inputs" {% if error %}open{% endif %}><summary>Fit trial 1 measurements</summary>
+      <form method="post" action="#pipeline/calibration" class="cal-form" id="cal-form">
+        <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Trial 1</span></div>
+        <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
+          {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
+        </fieldset>
+        <p class="timing-note">The fit uses every reading inside the window. A longer recording can capture movements the first few seconds miss.</p>
+        <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
+          <div class="reading-fields">
+            <label class="field-title" for="sample-choice">Inspect a reading<select id="sample-choice"></select></label>
+            <label class="field-title" for="measurement-time">Timestamp (s)<input type="number" id="measurement-time" min="0" max="{{ (25 * hz - 1) / hz }}" step="any" required aria-describedby="aligned-window"></label>
+          </div>
+          <p id="aligned-window" class="fine"></p>
+          <div id="paired-emg" class="paired-emg" hidden><span>Mean EMG RMS, latest 59 ms</span><span>Flexors <b id="pair-flexor"></b></span><span>Extensors <b id="pair-extensor"></b></span></div>
+          <div class="force-fields">{% for finger in fingers %}<label>{{finger|title}} (V)<input type="number" step="any" data-voltage="{{loop.index0}}" required></label>{% endfor %}</div>
+        </fieldset>
+        <details {% if error %}open{% endif %} id="csv-editor"><summary>Edit measurement CSV</summary>
+          <label for="readings" class="fine">Timestamp in EMG samples, followed by the five finger voltages</label>
+          <textarea id="readings" name="readings" rows="6" spellcheck="false">{{readings}}</textarea>
+        </details>
+        <div class="form-actions"><button class="primary" type="submit" id="fit">Refit models</button><button type="button" class="quiet" id="restore-labels">Restore example</button></div>
+        <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
+      </form>
+    </details>
+    <a class="text-link" data-go="calibration-results" href="#results/calibration">View calibration results <span aria-hidden="true">→</span></a>
   </article>
 </section>

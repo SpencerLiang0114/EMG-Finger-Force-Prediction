@@ -56,7 +56,8 @@ const steps = [
   {key: "model", view: "pipeline", name: "Model architectures", cue: "The FIR learns a fixed weight for each feature at each lag. The Transformer projects the same 21 blocks to 64 dimensions. Masked attention lets each block weight its past according to the observed EMG, and the last token predicts all five forces."},
   {key: "design", view: "pipeline", name: "Training and evaluation", cue: "Two consecutive histories share 800 of 840 samples, so I held out whole trials. I also tuned ridge inside each training fold. That stronger linear model scored 8.18% MVC, and the Transformer still gained 0.78 points. I resampled participants for the interval because each person supplied ten test trials."},
   {key: "wearable", view: "pipeline", name: "New-wearer model", cue: "A new wearer changes the problem. I reduced the raw stream to 16 electrodes and carried the filter state between packets. Three RMS summaries per electrode give 48 features. The decoder estimates flexion and extension magnitudes separately, then subtracts them to recover signed force."},
-  {key: "calibration", view: "calibration", name: "Wearer calibration", cue: "Each head has 49 coefficients, including its intercept. At 5 Hz, five seconds gives only 22 usable observations. I kept the ridge penalty at its 25-second strength when readings were scarce. Switch between five and 25 seconds and compare both fits on the same held-out trial."},
+  {key: "calibration", view: "pipeline", name: "Calibration model", cue: "Each force reading supplies two targets per finger. I use ridge regression to adjust the population weights, then freeze those weights and predict the next trial from EMG alone."},
+  {key: "calibration-results", view: "results", path: "results/calibration", name: "Calibration results"},
   {key: "replay", view: "replay", name: "Test on a different trial"},
   {key: "evidence", view: "evidence", name: "Test across people"}
 ];
@@ -70,6 +71,10 @@ function updateCue() {
   const step = steps[presentationIndex()];
   if (!step) return;
   let cue = step.cue;
+  if (step.key === "calibration-results" && profile) {
+    cue = "On participant 18’s second trial, mean RMSE went from " + mean("rmse", 0).toFixed(2) +
+      " to " + mean("rmse", 2).toFixed(2) + "% MVC after " + profile.seconds + " seconds of calibration.";
+  }
   if (step.key === "replay" && profile) {
     const before = mean(metric, 0), after = mean(metric, 2);
     cue = isAdjusted()
@@ -85,15 +90,20 @@ function updateCue() {
   byId("guide-cue").textContent = cue || "Fit the wearer’s profile to open the held-out replay.";
 }
 
+function stepPath(step) {
+  return step.path || (step.view === "pipeline" ? "pipeline/" + step.key : step.view);
+}
+
 function route(scroll = true) {
+  if (location.hash === "#calibration") history.replaceState(history.state, "", "#results/calibration");
   const [page, key] = location.hash.slice(1).split("/");
   if (page === "main") { byId("main").focus(); return; }
   const lastView = activeView;
   const slide = presentationIndex();
   const step = steps[slide];
-  activeView = step?.view || (steps.some(item => item.view === page) ? page : (profile ? "results" : "calibration"));
-  if (!profile && activeView === "replay") activeView = "calibration";
-  const stage = step?.key || steps.find(item => item.view === "pipeline" && item.key === key)?.key || "acquire";
+  activeView = step?.view || (steps.some(item => item.view === page) ? page : (profile ? "results" : "pipeline"));
+  if (!profile && activeView === "replay") activeView = "results";
+  const stage = step?.key || steps.find(item => item.view === "pipeline" && item.key === key)?.key || (profile ? "acquire" : "calibration");
   all("[data-view]").forEach(section => { section.hidden = section.dataset.view !== activeView; });
   all("[data-nav]").forEach(link => {
     if (link.dataset.nav === activeView) link.setAttribute("aria-current", "page");
@@ -107,7 +117,7 @@ function route(scroll = true) {
   });
   all("[data-go]").forEach(link => {
     const target = steps.find(item => item.key === link.dataset.go);
-    link.href = slide >= 0 ? "#present/" + target.key : "#" + (target.view === "pipeline" ? "pipeline/" + target.key : target.view);
+    link.href = slide >= 0 ? "#present/" + target.key : "#" + stepPath(target);
   });
   byId("guide").hidden = slide < 0;
   byId("present").hidden = slide >= 0;
@@ -119,15 +129,17 @@ function route(scroll = true) {
     byId("next").textContent = slide === steps.length - 1 ? "Finish" : "Next";
   }
   if (lastView !== activeView) pause();
-  if (activeView === "results") drawBenchmark();
+  byId("benchmark-results").hidden = step?.key === "calibration-results";
+  if (activeView === "results" && !byId("benchmark-results").hidden) drawBenchmark();
   if (activeView === "replay" && profile) { drawForce(); updateFrame(); }
   if (activeView === "evidence") drawCohort();
   document.title = byId("view-" + activeView).querySelector("h1").textContent + " · EMGForce";
-  if (scroll) window.scrollTo(0, 0);
+  if (page === "results" && key === "calibration") byId("calibration-results").scrollIntoView();
+  else if (scroll) window.scrollTo(0, 0);
 }
 function exitGuide() {
   const step = steps[presentationIndex()];
-  if (step) location.hash = step.view === "pipeline" ? "pipeline/" + step.key : step.view;
+  if (step) location.hash = stepPath(step);
 }
 function advance(direction) {
   const slide = presentationIndex();
@@ -409,36 +421,61 @@ byId("reset-input").onclick = () => {
 };
 
 function renderProfile() {
-  byId("pair-count").textContent = profile.paired;
-  byId("pair-caption").textContent = "usable pairs from " + profile.readings + " readings in " + profile.seconds + " seconds";
-  all("[data-fit-score]").forEach(cell => {
-    cell.textContent = mean("rmse", Number(cell.dataset.fitScore)).toFixed(2);
+  const before = mean("rmse", 0), after = mean("rmse", 2);
+  const delta = Number((after - before).toFixed(2));
+  byId("fit-window-label").textContent = "Directional model after " + profile.seconds + " seconds";
+  byId("fit-rmse").textContent = after.toFixed(2);
+  byId("fit-delta").textContent = delta === 0 ? "Matches the population model to 0.01 MVC points"
+    : Math.abs(delta).toFixed(2) + " MVC points " + (delta < 0 ? "lower" : "higher") + " than before calibration";
+  byId("fit-result").dataset.effect = delta < 0 ? "better" : delta > 0 ? "worse" : "same";
+  const scores = {0: before, ...profile.window_rmse};
+  const max = Math.max(...Object.values(scores));
+  all("[data-duration]").forEach(row => {
+    const value = scores[row.dataset.duration];
+    row.classList.toggle("applied", Number(row.dataset.duration) === profile.seconds);
+    row.querySelector("output").textContent = value === null ? "No pairs" : value.toFixed(2);
+    row.querySelector("b").style.width = (max > 0 ? 100 * value / max : 0) + "%";
   });
+  byId("signed-comparison").textContent = "With the same " + profile.seconds + " seconds of calibration, one signed output per finger scores " +
+    mean("rmse", 1).toFixed(2) + "% MVC.";
   byId("fit-result").hidden = false;
+  byId("fit-empty").hidden = true;
 }
 const sampleChoice = byId("sample-choice");
+const measurementTime = byId("measurement-time");
 const voltageInputs = all("[data-voltage]");
+function describePair(row) {
+  const end = Math.floor(row.sample / boot.windowSamples) * boot.windowSamples;
+  const included = row.sample < Number(form.elements.seconds.value) * boot.hz;
+  const rms = included && end === row.end && row.rms_mv;
+  byId("paired-emg").hidden = !rms;
+  if (rms) {
+    byId("pair-flexor").textContent = rms[0].toFixed(1) + " mV";
+    byId("pair-extensor").textContent = rms[1].toFixed(1) + " mV";
+  }
+  byId("aligned-window").textContent = !included ? "Outside the selected window. This reading is skipped."
+    : end < boot.historySamples ? "Inside the 410 ms warm-up. This reading is skipped."
+    : "Pairs with the EMG window ending at " + (end / boot.hz).toFixed(3) + " s (sample " + end + ").";
+}
 function showMeasurement() {
   const row = draftRows[Number(sampleChoice.value)];
   if (!row) return;
+  measurementTime.setCustomValidity("");
+  measurementTime.value = row.sample / boot.hz;
   voltageInputs.forEach((input, f) => { input.value = Number(row.volts[f].toPrecision(5)); });
-  byId("paired-emg").hidden = !row.rms_mv;
-  if (row.rms_mv) {
-    byId("pair-flexor").textContent = row.rms_mv[0].toFixed(1) + " mV";
-    byId("pair-extensor").textContent = row.rms_mv[1].toFixed(1) + " mV";
-  }
-  byId("aligned-window").textContent = row.end === null
-    ? "Inside the 410 ms warm-up. This reading is skipped."
-    : "Paired with the EMG window ending at " + (row.end / boot.hz).toFixed(3) + " s (sample " + row.end + ").";
+  describePair(row);
 }
-function renderEditor() {
+function readingLabel(row) {
+  return (row.sample / boot.hz).toFixed(2) + " s · sample " + row.sample;
+}
+function renderEditor(preferredSample) {
   byId("row-editor").disabled = csvEdited || !draftRows.length;
   if (csvEdited) { byId("paired-emg").hidden = true; return; }
-  const old = sampleChoice.value;
+  const old = preferredSample ?? draftRows[Number(sampleChoice.value || -1)]?.sample;
   sampleChoice.replaceChildren();
-  const stop = Number(byId("seconds").value) * boot.hz;
+  const stop = Number(form.elements.seconds.value) * boot.hz;
   draftRows.forEach((row, index) => {
-    if (row.sample < stop) sampleChoice.add(new Option((row.sample / boot.hz).toFixed(2) + " s  ·  sample " + row.sample, index));
+    if (row.sample < stop) sampleChoice.add(new Option(readingLabel(row), index));
   });
   if (!sampleChoice.length) {
     byId("row-editor").disabled = true;
@@ -446,22 +483,42 @@ function renderEditor() {
     byId("aligned-window").textContent = "The selected window contains no measurements.";
     return;
   }
-  const previous = [...sampleChoice.options].find(option => option.value === old);
+  const previous = [...sampleChoice.options].find(option => draftRows[Number(option.value)].sample === old);
   const usable = [...sampleChoice.options].find(option => draftRows[Number(option.value)].end !== null);
   sampleChoice.value = (previous || usable || sampleChoice.options[0]).value;
   showMeasurement();
 }
 sampleChoice.onchange = showMeasurement;
-byId("seconds").onchange = () => {
-  renderEditor(); byId("fit-status").textContent = "Refit to apply this calibration window.";
+form.querySelector(".window-picker").onchange = () => {
+  if (form.reportValidity()) form.requestSubmit();
+  else if (profile) form.elements.seconds.value = String(profile.seconds);
+};
+function writeReadings() {
+  const header = ["emg_sample", ...boot.fingers.map(name => name + "_v")].join(",");
+  const rows = [...draftRows].sort((a, b) => a.sample - b.sample);
+  csv.value = [header, ...rows.map(row => [row.sample, ...row.volts].join(","))].join("\n") + "\n";
+  byId("fit-status").textContent = "Reading edited. Refit to update trial 2 error.";
+}
+measurementTime.oninput = () => {
+  measurementTime.setCustomValidity("");
+  if (!measurementTime.validity.valid) return;
+  const sample = Math.floor(measurementTime.valueAsNumber * boot.hz);
+  const row = draftRows[Number(sampleChoice.value)];
+  if (draftRows.some(other => other !== row && other.sample === sample)) {
+    measurementTime.setCustomValidity("Another reading already uses this EMG sample.");
+    measurementTime.reportValidity();
+    return;
+  }
+  row.sample = sample;
+  sampleChoice.selectedOptions[0].textContent = readingLabel(row);
+  describePair(row);
+  writeReadings();
 };
 voltageInputs.forEach((input, f) => {
   input.oninput = () => {
     if (!Number.isFinite(input.valueAsNumber)) return;
     draftRows[Number(sampleChoice.value)].volts[f] = input.valueAsNumber;
-    const header = ["emg_sample", ...boot.fingers.map(name => name + "_v")].join(",");
-    csv.value = [header, ...draftRows.map(row => [row.sample, ...row.volts].join(","))].join("\n") + "\n";
-    byId("fit-status").textContent = "Reading edited. Refit to apply it.";
+    writeReadings();
   };
 });
 csv.oninput = () => {
@@ -469,30 +526,34 @@ csv.oninput = () => {
   byId("fit-status").textContent = "Refit to apply the CSV and load its measurements into the editor.";
 };
 byId("restore-labels").onclick = () => {
-  csv.value = boot.defaultReadings; byId("seconds").value = 25; csvEdited = true; renderEditor();
+  csv.value = boot.defaultReadings; form.elements.seconds.value = "25"; csvEdited = true; renderEditor();
   form.requestSubmit();
 };
 form.onsubmit = async event => {
   event.preventDefault();
   const body = new FormData(form);
-  const buttons = [byId("fit"), byId("restore-labels"), byId("seconds"), csv, byId("row-editor")];
+  const selectedSample = draftRows[Number(sampleChoice.value || -1)]?.sample;
+  const buttons = [byId("fit"), byId("restore-labels"), form.querySelector(".window-picker"), csv, byId("row-editor")];
   buttons.forEach(control => { control.disabled = true; });
   byId("fit-status").textContent = "Fitting both models…"; byId("fit-error").textContent = "";
   try {
     const response = await fetch("/api/fit", {method: "POST", body});
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
+    const previousError = profile && profile.seconds === result.seconds && appliedCsv !== body.get("readings")
+      ? mean("rmse", 2) : null;
     cancelGainRequest();
     profile = result; appliedCsv = body.get("readings"); draftRows = structuredClone(result.rows); csvEdited = false;
     frame = Math.min(frame, profile.time.length - 1);
     byId("reset-input").click(); renderProfile();
-    byId("fit-status").textContent = "Fit complete. Both models used " + result.paired + " trial 1 pairs.";
+    byId("fit-status").textContent = previousError === null ? result.seconds + "-second fit applied. Trial 2 RMSE is " + mean("rmse", 2).toFixed(2) + "% MVC."
+      : "Trial 2 RMSE changed by " + signed(mean("rmse", 2) - previousError, 4) + " MVC points from the previous fit.";
   } catch (error) {
     byId("fit-status").textContent = "";
     byId("fit-error").textContent = error.message;
   } finally {
     buttons.forEach(control => { control.disabled = false; });
-    renderEditor();
+    renderEditor(selectedSample);
   }
 };
 
@@ -529,6 +590,6 @@ if (profile) {
   draftRows = structuredClone(profile.rows);
   renderEditor(); renderProfile(); renderMetrics();
 } else {
-  csvEdited = true; renderEditor(); byId("pair-caption").textContent = "Refit valid readings to create a profile.";
+  csvEdited = true; renderEditor();
 }
 route(false);
