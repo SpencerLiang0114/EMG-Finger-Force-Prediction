@@ -29,27 +29,32 @@ STRENGTHS = (0.001, 0.01, 0.03, 0.1, 0.3, 1.0)
 OPPOSITE_PENALTY = 4.0
 
 
-def direction_penalties(electrodes, opposite):
-    """Each row covers the three RMS histories followed by the intercept."""
+def direction_penalties(electrodes, opposite, bands=3):
+    """Each row covers the electrode features in time-band order, followed by the intercept."""
     on_flexor = np.array([name.split("-")[0] in ("FD", "FP") for name in electrodes])
-    return np.array([np.r_[np.tile(np.where(preferred, 1.0, opposite), 3), 1.0]
+    return np.array([np.r_[np.tile(np.where(preferred, 1.0, opposite), bands), 1.0]
                      for preferred in (on_flexor, ~on_flexor)])
 
 
 def population_heads(base, training):
     x = np.concatenate([trial.scored_x for trials in training for trial in trials])
+    observed = np.concatenate([trial.scored_v for trials in training for trial in trials])
+    yield from fit_population_heads(base, x, observed, (("two_heads", 1.0), ("anatomical", OPPOSITE_PENALTY)), ALPHAS)
+
+
+def fit_population_heads(base, x, observed, families, alphas):
+    """Fit directional heads, using x as the working buffer for standardization."""
     x -= base.mean
     x /= base.scale
-    observed = np.concatenate([trial.scored_v for trials in training for trial in trials])
     directional = replace(base, directional=True)
     targets = directional.targets(observed)
     bias = targets.mean(axis=0)
     gram = x.T @ x / len(x)
     cross = x.T @ (targets - bias) / len(x)
-    for method, opposite in (("two_heads", 1.0), ("anatomical", OPPOSITE_PENALTY)):
-        masks = direction_penalties(base.electrodes, opposite)
+    for method, opposite in families:
+        masks = direction_penalties(base.electrodes, opposite, x.shape[1] // len(base.electrodes))
         precision = np.repeat([np.diag(mask) for mask in masks], len(FINGERS), axis=0)
-        for alpha in ALPHAS:
+        for alpha in alphas:
             weights = np.column_stack([
                 linalg.solve(gram + alpha * np.diag(mask[:-1]), rhs, assume_a="pos")
                 for mask, rhs in zip(masks, np.hsplit(cross, 2), strict=True)

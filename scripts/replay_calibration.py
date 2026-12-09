@@ -95,13 +95,14 @@ def paper_results():
     keys = list(product(range(1, 21), (1, 2), range(1, 6), FINGERS))
     models = []
     for filename, model in (("random_fir_folds.csv", None), ("within_subject_ridge.csv", "ridge"),
+                            ("within_subject_ridge_intercept.csv", "ridge_intercept"),
                             ("within_subject_models.csv", "transformer")):
         with (RESULTS / filename).open() as stream:
             scores = {(int(r["subject"]), int(r["session"]), int(r["test_trial"]), r["finger"]): float(r["rmse_pct_mvc"])
                       for r in csv.DictReader(stream) if model is None or r["model"] == model}
         trial_scores = np.array([scores[key] for key in keys]).reshape(20, 10, len(FINGERS))
         models.append(trial_scores.mean(axis=1))
-    fir, ridge, transformer = models
+    fir, ridge, intercept, transformer = models
     reduction = (fir - transformer).mean(axis=1)
     draws = np.random.default_rng(17).choice(reduction, size=(20_000, len(reduction)))
     ci = np.percentile(draws.mean(axis=1), [2.5, 97.5])
@@ -112,9 +113,10 @@ def paper_results():
                          for name in ("fir", "transformer")}
         recording = {key: int(data[key]) for key in ("subject", "session", "trial")}
     return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), points=reduction.mean(),
-                ridge_reduction=(ridge - transformer).mean(),
+                ridge_reduction=(ridge - transformer).mean(), ridge_intercept=intercept.mean(),
+                intercept_lead=(transformer - intercept).mean(),
                 percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
-                fingers=list(zip(FINGERS, fir.mean(axis=0), ridge.mean(axis=0), transformer.mean(axis=0), strict=True)),
+                fingers=list(zip(FINGERS, fir.mean(axis=0), intercept.mean(axis=0), transformer.mean(axis=0), strict=True)),
                 trace=trace, recording=recording)
 
 

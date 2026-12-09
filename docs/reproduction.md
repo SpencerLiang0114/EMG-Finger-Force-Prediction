@@ -26,18 +26,20 @@ The causal Transformer scored **7.4065% MVC RMSE**, a **13.62% reduction** from 
 | Model | RMSE (%MVC, mean ± SD) | Difference from FIR (points) | MAE (%MVC) | Mean trial R² | Participants with lower RMSE than FIR |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | FIR | 8.5745 ± 5.2679 | — | 6.7458 | 0.158 | — |
-| Ridge FIR | 8.1819 ± 4.8093 | −0.3926 | 6.4059 | 0.287 | 19/20 |
+| Ridge FIR without intercept | 8.1819 ± 4.8093 | −0.3926 | 6.4059 | 0.287 | 19/20 |
+| Ridge FIR with intercept | **7.2486 ± 4.6163** | **−1.3258** | **5.6003** | **0.398** | 20/20 |
 | Mamba | 9.0993 ± 4.6356 | +0.5248 | 6.8150 | 0.225 | 3/20 |
-| Transformer | **7.4065 ± 4.7236** | **−1.1680** | **5.6547** | **0.387** | **20/20** |
+| Transformer | 7.4065 ± 4.7236 | −1.1680 | 5.6547 | 0.387 | 20/20 |
 
 The mean and sample SD follow Table VII. First average each participant and finger’s ten trial RMSEs across both sessions, then summarize the 100 participant–finger means.
 
 | Mean RMSE (%MVC) | Thumb | Index | Middle | Ring | Little |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | FIR | 8.03 | 8.63 | 7.59 | 7.23 | 11.39 |
-| Ridge FIR | 7.42 | 8.35 | 7.36 | 7.09 | 10.68 |
+| Ridge FIR without intercept | 7.42 | 8.35 | 7.36 | 7.09 | 10.68 |
+| Ridge FIR with intercept | 6.85 | **7.26** | **5.97** | **6.07** | **10.10** |
 | Mamba | 7.60 | 9.45 | 8.79 | 8.42 | 11.25 |
-| Transformer | **6.45** | **7.29** | **6.45** | **6.53** | **10.31** |
+| Transformer | **6.45** | 7.29 | 6.45 | 6.53 | 10.31 |
 
 ![Paired difference in mean RMSE for Mamba and Transformer versus FIR for each of the 20 participants](../results/within_subject_paired_rmse.png)
 
@@ -57,14 +59,15 @@ uv run --python 3.12 scripts/within_subject_models.py --output results/within_su
 
 ### Ridge FIR control
 
-Ridge lowered mean RMSE from 8.5745 to **8.1819% MVC** and improved on FIR for 19 of 20 participants. The Transformer still led ridge by **0.7754 points** and improved on it for all 20 participants. The paired 95% bootstrap interval for Transformer minus ridge was −1.05 to −0.55 points, using the same participant resampling as above. [Ridge fold scores](../results/within_subject_ridge.csv)
+**An unpenalized intercept reversed the comparison with the Transformer.** Ridge without an intercept scored 8.1819% MVC and the Transformer led it by 0.7754 points. Ridge with an intercept scored 7.2486%, improving on the original ridge for all 20 people (mean reduction 0.9333 points, paired 95% interval 0.663–1.232). The intercept model beat the Transformer for 13 of 20 people and by 0.1578 points on average (0.016–0.309). [Original ridge folds](../results/within_subject_ridge.csv) · [Intercept ridge folds](../results/within_subject_ridge_intercept.csv) · [Paired estimates](../results/within_subject_ridge_intercept_paired.csv)
 
-Ridge FIR uses the same 200 test folds, 4,200 predictors and five %MVC targets as the published FIR. For each held-out trial, the four remaining trials select the ridge penalty by inner leave-one-trial-out validation. Fit standardization, PCA and ridge on three trials, score the fourth, and rotate all four ways. Choose the penalty with the lowest mean trial–finger RMSE from 0.1, 1, 10, 100 and 1,000. Refit scaling, PCA and ridge on all four outer training trials and score the fifth. The objective is squared error summed over fingers and averaged over training windows, plus the penalty times the squared weight norm. Both linear models omit the intercept.
+Both ridge variants use the same 200 test folds, 4,200 predictors and five %MVC targets as the published FIR. For each held-out trial, the four remaining trials select the ridge penalty by inner leave-one-trial-out validation. Fit standardization, PCA and ridge on three trials, score the fourth, and rotate all four ways. Choose the penalty with the lowest mean trial–finger RMSE from 0.1, 1, 10, 100 and 1,000. Refit scaling, PCA and ridge on all four outer training trials and score the fifth. For the intercept variant, center the final design matrix and the targets on the current training split. Subtract the training design mean at prediction time and restore the training target mean. Only the slopes receive a penalty.
 
-The inner validation chose a penalty of 1 for 29 of the 200 outer folds, 10 for 157 folds and 100 for 14 folds. An independent primal ridge fit for participant 01, session 1, trial 5 selected the same penalty of 10 and reproduced all 15 held-out metrics within 3 × 10⁻¹³.
+Without an intercept, the inner validation chose a penalty of 1 for 29 folds, 10 for 157 and 100 for 14. With an intercept the counts were 112, 85 and 3. Independent primal solves for participant 01, session 1, trial 5 selected 10 and 1 respectively and reproduced all 15 held-out metrics for each variant within 8 × 10⁻¹³.
 
 ```sh
 uv run --python 3.12 scripts/within_subject_ridge.py
+uv run --python 3.12 scripts/within_subject_ridge.py --intercept
 ```
 
 ## Data

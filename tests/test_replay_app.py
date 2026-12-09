@@ -35,6 +35,8 @@ class ReplayAppTests(unittest.TestCase):
         self.assertEqual(round(paper["fir"], 4), 8.5745)
         self.assertEqual(round(paper["ridge"], 4), 8.1819)
         self.assertEqual(round(paper["ridge_reduction"], 4), 0.7754)
+        self.assertEqual(round(paper["ridge_intercept"], 4), 7.2486)
+        self.assertEqual(round(paper["intercept_lead"], 4), 0.1578)
         self.assertEqual(round(paper["transformer"], 4), 7.4065)
         self.assertEqual(round(paper["percent"], 2), 13.62)
         self.assertEqual(paper["improved"], 20)

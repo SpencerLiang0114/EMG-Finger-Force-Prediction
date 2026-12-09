@@ -107,7 +107,7 @@
         <dt>Ridge FIR</dt><dd>Tune shrinkage by holding out each of the four training trials in turn, then refit on all four.</dd>
         <dt>Transformer</dt><dd>Standardize force on the training set. Fit with AdamW for 15 epochs, minimizing mean squared error.</dd>
       </dl>
-      <details><summary>Scoring and control models</summary><p>Trim 100 blocks from each end and require a full 21-block history. All models score the same 1,060 timestamps per test trial.</p><p>Mean RMSE (%MVC) · FIR 8.57 · Ridge FIR 8.18 · Mamba 9.10 · Transformer 7.41.</p></details>
+      <details><summary>Scoring and control models</summary><p>Trim 100 blocks from each end and require a full 21-block history. All models score the same 1,060 timestamps per test trial.</p><p>Mean RMSE (%MVC) · FIR 8.57 · Ridge without intercept 8.18 · Ridge with intercept {{ '%.2f'|format(paper.ridge_intercept) }} · Mamba 9.10 · Transformer 7.41.</p></details>
       <a class="text-link" data-go="wearable" href="#pipeline/wearable">Adapt to a new wearer <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Five folds for one participant and day <small>Each column is a complete 25-second recording.</small></figcaption>
