@@ -56,7 +56,7 @@ Launch the interview demo from the repository root.
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-The reference models trained on participants 01–14 and selected settings on 15–17. The bundled example contains causal EMG features from participant 18's first two day-one recordings and two raw trial-2 electrode traces. Both models refit on the editable trial-1 measurements. Trial 2 supplies the prediction trace and reference forces for scoring. A constant nonnegative gain on an electrode scales its filtered signal, RMS and all three time averages by the same factor. The interactive gain controls use this property to recompute all five predictions. The app scores the original recorded input. [Guided walkthrough](http://127.0.0.1:8050/#present/results) · [HySER dataset and attribution](../README.md#dataset)
+The reference models trained on participants 01–14 and selected settings on 15–17. Both models refit on the editable measurements from participant 20’s day-one trial 1. Trial 5 supplies the EMG for replay and the reference forces for scoring. A constant nonnegative gain on an electrode scales its filtered signal, RMS and all three time averages by the same factor. The interactive gain controls use this property to recompute all five predictions. The app scores the original recorded input. [Interview overview](http://127.0.0.1:8050/#overview) · [HySER dataset and attribution](../README.md#dataset)
 
 The example scores **14.32% MVC before calibration, 16.09% after the revised five-second directional fit, and 12.04% after 25 seconds**. The signed baseline scores 13.69% at 25 seconds. The raw-record CLI exports the same profile and reproduces the held-out trace. [Raw-record commands](../README.md#fit-a-personal-model)
 

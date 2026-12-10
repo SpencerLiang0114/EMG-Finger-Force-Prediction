@@ -16,13 +16,13 @@ A 25-second recalibration of the **256-electrode FIR–Transformer hybrid** lowe
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-Select **Present** for a five-stop walkthrough of the best within-person result. The recordings, models, charts and font are bundled for offline use after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/results)
+The demo opens on **Overview** with the HySER dataset, prediction task, hybrid model and benchmark scores. The tabs follow **Overview → Pipeline → Results → Calibration → Replay → Evidence**. The recordings, models, charts and font are bundled for offline use after dependency setup. [Open the demo](http://127.0.0.1:8050/)
 
-1. Follow the 410 ms EMG history through both branches to the five predicted forces. [Decoder architecture](http://127.0.0.1:8050/#results)
+1. Start the pipeline with the recording setup, then follow synchronization and preprocessing to the 410 ms EMG history. [Collection](http://127.0.0.1:8050/#pipeline/acquire)
 2. Inspect participant 18’s little finger at 15 seconds. The branches predict opposite directions. Change the finger or time to see how the learned gate combines their signed estimates. [Interactive gate](http://127.0.0.1:8050/#pipeline/model)
-3. Trace which recordings fit each part of the model, then compare the predictions against the fingertip sensor. The Results graph shows participant 2, the best-scoring wearer (3.7953% MVC across ten trials). The middle finger on day 1, trial 2 had this wearer’s lowest hybrid RMSE among traces where it beat both branches (2.22% MVC, versus 2.49 for the Transformer and 3.20 for FIR). [Training split](http://127.0.0.1:8050/#pipeline/design) · [Held-out recording](http://127.0.0.1:8050/#results/recording)
+3. Trace which recordings fit each part of the model, then step through the wearable decoder and calibration. In Results, compare predictions against the fingertip sensor for participant 2, the best-scoring wearer (3.7953% MVC across ten trials). The middle finger on day 1, trial 2 had this wearer’s lowest hybrid RMSE among traces where it beat both branches (2.22% MVC, versus 2.49 for the Transformer and 3.20 for FIR). [Training split](http://127.0.0.1:8050/#pipeline/design) · [Held-out recording](http://127.0.0.1:8050/#results/recording)
 
-The calibration studies cover first-time and returning wearers. In **Pipeline → Calibration**, open **Fit trial 1 measurements** to refit the directional decoder on participant 20’s day-one measurements and replay trial 5. This recording had the largest five-finger RMSE reduction among the reference decoder’s 24 held-out trials after 25 seconds of calibration (16.27 to 9.58% MVC). [Calibration studies](http://127.0.0.1:8050/#results/hybrid-calibration) · [Editable fit](http://127.0.0.1:8050/#pipeline/calibration)
+The **Calibration** page shows the first-time and returning wearer studies alongside the directional replay result. In **Pipeline → Calibration**, open **Fit trial 1 measurements** to refit the directional decoder on participant 20’s day-one measurements and replay trial 5. This recording had the largest five-finger RMSE reduction among the reference decoder’s 24 held-out trials after 25 seconds of calibration (16.27 to 9.58% MVC). [Calibration results](http://127.0.0.1:8050/#calibration) · [Editable fit](http://127.0.0.1:8050/#pipeline/calibration)
 
 ![Recorded forearm EMG, five fingertip readouts, held-out force predictions and before/after trial error](results/directional_calibration/replay.png)
 

@@ -16,7 +16,7 @@
         <dt>Fingertip force</dt><dd>5 transducers at 100 Hz</dd>
         <dt>Force reference</dt><dd>Maximum voluntary contraction (MVC) for each finger, direction and day</dd>
       </dl>
-      <a class="text-link" data-go="sync" href="#pipeline/sync">Align the recordings <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#pipeline/sync">Align the recordings <span aria-hidden="true">→</span></a>
     </div>
     <div class="stage-figure collection-setup">
       <figure>
@@ -44,7 +44,7 @@
       <p>Scale force to %MVC, low-pass at 10 Hz and resample to the EMG clock. Average every 40 samples for one five-finger target.</p>
       <h3>Sparse calibration</h3>
       <p>Take every 20th force reading (5 Hz). Pair it with the latest complete EMG window ending less than 40 samples earlier.</p>
-      <a class="text-link" data-go="features" href="#pipeline/features">Build the EMG features <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#pipeline/features">Build the EMG features <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Which EMG window belongs to a reading? <small>Participant 20, trial 1 · First usable reading at 0.60 s</small></figcaption>
       <div class="sample-clock" aria-label="The reading at EMG sample 1,228 falls between the window boundaries at 1,200 and 1,240.">
@@ -66,7 +66,7 @@
         <dt>Variation</dt><dd>Waveform length</dd>
         <dt>Oscillation</dt><dd>Zero crossings and slope sign changes with a 0.4 mV threshold</dd>
       </dl>
-      <a class="text-link" data-go="model" href="#pipeline/model">Compare the architectures <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#pipeline/model">Compare the architectures <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Shared benchmark input <small>A new 410 ms history every 19.53 ms (51.2 Hz)</small></figcaption>
       <ol class="signal-flow">
@@ -128,7 +128,7 @@
         <p>Force in % MVC. Negative values indicate flexion, positive values extension.</p>
       </figure>
     </div>
-    <details><summary>Inside the FIR and Transformer branches</summary><div class="model-figures">
+    <details open><summary>Inside the FIR and Transformer branches</summary><div class="model-figures">
       <figure>
         <h3>Linear FIR</h3>
         <img src="{{ url_for('static', filename='linear-fir.svg') }}" width="384" height="438"
@@ -142,7 +142,7 @@
         <figcaption>Each block attends to itself and earlier blocks. The bypass arrows carry the input to each residual addition (+). Training uses 0.1 dropout.</figcaption>
       </figure>
     </div></details>
-    <a class="text-link" data-go="design" href="#pipeline/design">See how the model was trained <span aria-hidden="true">→</span></a>
+    <a class="text-link" href="#pipeline/design">See how the model was trained <span aria-hidden="true">→</span></a>
   </article>
 
   <article class="stage-panel" data-stage="design" hidden>
@@ -152,7 +152,7 @@
       <h3>The gate learns from other wearers</h3>
       <p>Each of the other 19 people supplied branch predictions on trials their branches had never seen. Their measured forces taught the gate how much to trust each branch.</p>
       <p>Rotating the held-out trial across 20 people and two days produced 200 trials, with 1,060 scored timestamps each.</p>
-      <a class="text-link" data-go="recording" href="#results/recording">See the best-scoring wearer’s recording <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#pipeline/wearable">See the wearable decoder <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure split-diagram">
       <figcaption>One fold for participant {{ paper.recording.subject }}, day {{ paper.recording.session }}</figcaption>
@@ -179,7 +179,7 @@
       <div class="history-intervals" aria-label="Oldest 12 blocks, middle 6 blocks, newest 3 blocks"><span>12</span><span>6</span><span>3</span></div>
       <div class="history-labels"><span>Oldest blocks</span><span>Newest</span></div>
       <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 20 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>
-      <a class="text-link" data-go="calibration" href="#pipeline/calibration">See the calibration model <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#pipeline/calibration">See the calibration model <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Two wearable decoders <small>Same 16 electrodes and 48 standardized RMS features</small></figcaption>
       <div class="wearable-models">
@@ -203,7 +203,7 @@
       <p>Refit the directional heads and the Transformer's output weights on the same force readings. Keep the Transformer encoder fixed. With 25 seconds, average the two personal predictions. The exploratory five-second fit starts at the population average and takes a fraction of the personal correction for each finger. Day-one validation wearers determine those fractions.</p>
       <h3>Return visit with 256 electrodes</h3>
       <p>Keep the wearer's day-one FIR, Transformer and gate. On day two, fit a nonnegative gain for each branch's weighted contribution and one offset per finger. Regularization pulls gains toward one and offsets toward zero when the short recording gives little evidence for a change.</p>
-      <a class="text-link" data-go="hybrid-calibration" href="#results/hybrid-calibration">See both calibration experiments</a>
+      <a class="text-link" href="#calibration">See both calibration experiments</a>
     </div>
     <h3>Directional decoder used in the editable replay</h3>
     <div class="model-figures">
@@ -249,6 +249,9 @@
         <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
       </form>
     </details>
-    <a class="text-link" data-go="calibration-results" href="#results/calibration">View calibration results <span aria-hidden="true">→</span></a>
+    <div class="result-links">
+      <a class="text-link" href="#results">View benchmark results <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#calibration/replay">View directional calibration results</a>
+    </div>
   </article>
 </section>

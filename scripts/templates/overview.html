@@ -1,0 +1,41 @@
+<section id="view-overview" data-view="overview" {% if error %}hidden{% endif %}>
+  <div class="page-head overview-head"><h1>Predicting fingertip force from EMG</h1></div>
+  <div class="overview-grid">
+    <div class="overview-brief">
+      <section>
+        <h2>Goal</h2>
+        <p>Estimate how hard each finger pushes or pulls using only forearm surface electromyography (EMG) at prediction time.</p>
+      </section>
+      <section>
+        <h2>Dataset</h2>
+        <p>HySER Random pairs 256 forearm EMG channels with five measured fingertip forces. Twenty participants completed five 25-second trials per day over two days.</p>
+      </section>
+      <section>
+        <h2>Challenge</h2>
+        <p>Fingers can exert force together, and their muscle signals overlap at the forearm. The relationship between EMG and force varies by person and day.</p>
+      </section>
+      <section>
+        <h2>Model</h2>
+        <p>A linear FIR and a causal Transformer read 410 ms of EMG. A learned gate uses the two predicted magnitudes to blend their estimates for each finger.</p>
+      </section>
+    </div>
+    <figure class="overview-setup">
+      <img src="{{ url_for('static', filename='hyser-collection.jpg') }}" width="1492" height="1000" alt="Four electrode arrays wrap the forearm. Each fingertip rests in a separate force sensor.">
+      <figcaption>HySER recording setup
+        <small>Adapted from <a href="https://physionet.org/static/published-projects/hd-semg/1.0.0/manuscript_author_version.pdf#page=2" target="_blank" rel="noreferrer">Jiang et al. (2021), Fig. 1</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></small>
+      </figcaption>
+    </figure>
+  </div>
+  <section class="overview-result" aria-labelledby="overview-result-title">
+    <div>
+      <h2 id="overview-result-title">Within-person benchmark</h2>
+      <p>Mean RMSE across {{ paper.hybrid.trials }} held-out trials, as a percentage of maximum voluntary contraction (MVC).</p>
+    </div>
+    <dl class="overview-scores">
+      <div><dt>Linear FIR</dt><dd>{{ '%.2f'|format(paper.fir) }}</dd></div>
+      <div><dt>Transformer</dt><dd>{{ '%.2f'|format(paper.transformer) }}</dd></div>
+      <div><dt>Hybrid</dt><dd>{{ '%.2f'|format(paper.hybrid.hybrid_rmse|float) }}</dd></div>
+    </dl>
+  </section>
+  <div class="overview-actions"><a class="primary" href="#pipeline/acquire">Start the pipeline <span aria-hidden="true">→</span></a></div>
+</section>

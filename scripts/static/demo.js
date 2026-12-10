@@ -53,38 +53,17 @@ function nearestFrame(time) {
   return Math.max(0, Math.min(times.length - 1, Math.round((time - times[0]) / (times[1] - times[0]))));
 }
 
-const steps = [
-  {key: "results", path: "results", name: "The result", cue: "Follow the signal as it splits into two decoders. The gate gives each finger its own mix, which lowered average error on all five fingers."},
-  {key: "features", path: "pipeline/features", name: "The input", cue: "Each branch gets the same 410 ms of muscle activity. HySER’s zero-phase preprocessing makes this an offline benchmark."},
-  {key: "model", path: "pipeline/model", name: "One prediction", cue: "At 15 seconds the two branches disagree about the little finger’s direction. Follow their magnitudes to the lookup grid, then follow their signed estimates into the blend."},
-  {key: "design", path: "pipeline/design", name: "The training split", cue: "The branches learn this wearer from four trials. The gate learns from other wearers. Trace the held-out recording through the frozen model."},
-  {key: "recording", path: "results/recording", name: "The held-out trial", cue: "Compare the three predictions with the measured force for the wearer with the lowest average hybrid error."}
-];
 const viewNames = all("[data-view]").map(panel => panel.dataset.view);
 const stageNames = all("[data-stage]").map(panel => panel.dataset.stage);
-const topicLinks = all("[data-go], [data-stage-link]").map(link => ({
-  link, key: link.dataset.go || link.dataset.stageLink, path: link.hash.slice(1)
-}));
-
-function presentationIndex() {
-  const [page, key] = location.hash.slice(1).split("/");
-  return page === "present" ? steps.findIndex(step => step.key === (key || "results")) : -1;
-}
 
 function route(scroll = true) {
-  if (location.hash === "#calibration") history.replaceState(history.state, "", "#results/calibration");
-  const slide = presentationIndex();
-  const step = steps[slide];
-  let [page, key] = (step?.path || location.hash.slice(1)).split("/");
+  if (location.hash === "#results/hybrid-calibration") history.replaceState(history.state, "", "#calibration");
+  else if (location.hash === "#results/calibration") history.replaceState(history.state, "", "#calibration/replay");
+  const [page, key] = location.hash.slice(1).split("/");
   if (page === "main") { byId("main").focus(); return; }
-  if (page === "present") {
-    // Bookmarks from the longer walkthrough still open the corresponding topic.
-    const topic = topicLinks.find(item => item.key === key)?.path || (viewNames.includes(key) ? key : "results");
-    history.replaceState(history.state, "", "#" + topic);
-    [page, key] = topic.split("/");
-  }
   const lastView = activeView;
-  activeView = viewNames.includes(page) ? page : (profile ? "results" : "pipeline");
+  const focused = document.activeElement;
+  activeView = viewNames.includes(page) ? page : (profile ? "overview" : "pipeline");
   if (!profile && activeView === "replay") activeView = "results";
   const stage = stageNames.includes(key) ? key : (profile ? "acquire" : "calibration");
   all("[data-view]").forEach(section => { section.hidden = section.dataset.view !== activeView; });
@@ -97,62 +76,23 @@ function route(scroll = true) {
     if (link.dataset.stageLink === stage) link.setAttribute("aria-current", "step");
     else link.removeAttribute("aria-current");
   });
-  topicLinks.forEach(({link, key, path}) => {
-    link.href = step && steps.some(item => item.key === key) ? "#present/" + key : "#" + path;
-  });
-  byId("guide").hidden = slide < 0;
-  byId("main").classList.toggle("presenting", !!step);
-  byId("present").hidden = slide >= 0;
-  if (step) {
-    byId("guide-label").textContent = "Interview walkthrough  " + (slide + 1) + " / " + steps.length + "   ·   " + step.name;
-    byId("guide-cue").textContent = step.cue;
-    byId("previous").disabled = slide === 0;
-    byId("next").textContent = slide === steps.length - 1 ? "Finish" : "Next";
-  }
   if (lastView !== activeView) pause();
-  const calibrationStudy = key === "hybrid-calibration";
-  const calibrationReplay = key === "calibration";
-  const calibration = calibrationStudy || calibrationReplay;
-  byId("benchmark-results").hidden = calibration || key === "recording";
-  byId("benchmark-recording").hidden = calibration || step?.key === "results";
-  byId("benchmark-links").hidden = calibration || !!step;
-  byId("back-to-benchmark").hidden = !key || !!step;
-  byId("hybrid-calibration").hidden = !calibrationStudy;
-  byId("calibration-results").hidden = !calibrationReplay;
-  byId("directional-comparison").hidden = !calibrationReplay;
-  if (activeView === "results" && !byId("benchmark-recording").hidden) drawBenchmark();
+  byId("benchmark-results").hidden = key === "recording";
+  byId("back-to-benchmark").hidden = !key;
+  if (activeView === "results") drawBenchmark();
   if (activeView === "replay" && profile) { drawForce(); updateFrame(); }
   if (activeView === "evidence") drawCohort();
   document.title = byId("view-" + activeView).querySelector("h1").textContent + " · EMGForce";
-  if (scroll) window.scrollTo(0, 0);
+  const replayResult = activeView === "calibration" && key === "replay" ? byId("calibration-results") : null;
+  if (scroll && focused?.closest("[hidden]")) (replayResult || byId("main")).focus({preventScroll: true});
+  if (replayResult) replayResult.scrollIntoView();
+  else if (scroll) window.scrollTo(0, 0);
 }
-function exitGuide() {
-  const step = steps[presentationIndex()];
-  if (step) location.hash = step.path;
-}
-function advance(direction) {
-  const slide = presentationIndex();
-  if (slide < 0 || slide + direction < 0) return;
-  if (slide + direction >= steps.length) exitGuide();
-  else location.hash = "present/" + steps[slide + direction].key;
-}
-byId("previous").onclick = () => advance(-1);
-byId("next").onclick = () => advance(1);
-byId("exit").onclick = exitGuide;
 document.querySelector(".skip").onclick = event => {
   event.preventDefault();
   byId("main").focus();
 };
 window.addEventListener("hashchange", () => route());
-document.addEventListener("keydown", event => {
-  if (presentationIndex() < 0 || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey ||
-      event.target.closest("input,textarea,select,[contenteditable]")) return;
-  if (event.key === "Escape") exitGuide();
-  if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-    event.preventDefault();
-    advance(event.key === "ArrowRight" ? 1 : -1);
-  }
-});
 
 const plotMargin = {l: 37, r: 8, t: 9, b: 24};
 const benchmarkPlot = byId("benchmark-plot");

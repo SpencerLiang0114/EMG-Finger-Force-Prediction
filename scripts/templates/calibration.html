@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#152b49">
-  <title>Five-finger force prediction · EMGForce</title>
+  <title>Predicting fingertip force from EMG · EMGForce</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
   <script src="{{ url_for('plot_library') }}" defer></script>
@@ -14,22 +14,22 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="mast">
   <div class="mast-inner">
-    <a class="brand" href="#results" aria-label="EMGForce results"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>EMGForce</a>
+    <a class="brand" href="#overview" aria-label="EMGForce overview"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>EMGForce</a>
     <nav aria-label="Workspace">
+      <a data-nav="overview" href="#overview"{% if not error %} aria-current="page"{% endif %}>Overview</a>
+      <a data-nav="pipeline" href="#pipeline/acquire"{% if error %} aria-current="page"{% endif %}>Pipeline</a>
       <a data-nav="results" href="#results">Results</a>
-      <a data-nav="pipeline" href="#pipeline/acquire">Pipeline</a>
+      <a data-nav="calibration" href="#calibration">Calibration</a>
       <a data-nav="replay" href="#replay">Replay</a>
       <a data-nav="evidence" href="#evidence">Evidence</a>
     </nav>
-    <a class="present-button" id="present" href="#present/results"><span class="present-icon" aria-hidden="true"></span>Present</a>
   </div>
 </header>
 <main id="main" tabindex="-1">
-  <aside id="guide" class="guide" aria-label="Interview walkthrough" hidden>
-    <div><div class="guide-label" id="guide-label" aria-live="polite"></div><p id="guide-cue"></p></div>
-    <div class="guide-actions"><button id="previous" type="button">Back</button><button class="primary" id="next" type="button">Next</button><button id="exit" type="button" aria-label="Exit presentation">Exit</button></div>
-  </aside>
+  {% include 'overview.html' %}
+  {% include 'pipeline.html' %}
   {% include 'results.html' %}
+  {% include 'calibration_results.html' %}
 
   <section id="view-replay" data-view="replay" hidden>
     <div class="page-head"><h1>Finger force replay</h1><div class="record-id"><span>Participant <b>20</b></span><span>Day <b>1</b></span><span>Trial <b>5</b></span></div></div>
@@ -92,8 +92,6 @@
       </section>
     </div>
   </section>
-
-  {% include 'pipeline.html' %}
 
   {% include 'evidence.html' %}
 </main>
