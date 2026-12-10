@@ -16,12 +16,13 @@ A 25-second recalibration of the **256-electrode FIR–Transformer hybrid** lowe
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-The app opens on the FIR–Transformer hybrid. Select **Present** for the guided walkthrough. The recordings, results, models, charts and font are bundled for offline use after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/results)
+Select **Present** for a five-stop walkthrough of the best within-person result. The recordings, models, charts and font are bundled for offline use after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/results)
 
-1. **Compare the three predictions.** Choose a finger on participant 18’s held-out trial and toggle the FIR, Transformer and hybrid traces. On the little finger, FIR wins that trial even though the hybrid has the lowest cohort mean. [Within-person results](http://127.0.0.1:8050/#results)
-2. **Inspect the gate.** Pipeline shows the learned FIR weights for that little finger and how the two force estimates select a weight. Its training stage shows which trials and wearers were held out. [Hybrid architecture](http://127.0.0.1:8050/#pipeline/model)
-3. **Compare calibration settings.** Results shows day-two recalibration for six returning wearers with 256 electrodes and first-time calibration for 20 wearers with 16 electrodes. In Evidence, select a comparison and day to inspect the change for each person. [Calibration results](http://127.0.0.1:8050/#results/hybrid-calibration) · [Participant evidence](http://127.0.0.1:8050/#evidence)
-4. **Fit the directional decoder.** In **Pipeline → Calibration**, open **Fit trial 1 measurements**. On the editable example, trial-2 RMSE is 14.32% MVC before personalization, 16.09% after five seconds and 12.04% after 25 seconds. [Directional replay](http://127.0.0.1:8050/#replay)
+1. Follow the 410 ms EMG history through both branches to the five predicted forces. [Decoder architecture](http://127.0.0.1:8050/#results)
+2. Inspect participant 18’s little finger at 15 seconds. The branches predict opposite directions. Change the finger or time to see how the learned gate combines their signed estimates. [Interactive gate](http://127.0.0.1:8050/#pipeline/model)
+3. Trace which recordings fit each part of the model, then compare the predictions against the fingertip sensor. FIR had the lowest little-finger error on this trial, while the hybrid had the lowest cohort mean. [Training split](http://127.0.0.1:8050/#pipeline/design) · [Held-out recording](http://127.0.0.1:8050/#results/recording)
+
+The calibration studies cover first-time and returning wearers. In **Pipeline → Calibration**, open **Fit trial 1 measurements** to refit the directional decoder and replay trial 2. [Calibration studies](http://127.0.0.1:8050/#results/hybrid-calibration) · [Editable fit](http://127.0.0.1:8050/#pipeline/calibration)
 
 ![Recorded forearm EMG, five fingertip readouts, held-out force predictions and before/after trial error](results/directional_calibration/replay.png)
 

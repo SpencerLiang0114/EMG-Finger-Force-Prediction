@@ -16,7 +16,7 @@ from flask import Flask, Response, abort, render_template, request, send_from_di
 import numpy as np
 import plotly
 
-from finger_hybrid import predict_hybrid
+from finger_hybrid import fir_fraction, predict_hybrid
 from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
 from recording_io import parse_measurements
 from reproduce_random import percent_mvc
@@ -111,13 +111,13 @@ def paper_results():
     keys = list(product(range(1, 21), (1, 2), range(1, 6), FINGERS))
     models = []
     for filename, model in (("random_fir_folds.csv", None), ("within_subject_ridge.csv", "ridge"),
-                            ("within_subject_models.csv", "transformer")):
+                            ("within_subject_models.csv", "transformer"), ("within_subject_architectures.csv", "cnn")):
         with (RESULTS / filename).open() as stream:
             scores = {(int(r["subject"]), int(r["session"]), int(r["test_trial"]), r["finger"]): float(r["rmse_pct_mvc"])
                       for r in csv.DictReader(stream) if model is None or r["model"] == model}
         trial_scores = np.array([scores[key] for key in keys]).reshape(20, 10, len(FINGERS))
         models.append(trial_scores.mean(axis=1))
-    fir, ridge, transformer = models
+    fir, ridge, transformer, cnn = models
     reduction = (fir - transformer).mean(axis=1)
     draws = np.random.default_rng(17).choice(reduction, size=(20_000, len(reduction)))
     ci = np.percentile(draws.mean(axis=1), [2.5, 97.5])
@@ -134,14 +134,18 @@ def paper_results():
         trace["time"] = data["time_s"].tolist()
         trace["rmse"] = {name: np.sqrt(np.mean((values - measured)**2, axis=0)).tolist()
                          for name, values in curves.items()}
-        gate_example = table[FINGERS.index("little")]
+        trace["fir_share"] = fir_fraction(curves["fir"], curves["transformer"], table).T.round(6).tolist()
+        trace["gate_tables"] = table.tolist()
+        example_frame = int(np.argmin(np.abs(data["time_s"] - 15)))
         knots = gates["knots"].astype(int).tolist()
-    return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), points=reduction.mean(),
+    gains = [-float(hybrid[f]["delta_points"]) for f in FINGERS]
+    return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), cnn=cnn.mean(), points=reduction.mean(),
                 ridge_reduction=(ridge - transformer).mean(),
                 percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
                 fingers=list(zip(FINGERS, fir.mean(axis=0), ridge.mean(axis=0), transformer.mean(axis=0),
                                  [float(hybrid[f]["hybrid_rmse"]) for f in FINGERS], strict=True)),
-                hybrid=hybrid["all"], gate_example=gate_example, knots=knots, trace=trace, recording=recording)
+                hybrid=hybrid["all"], gains=gains, knots=knots, example_frame=example_frame,
+                trace=trace, recording=recording)
 
 
 @cache
@@ -151,9 +155,9 @@ def cohort():
     days = [effects[day, "25", "legacy_sparse", "anatomical"] for day in ("1", "2")]
     methods = {("5", "update_finger"), ("25", "equal")}
     with (CALIBRATION / "paired.csv").open() as stream:
-        hybrids = {(r["session"], r["candidate"]): r for r in csv.DictReader(stream)
+        hybrids = {(r["session"], r["calibration_s"], r["candidate"]): r for r in csv.DictReader(stream)
                    if r["reference"] == "directional" and r["finger"] == "all" and r["reference_s"] == r["calibration_s"]
-                   and (r["calibration_s"], r["candidate"]) in methods}
+                   and r["candidate"] in ("update_finger", "equal")}
     by_wearer = defaultdict(list)
     with (DIRECTIONAL / "scores.csv").open() as stream:
         for r in csv.DictReader(stream):
@@ -166,8 +170,7 @@ def cohort():
                 by_wearer[r["session"], r["calibration_s"], int(r["subject"]), r["model"]].append(float(r["rmse_pct_mvc"]))
     for day in days:
         session = day["session"]
-        day["short_fit"] = effects[session, "5", "anatomical", "prior_floor"]
-        day["population_rmse"] = effects[session, "5", "directional_population", "prior_floor"]["reference_rmse_pct_mvc"]
+        day["per_finger_25s_rmse"] = float(hybrids[session, "25", "update_finger"]["candidate_rmse"])
         day["comparisons"] = {}
         for seconds, model, baseline in (("5", "update_finger", "directional"), ("25", "equal", "directional"),
                                         ("25", "anatomical", "legacy_sparse")):
@@ -175,7 +178,7 @@ def cohort():
                 row = day
                 before, after = row["reference_rmse_pct_mvc"], row["candidate_rmse_pct_mvc"]
             else:
-                row = hybrids[session, model]
+                row = hybrids[session, seconds, model]
                 before, after = row["reference_rmse"], row["candidate_rmse"]
             differences = [np.mean(by_wearer[session, seconds, person, baseline]) -
                            np.mean(by_wearer[session, seconds, person, model]) for person in range(1, 21)]

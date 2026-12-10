@@ -38,16 +38,32 @@ class ReplayAppTests(unittest.TestCase):
         self.assertEqual(round(paper["ridge"], 4), 8.1819)
         self.assertEqual(round(paper["ridge_reduction"], 4), 0.7754)
         self.assertEqual(round(paper["transformer"], 4), 7.4065)
+        self.assertEqual(round(paper["cnn"], 4), 7.6736)
         self.assertEqual(round(float(paper["hybrid"]["hybrid_rmse"]), 4), 7.0848)
         self.assertEqual(round(paper["percent"], 2), 13.62)
         self.assertEqual(paper["improved"], 20)
         np.testing.assert_array_equal(paper["ci"].round(2), [0.94, 1.43])
+
+    def test_gate_inspector_replays_the_scored_mix_for_every_finger(self):
+        paper = paper_results()
+        trace = paper["trace"]
+        with np.load(HYBRID / "gates.npz") as gates:
+            index = list(gates["held_out_subjects"]).index(paper["recording"]["subject"])
+            np.testing.assert_array_equal(trace["gate_tables"], gates["held_out_tables"][index])
+        share = np.asarray(trace["fir_share"])
+        reconstructed = share * trace["fir"] + (1 - share) * trace["transformer"]
+        np.testing.assert_allclose(reconstructed, trace["hybrid"], rtol=0, atol=5e-5)
+        finger, frame = FINGERS.index("little"), paper["example_frame"]
+        self.assertAlmostEqual(trace["time"][frame], 15, places=2)
+        self.assertGreater(trace["fir"][finger][frame], 0)
+        self.assertLess(trace["transformer"][finger][frame], 0)
 
     def test_website_pairs_each_day_budget_and_wearer_with_the_published_comparison(self):
         with (CALIBRATION / "paired.csv").open() as stream:
             pairs = {(r["session"], r["calibration_s"], r["candidate"]): r for r in csv.DictReader(stream)
                      if r["reference"] == "directional" and r["reference_s"] == r["calibration_s"] and r["finger"] == "all"}
         for day in cohort():
+            self.assertEqual(day["per_finger_25s_rmse"], float(pairs[day["session"], "25", "update_finger"]["candidate_rmse"]))
             for budget, method in (("5", "update_finger"), ("25", "equal")):
                 expected = pairs[day["session"], budget, method]
                 result = day["comparisons"][method]

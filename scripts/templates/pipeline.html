@@ -79,20 +79,56 @@
   </article>
 
   <article class="panel architecture-panel" data-stage="model" hidden>
-    <h2>Two decoders, one weight per finger</h2>
-    <div class="gate-explainer">
-      <div>
-        <p>FIR and Transformer each estimate five signed forces from the same 410 ms of EMG. For each finger, the model uses the magnitudes of those two estimates to look up the FIR weight. The remaining weight goes to the Transformer.</p>
-        <p class="gate-equation">Finger force = <i>w</i> × FIR + (1 − <i>w</i>) × Transformer</p>
-        <p>Each finger has its own nine weights. The gate interpolates between the nearest entries. For the little finger shown here, when both models predict a magnitude of 10% MVC, FIR contributes {{ '%.0f'|format(100 * paper.gate_example[1,1]) }}% of the signed estimate.</p>
-      </div>
-      <table class="gate-table"><caption>Little finger · FIR share for participant {{ paper.recording.subject }}</caption>
-        <thead><tr><th scope="col" rowspan="2">FIR magnitude<br>(%MVC)</th><th scope="colgroup" colspan="3">Transformer magnitude (%MVC)</th></tr>
-          <tr>{% for knot in paper.knots %}<th scope="col">{{ knot }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for weights in paper.gate_example %}<tr><th scope="row">{{ paper.knots[loop.index0] }}</th>{% for w in weights %}<td style="--share:{{ '%.3f'|format(w) }}">{{ '%.0f'|format(w * 100) }}%</td>{% endfor %}</tr>{% endfor %}</tbody>
-      </table>
+    <div class="panel-head"><h2>Inside one hybrid prediction</h2><span class="record-id">Participant {{ paper.recording.subject }} · Day {{ paper.recording.session }} · Trial {{ paper.recording.trial }}</span></div>
+    <div class="gate-controls">
+      <label for="gate-finger">Finger<select id="gate-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == 'little' %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
+      <label for="gate-frame">Time in recording<input type="range" id="gate-frame" min="0" max="{{ paper.trace.time|length - 1 }}" value="{{ paper.example_frame }}"><output for="gate-frame" id="gate-time"></output></label>
     </div>
-    <div class="model-figures">
+    <div class="gate-lab">
+      <figure class="gate-lookup">
+        <figcaption>Find the FIR share</figcaption>
+        <svg viewBox="0 0 360 208" role="img" aria-labelledby="lookup-title lookup-desc">
+          <title id="lookup-title">FIR share by predicted force magnitude</title>
+          <desc id="lookup-desc">Each finger has nine learned weights. The ring marks the two current magnitudes. Values between the grid points use bilinear interpolation.</desc>
+          <text x="43" y="16">FIR magnitude (% MVC)</text>
+          <svg x="48" y="48" width="272" height="110" overflow="visible">
+            {% for knot in paper.knots %}{% set pos = 100 * knot / paper.knots[-1] %}
+            <line x1="{{ pos }}%" x2="{{ pos }}%" y1="0%" y2="100%" />
+            <line x1="0%" x2="100%" y1="{{ 100-pos }}%" y2="{{ 100-pos }}%" />
+            <text x="{{ pos }}%" y="100%" dy="20" text-anchor="middle">{{ knot }}</text>
+            <text x="0%" dx="-14" y="{{ 100-pos }}%" dy="4" text-anchor="end">{{ knot }}</text>
+            {% endfor %}
+            <line class="lookup-guide" id="gate-horizontal" x1="0%"/>
+            <line class="lookup-guide" id="gate-vertical" y1="100%"/>
+            {% for row in paper.knots %}{% set r = loop.index0 %}
+              {% for col in paper.knots %}
+              <circle class="lookup-knot" cx="{{ 100 * col / paper.knots[-1] }}%" cy="{{ 100 - 100 * row / paper.knots[-1] }}%" r="3"/>
+              <text class="knot-share" data-row="{{ r }}" data-col="{{ loop.index0 }}" x="{{ 100 * col / paper.knots[-1] }}%" y="{{ 100 - 100 * row / paper.knots[-1] }}%" dy="-9" text-anchor="middle"></text>
+              {% endfor %}
+            {% endfor %}
+            <circle id="gate-position" data-limit="{{ paper.knots[-1] }}" r="6" />
+          </svg>
+          <text x="184" y="202" text-anchor="middle">Transformer magnitude (% MVC)</text>
+        </svg>
+        <p>The ring locates the two predicted magnitudes. The gate interpolates between the surrounding weights and uses the edge weight beyond {{ paper.knots[-1] }}% MVC.</p>
+      </figure>
+      <figure class="gate-mix">
+        <figcaption>Blend the signed forces</figcaption>
+        <p>Hybrid force = <var>w</var> × FIR + (1 − <var>w</var>) × Transformer, where <var>w</var> is the FIR share.</p>
+        <dl class="branch-readings">
+          <div><dt>FIR</dt><dd id="gate-fir"></dd></div>
+          <div><dt>Transformer</dt><dd id="gate-transformer"></dd></div>
+        </dl>
+        <div class="mix-bar" aria-hidden="true"><i id="gate-fraction"></i></div>
+        <div class="mix-labels"><span id="gate-fir-percent"></span><span id="gate-transformer-percent"></span></div>
+        <div class="mix-result">
+          <div><span>Hybrid prediction</span><strong id="gate-hybrid"></strong></div>
+          <div><span>Measured force</span><b id="gate-measured"></b></div>
+        </div>
+        <p>Force in % MVC. Negative values indicate flexion, positive values extension.</p>
+      </figure>
+    </div>
+    <details><summary>Inside the FIR and Transformer branches</summary><div class="model-figures">
       <figure>
         <h3>Linear FIR</h3>
         <img src="{{ url_for('static', filename='linear-fir.svg') }}" width="384" height="438"
@@ -105,29 +141,31 @@
              alt="Projected blocks plus learned positions pass through two encoder layers. Each has pre-normalized four-head masked attention and a 64–128–64 GELU network, each with a residual path. The last token is normalized, mapped to five outputs and rescaled to %MVC.">
         <figcaption>Each block attends to itself and earlier blocks. The bypass arrows carry the input to each residual addition (+). Training uses 0.1 dropout.</figcaption>
       </figure>
-    </div>
-    <a class="text-link" data-go="design" href="#pipeline/design">Examine the training folds <span aria-hidden="true">→</span></a>
+    </div></details>
+    <a class="text-link" data-go="design" href="#pipeline/design">See how the model was trained <span aria-hidden="true">→</span></a>
   </article>
 
   <article class="stage-panel" data-stage="design" hidden>
-    <div class="stage-copy"><h2>Train on four trials and predict the fifth</h2>
-      <p>Adjacent predictions share 20 of 21 EMG blocks. Splitting by whole recording keeps those shared samples inside one fold. Fit scaling, PCA and model weights on the four training trials.</p>
-      <h3>Fit the decoders</h3>
-      <dl class="stage-facts">
-        <dt>Linear FIR</dt><dd>4,240 histories, 4,200 predictors. The 5% singular-value cutoff retained a median of 159 directions across folds.</dd>
-        <dt>Ridge FIR</dt><dd>Tune shrinkage by holding out each of the four training trials in turn, then refit on all four.</dd>
-        <dt>Transformer</dt><dd>Standardize force on the training set. Fit with AdamW for 15 epochs, minimizing mean squared error.</dd>
-        <dt>Hybrid gate</dt><dd>Fit its weights on held-out predictions from the other 19 participants. Both sessions of the scored wearer stay out of gate training. Their four same-day training trials still fit the two branches.</dd>
-      </dl>
-      <details><summary>Scoring and control models</summary><p>Trim 100 blocks from each end and require a full 21-block history. All models score the same 1,060 timestamps per test trial.</p><p>Mean RMSE (%MVC) · FIR 8.57 · Ridge FIR 8.18 · Mamba 9.10 · Transformer 7.41 · Hybrid {{ '%.2f'|format(paper.hybrid.hybrid_rmse|float) }}.</p></details>
-      <a class="text-link" data-go="wearable" href="#pipeline/wearable">Adapt to a new wearer <span aria-hidden="true">→</span></a>
+    <div class="stage-copy"><h2>Which recordings trained the hybrid?</h2>
+      <h3>The branches learn one wearer</h3>
+      <p>Four same-day trials fit scaling, PCA, FIR and Transformer weights. Adjacent histories share 20 of 21 blocks, so a whole recording stays together.</p>
+      <h3>The gate learns from other wearers</h3>
+      <p>Each of the other 19 people supplied branch predictions on trials their branches had never seen. Their measured forces taught the gate how much to trust each branch.</p>
+      <p>Rotating the held-out trial across 20 people and two days produced 200 trials, with 1,060 scored timestamps each.</p>
+      <a class="text-link" data-go="recording" href="#results/recording">Compare the predictions on trial 2 <span aria-hidden="true">→</span></a>
     </div>
-    <figure class="stage-figure"><figcaption>Five folds for one participant and day <small>Each column is a complete 25-second recording.</small></figcaption>
-      <table class="fold-table"><caption class="sr-only">Leave-one-trial-out training and test assignments</caption>
-        <thead><tr><th scope="col">Fold</th>{% for trial in range(1,6) %}<th scope="col">T{{ trial }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for fold in range(1,6) %}<tr><th scope="row">{{ fold }}</th>{% for trial in range(1,6) %}<td{% if trial == fold %} class="test-trial"{% endif %}>{{ 'Test' if trial == fold else 'Fit' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
-      </table>
-      <p>20 participants × 2 days × 5 held-out trials = 200 comparisons. Each fold predicts five fingers.</p>
+    <figure class="stage-figure split-diagram">
+      <figcaption>One fold for participant {{ paper.recording.subject }}, day {{ paper.recording.session }}</figcaption>
+      <div class="split-lane">
+        <div><b>Same wearer</b><div class="trial-strip">{% for i in range(1,6) %}<span{% if i == paper.recording.trial %} class="held-trial"{% endif %}>T{{ i }}</span>{% endfor %}</div><small>Trial {{ paper.recording.trial }} held out</small></div>
+        <span class="lane-arrow" aria-hidden="true">→</span><strong>Fit both branches</strong>
+      </div>
+      <div class="split-lane">
+        <div><b>19 other wearers</b><small>Held-out estimates + measured force</small></div>
+        <span class="lane-arrow" aria-hidden="true">→</span><strong>Fit the gate</strong>
+      </div>
+      <div class="split-inference"><b>Trial {{ paper.recording.trial }} EMG</b><span aria-hidden="true">→</span><b>Frozen hybrid</b><span aria-hidden="true">→</span><b>Five forces</b></div>
+      <p>The withheld trial’s force sensors supply the reference for scoring.</p>
     </figure>
   </article>
 
