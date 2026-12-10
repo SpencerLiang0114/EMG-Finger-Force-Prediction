@@ -79,7 +79,19 @@
   </article>
 
   <article class="panel architecture-panel" data-stage="model" hidden>
-    <h2>Two decoders, one EMG history</h2>
+    <h2>Two decoders, one weight per finger</h2>
+    <div class="gate-explainer">
+      <div>
+        <p>FIR and Transformer each estimate five signed forces from the same 410 ms of EMG. For each finger, the model uses the magnitudes of those two estimates to look up the FIR weight. The remaining weight goes to the Transformer.</p>
+        <p class="gate-equation">Finger force = <i>w</i> × FIR + (1 − <i>w</i>) × Transformer</p>
+        <p>Each finger has its own nine weights. The gate interpolates between the nearest entries. For the little finger shown here, when both models predict a magnitude of 10% MVC, FIR contributes {{ '%.0f'|format(100 * paper.gate_example[1,1]) }}% of the signed estimate.</p>
+      </div>
+      <table class="gate-table"><caption>Little finger · FIR share for participant {{ paper.recording.subject }}</caption>
+        <thead><tr><th scope="col" rowspan="2">FIR magnitude<br>(%MVC)</th><th scope="colgroup" colspan="3">Transformer magnitude (%MVC)</th></tr>
+          <tr>{% for knot in paper.knots %}<th scope="col">{{ knot }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for weights in paper.gate_example %}<tr><th scope="row">{{ paper.knots[loop.index0] }}</th>{% for w in weights %}<td style="--share:{{ '%.3f'|format(w) }}">{{ '%.0f'|format(w * 100) }}%</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+    </div>
     <div class="model-figures">
       <figure>
         <h3>Linear FIR</h3>
@@ -105,8 +117,9 @@
         <dt>Linear FIR</dt><dd>4,240 histories, 4,200 predictors. The 5% singular-value cutoff retained a median of 159 directions across folds.</dd>
         <dt>Ridge FIR</dt><dd>Tune shrinkage by holding out each of the four training trials in turn, then refit on all four.</dd>
         <dt>Transformer</dt><dd>Standardize force on the training set. Fit with AdamW for 15 epochs, minimizing mean squared error.</dd>
+        <dt>Hybrid gate</dt><dd>Fit its weights on held-out predictions from the other 19 participants. Both sessions of the scored wearer stay out of gate training. Their four same-day training trials still fit the two branches.</dd>
       </dl>
-      <details><summary>Scoring and control models</summary><p>Trim 100 blocks from each end and require a full 21-block history. All models score the same 1,060 timestamps per test trial.</p><p>Mean RMSE (%MVC) · FIR 8.57 · Ridge FIR 8.18 · Mamba 9.10 · Transformer 7.41.</p></details>
+      <details><summary>Scoring and control models</summary><p>Trim 100 blocks from each end and require a full 21-block history. All models score the same 1,060 timestamps per test trial.</p><p>Mean RMSE (%MVC) · FIR 8.57 · Ridge FIR 8.18 · Mamba 9.10 · Transformer 7.41 · Hybrid {{ '%.2f'|format(paper.hybrid.hybrid_rmse|float) }}.</p></details>
       <a class="text-link" data-go="wearable" href="#pipeline/wearable">Adapt to a new wearer <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Five folds for one participant and day <small>Each column is a complete 25-second recording.</small></figcaption>
@@ -124,6 +137,7 @@
       <p>Four sites per array reduce the 16-bit raw stream from 1,024 to 64 KiB/s. A causal 20–450 Hz bandpass and harmonic notches carry their state from packet to packet.</p>
       <h3>Summarize the last 410 ms</h3>
       <p>Compute RMS every 40 samples. Three interval means per electrode give 48 features. The first estimate needs 840 samples, then each new 40-sample packet can yield another.</p>
+      <p>The wearable hybrid pairs this directional decoder with a Transformer that reads all 21 RMS blocks in order. Both predict five signed voltages.</p>
       <div class="history-intervals" aria-label="Oldest 12 blocks, middle 6 blocks, newest 3 blocks"><span>12</span><span>6</span><span>3</span></div>
       <div class="history-labels"><span>Oldest blocks</span><span>Newest</span></div>
       <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 18 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>
@@ -145,7 +159,15 @@
   </article>
 
   <article class="panel architecture-panel" data-stage="calibration" {% if not error %}hidden{% endif %}>
-    <h2>Calibrate the directional decoder</h2>
+    <h2>Fit a wearer from trial 1</h2>
+    <div class="calibration-methods">
+      <h3>First visit with 16 electrodes</h3>
+      <p>Refit the directional heads and the Transformer's output weights on the same force readings. Keep the Transformer encoder fixed. With 25 seconds, average the two personal predictions. The exploratory five-second fit starts at the population average and takes a fraction of the personal correction for each finger. Day-one validation wearers determine those fractions.</p>
+      <h3>Return visit with 256 electrodes</h3>
+      <p>Keep the wearer's day-one FIR, Transformer and gate. On day two, fit a nonnegative gain for each branch's weighted contribution and one offset per finger. Regularization pulls gains toward one and offsets toward zero when the short recording gives little evidence for a change.</p>
+      <a class="text-link" data-go="hybrid-calibration" href="#results/hybrid-calibration">See both calibration experiments</a>
+    </div>
+    <h3>Directional decoder used in the editable replay</h3>
     <div class="model-figures">
       <figure>
         <h3>Fit the wearer on trial 1</h3>

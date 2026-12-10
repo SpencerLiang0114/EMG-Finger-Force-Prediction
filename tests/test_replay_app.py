@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from force_signal import EMG_HZ, FINGERS
-from replay_calibration import DIRECTIONAL, LABELS, RESULTS, app, example, fit_profiles, paper_results
+from replay_calibration import CALIBRATION, DIRECTIONAL, HYBRID, LABELS, RESULTS, app, cohort, example, fit_profiles, paper_results
 from reproduce_random import percent_mvc
 from wearable_decoder import ELECTRODES, EMGStream, read_emg
 
@@ -16,7 +16,7 @@ class ReplayAppTests(unittest.TestCase):
         self.client = app.test_client()
         self.labels = LABELS.read_text()
 
-    def test_benchmark_trace_matches_the_two_scored_folds(self):
+    def test_three_benchmark_traces_match_the_scored_trial(self):
         paper = paper_results()
         trace = paper["trace"]
         self.assertEqual(paper["recording"], {"subject": 18, "session": 1, "trial": 2})
@@ -24,10 +24,12 @@ class ReplayAppTests(unittest.TestCase):
         np.testing.assert_array_equal(trace["time"], raw["time_s"])
         measured = np.asarray(trace["measured"]).T
         np.testing.assert_allclose(measured, raw["measured_pct_mvc"], rtol=0, atol=5.1e-6)
-        for model, file in (("fir", "random_fir_folds.csv"), ("transformer", "within_subject_models.csv")):
+        for model, file, scored_name in (("fir", "random_fir_folds.csv", "fir"),
+                                         ("transformer", "within_subject_models.csv", "transformer"),
+                                         ("hybrid", "within_subject_hybrid/scores.csv", "adaptive_hybrid")):
             with (RESULTS / file).open() as stream:
                 scores = {r["finger"]: float(r["rmse_pct_mvc"]) for r in csv.DictReader(stream)
-                          if (r["subject"], r["session"], r["test_trial"], r.get("model", model)) == ("18", "1", "2", model)}
+                          if (r["subject"], r["session"], r["test_trial"], r.get("model", model)) == ("18", "1", "2", scored_name)}
             expected = [scores[f] for f in FINGERS]
             actual = np.sqrt(np.mean((np.asarray(trace[model]).T - measured)**2, axis=0))
             np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-5)
@@ -36,9 +38,36 @@ class ReplayAppTests(unittest.TestCase):
         self.assertEqual(round(paper["ridge"], 4), 8.1819)
         self.assertEqual(round(paper["ridge_reduction"], 4), 0.7754)
         self.assertEqual(round(paper["transformer"], 4), 7.4065)
+        self.assertEqual(round(float(paper["hybrid"]["hybrid_rmse"]), 4), 7.0848)
         self.assertEqual(round(paper["percent"], 2), 13.62)
         self.assertEqual(paper["improved"], 20)
         np.testing.assert_array_equal(paper["ci"].round(2), [0.94, 1.43])
+
+    def test_website_pairs_each_day_budget_and_wearer_with_the_published_comparison(self):
+        with (CALIBRATION / "paired.csv").open() as stream:
+            pairs = {(r["session"], r["calibration_s"], r["candidate"]): r for r in csv.DictReader(stream)
+                     if r["reference"] == "directional" and r["reference_s"] == r["calibration_s"] and r["finger"] == "all"}
+        for day in cohort():
+            for budget, method in (("5", "update_finger"), ("25", "equal")):
+                expected = pairs[day["session"], budget, method]
+                result = day["comparisons"][method]
+                np.testing.assert_allclose([result["before"], result["after"], *result["interval"]],
+                                           [float(expected["reference_rmse"]), float(expected["candidate_rmse"]),
+                                            -float(expected["ci95_high"]), -float(expected["ci95_low"])])
+                self.assertEqual(len(result["wearers"]), 20)
+                self.assertAlmostEqual(np.mean(result["wearers"]), result["before"] - result["after"])
+                self.assertEqual(result["improved"], int(expected["participants_improved"]))
+
+    def test_study_links_serve_the_corresponding_paired_results_offline(self):
+        page = self.client.get("/").get_data(as_text=True)
+        for name, source in (("finger-hybrid", HYBRID / "paired.csv"), ("new-wearers", CALIBRATION / "paired.csv"),
+                             ("returning-wearers", CALIBRATION / "transfer_paired.csv")):
+            url = f"/studies/{name}.csv"
+            self.assertIn(url, page)
+            with self.client.get(url) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data, source.read_bytes())
+        self.assertEqual(self.client.get("/studies/missing.csv").status_code, 404)
 
     def test_both_budgets_match_each_published_trial_finger_score(self):
         with (DIRECTIONAL / "scores.csv").open() as stream:

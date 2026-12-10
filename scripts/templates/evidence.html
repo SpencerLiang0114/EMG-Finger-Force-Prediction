@@ -1,28 +1,39 @@
 <section id="view-evidence" data-view="evidence" hidden>
-  <div class="page-head"><h1>Across 20 wearers</h1><div class="segmented day-picker" aria-label="Evaluation day"><button type="button" data-day="1" aria-pressed="false">Day 1</button><button type="button" data-day="2" aria-pressed="true">Day 2</button></div></div>
+  <div class="page-head"><h1>New-wearer calibration</h1><div class="segmented day-picker" aria-label="Evaluation day"><button type="button" data-day="1" aria-pressed="false">Day 1</button><button type="button" data-day="2" aria-pressed="true">Day 2</button></div></div>
   <div class="evidence-grid">
-    <section class="panel cohort-summary"><h2>Same 125 readings, two fits</h2>
-      <div class="cohort-count"><strong id="cohort-count"></strong><span>of 20 wearers had lower error with directional calibration.</span></div>
-      <dl class="profile-list"><div><dt>Signed fit RMSE</dt><dd id="cohort-signed"></dd></div><div><dt>Directional fit RMSE</dt><dd id="cohort-directional"></dd></div><div><dt>Mean reduction</dt><dd id="cohort-change"></dd></div></dl>
+    <section class="panel cohort-summary"><h2>Paired results across 20 wearers</h2>
+      <label class="comparison-picker" for="cohort-method">Calibration comparison
+        <select id="cohort-method">
+          <option value="equal">25 s · Equal blend vs. directional ridge</option>
+          <option value="update_finger">5 s · Per-finger update vs. directional ridge</option>
+          <option value="anatomical">25 s · Directional vs. signed fit</option>
+        </select>
+      </label>
+      <div class="cohort-count" aria-live="polite" aria-atomic="true"><strong id="cohort-count"></strong><span>of 20 wearers had lower error with <span id="cohort-method-name"></span>.</span></div>
+      <dl class="profile-list"><div><dt id="cohort-before-label"></dt><dd id="cohort-before"></dd></div><div><dt id="cohort-after-label"></dt><dd id="cohort-after"></dd></div><div><dt>Mean reduction</dt><dd id="cohort-change"></dd></div></dl>
       <p class="fine" id="cohort-interval"></p>
     </section>
-    <section class="panel cohort-figure"><div class="panel-head"><h2>Change for each wearer</h2></div><p class="fine">Signed minus directional RMSE, in percentage points of MVC</p><div id="cohort-plot" role="img" aria-label="Error reduction for the 20 held-out wearers"></div><details><summary>Participant values</summary><div class="wearer-values" id="wearer-values"></div></details></section>
+    <section class="panel cohort-figure"><div class="panel-head"><h2>Change for each wearer</h2></div><p class="fine" id="cohort-plot-caption"></p><div id="cohort-plot" role="img" aria-labelledby="cohort-plot-caption"></div><details><summary>Participant values</summary><div class="wearer-values" id="wearer-values"></div></details></section>
   </div>
   <div class="method-note"><h2>How the comparison stays fair</h2><p>Five participant-grouped folds each use 12 people to train, four to select settings and four to test. Training and selection use day one. Each test wearer calibrates afresh on trial 1 of each day. Both models predict trials 2–5, giving 160 held-out recordings across the two days. Independent maximum voluntary contraction (MVC) references put each finger and direction on a comparable scale.</p></div>
   <section class="research panel"><h2>Decisions behind the demo</h2>
-    <details><summary>Why start with the published benchmark?</summary><p>On 256 channels, train on four trials from the same person and session, then rotate the fifth into testing. The finite impulse response (FIR) model reproduced the published 8.57% MVC RMSE at 8.5745%. On those same 200 trials, ridge scored 8.18%, Mamba 9.10% and the causal Transformer 7.41%. This checked the data alignment and established performance on a familiar wearer.</p></details>
+    <details><summary>Where did the FIR–Transformer hybrid help?</summary><p>On the 256-electrode within-person benchmark, the hybrid improved on the Transformer in 279 of the 280 trial–finger pairs where FIR had lower error. The little finger had the largest average gain, but FIR still won on participant 18’s little finger in trial 2. The Results trace shows that recording.</p>
+      <a class="text-link" href="{{ url_for('study_scores', study='finger-hybrid') }}">Download within-person hybrid comparisons</a></details>
+    <details><summary>How reliable was the short wearable calibration?</summary><p>Only 22 of the 25 five-second readings had a full EMG history. The per-finger update was an exploratory follow-up on the same 20 people. It beat directional ridge for 16 people on day one and 12 on day two. The day-two interval includes zero, and the ring and little finger averages worsened.</p>
+      <a class="text-link" href="{{ url_for('study_scores', study='new-wearers') }}">Download wearable hybrid comparisons</a></details>
+    <details><summary>Why start with the published benchmark?</summary><p>On 256 channels, train on four trials from the same person and session, then rotate the fifth into testing. The finite impulse response (FIR) model reproduced the published 8.57% MVC RMSE at 8.5745%. On those same 200 trials, ridge scored 8.18%, Mamba 9.10%, the causal Transformer 7.41% and the hybrid {{ '%.2f'|format(paper.hybrid.hybrid_rmse|float) }}%. This checked the data alignment and established performance on a familiar wearer.</p></details>
     <details><summary>What changed for a new wearer?</summary><p>On the separate day-one, three-person test, the dense FIR averaged 18.65% MVC before calibration and 10.63% after 25 seconds. The dense Mamba with a refitted output head reached 8.84% at that budget. The wearable experiment asked how much signal and supervision a new user would need to supply.</p></details>
     <details><summary>Why 16 electrodes and 25 seconds?</summary><p>In the matched continuous-label study, reducing 256 electrodes to 16 cut raw bandwidth sixteenfold. Day-two RMSE went from 10.90% to 11.87%. On 16 electrodes, the signed fit used 125 force readings spread across 25 seconds in place of 2,500 continuous readings and scored 11.97%. Giving the same 125 readings in only five seconds raised error to 14.99%. The time spent sampling different movements mattered.</p></details>
     <details><summary>Which part of the directional model helped?</summary><p>Starting from the same population model, refitting both direction heads beat fitting one signed correction by 0.66 MVC points on day two. Comparing two-head fits with uniform and direction-specific electrode penalties gave another controlled comparison. The direction-specific penalty lowered day-two error by 0.16 points. The branch fits explain most of the gain.</p></details>
-    <details><summary>What can five seconds of labels support?</summary>
+    <details><summary>Why does directional ridge limit its five-second update?</summary>
       <p>Twenty-two EMG–force pairs constrain 49 coefficients per head. The original ridge fit scaled its total penalty by the pair count. Giving the prior the weight it has at 122 pairs makes it 5.55× stronger in the short fit. Both fits start from the same weights and receive the same readings.</p>
       <table><caption>Five-second calibration · Held-out RMSE (%MVC)</caption>
         <thead><tr><th scope="col">Recording day</th><th scope="col">Uncalibrated</th><th scope="col">Original fit</th><th scope="col">Revised fit</th></tr></thead>
         <tbody>{% for row in cohort %}<tr><th scope="row">Day {{ row.session }}</th><td>{{ '%.2f'|format(row.population_rmse|float) }}</td><td>{{ '%.2f'|format(row.short_fit.reference_rmse_pct_mvc|float) }}</td><td>{{ '%.2f'|format(row.short_fit.candidate_rmse_pct_mvc|float) }}</td></tr>{% endfor %}</tbody>
       </table>
-      <p>The five-second failure prompted this follow-up on the same recordings. The uncalibrated model still had the lowest day-one mean. At 25 seconds both penalty rules give identical predictions.</p>
+      <p>The five-second failure prompted this follow-up on the same recordings. Among these three directional fits, the uncalibrated model had the lowest day-one mean. At 25 seconds both penalty rules give identical predictions.</p>
     </details>
     <details><summary>What would a physical-band test measure?</summary><p>The 410 ms history sets the time to the first estimate. After warm-up, computing one update took 0.035 ms at the 95th percentile on an Apple M5 Pro with recorded EMG in memory. A physical test would timestamp acquisition through output and repeat calibration after removing and replacing the band. Some day-one participants contributed to exploratory development. Day two supplied a separate session for the same people.</p></details>
-    <a class="text-link" href="{{ url_for('benchmark') }}">Download paired results <span aria-hidden="true">↓</span></a>
+    <a class="text-link" href="{{ url_for('benchmark') }}">Download directional calibration comparisons</a>
   </section>
 </section>

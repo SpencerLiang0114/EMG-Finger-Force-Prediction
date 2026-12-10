@@ -16,12 +16,12 @@ A 25-second recalibration of the **256-electrode FIR–Transformer hybrid** lowe
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-The app opens on the paper comparison. Select **Present** for the guided walkthrough. The recordings, results, models, charts and font are bundled for offline use after dependency setup. [Interview opening and technical follow-ups](docs/pipeline.md#interview-opening) · [Start the walkthrough](http://127.0.0.1:8050/#present/results)
+The app opens on the FIR–Transformer hybrid. Select **Present** for the guided walkthrough. The recordings, results, models, charts and font are bundled for offline use after dependency setup. [Start the walkthrough](http://127.0.0.1:8050/#present/results)
 
-1. **Show the paper comparison.** Alongside the cohort result, inspect the measured, FIR and Transformer traces for any finger on participant 18’s held-out trial 2. The little finger illustrates a regression on an individual trial.
-2. **Defend the benchmark.** Adjacent histories share 20 of 21 EMG blocks. Hold out whole trials and fit scaling and PCA inside each fold. The Transformer improved on zero-intercept ridge by 0.7754 MVC points. [Models and training folds](docs/pipeline.md#model-training-and-evaluation)
-3. **Fit a new wearer.** In **Pipeline → Calibration**, open **Fit trial 1 measurements** and fit five seconds and then 25 seconds from participant 18’s first trial. Open **Results** to compare the held-out calibration errors. Five seconds yields only 22 usable measurements for 49 coefficients per directional head. The revised solver strengthens the population prior for short recordings. [Five-second comparison](docs/directional_calibration.md#five-second-calibration)
-4. **Show where calibration helps.** On **Replay**, mean trial-2 RMSE is 14.32% MVC before personalization, 16.09% after five seconds and 12.04% after 25 seconds. Select **MAE** or inspect each finger’s trace. On **Evidence**, the same five-second revision lowers day-two error from 14.65 to 13.94% MVC relative to the original five-second update across 20 held-out wearers.
+1. **Compare the three predictions.** Choose a finger on participant 18’s held-out trial and toggle the FIR, Transformer and hybrid traces. On the little finger, FIR wins that trial even though the hybrid has the lowest cohort mean. [Within-person results](http://127.0.0.1:8050/#results)
+2. **Inspect the gate.** Pipeline shows the learned FIR weights for that little finger and how the two force estimates select a weight. Its training stage shows which trials and wearers were held out. [Hybrid architecture](http://127.0.0.1:8050/#pipeline/model)
+3. **Compare calibration settings.** Results shows day-two recalibration for six returning wearers with 256 electrodes and first-time calibration for 20 wearers with 16 electrodes. In Evidence, select a comparison and day to inspect the change for each person. [Calibration results](http://127.0.0.1:8050/#results/hybrid-calibration) · [Participant evidence](http://127.0.0.1:8050/#evidence)
+4. **Fit the directional decoder.** In **Pipeline → Calibration**, open **Fit trial 1 measurements**. On the editable example, trial-2 RMSE is 14.32% MVC before personalization, 16.09% after five seconds and 12.04% after 25 seconds. [Directional replay](http://127.0.0.1:8050/#replay)
 
 ![Recorded forearm EMG, five fingertip readouts, held-out force predictions and before/after trial error](results/directional_calibration/replay.png)
 

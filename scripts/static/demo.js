@@ -13,6 +13,11 @@ const plotConfig = {responsive: true, displayModeBar: false, scrollZoom: false};
 const traceNames = ["Measured", "Before calibration", "Signed fit", "After calibration"];
 const traceColors = ["#f6f9ff", "#ffba83", "#b7a9ff", "#62e1be"];
 const shown = [true, true, false, true];
+const comparisonLabels = {
+  equal: ["Directional ridge", "Equal blend"],
+  update_finger: ["Directional ridge", "Per-finger update"],
+  anatomical: ["Signed fit", "Directional fit"]
+};
 
 let profile = boot.result;
 let appliedCsv = profile ? csv.value : "";
@@ -49,15 +54,16 @@ function nearestFrame(time) {
 }
 
 const steps = [
-  {key: "results", view: "results", name: "Benchmark result", cue: "I first checked whether I could recover the published result for every participant and finger. All 100 cells matched. On the same held-out trials, the Transformer cut mean RMSE by 13.62%. The thumb improved on this recording, while the little finger favored the FIR."},
+  {key: "results", view: "results", name: "Within-person hybrid", cue: "FIR sometimes predicted a finger better than the Transformer. Combining them lowered average error on all five fingers across 200 trials. Switch to the little finger to see a trial where FIR still won."},
   {key: "acquire", view: "pipeline", name: "Data collection", cue: "The HySER team measured the input and the target independently. Four forearm arrays observed muscle activity. Five fingertip sensors recorded the signed force that each model would have to recover from EMG."},
   {key: "sync", view: "pipeline", name: "Synchronization", cue: "The trigger gives both recorders a common time origin. For the benchmark I need one force label per EMG block. For sparse calibration I start with an actual fingertip reading and look backward to the last complete EMG window."},
   {key: "features", view: "pipeline", name: "Preprocessing", cue: "Four features per electrode give 1,024 numbers every 19.5 milliseconds. I fit the scaler and PCA on the training trials and kept 200 components per block. HySER’s released signals use zero-phase filtering, so this accuracy result belongs to an offline benchmark."},
-  {key: "model", view: "pipeline", name: "Model architectures", cue: "The FIR learns a fixed weight for each feature at each lag. The Transformer projects the same 21 blocks to 64 dimensions. Masked attention lets each block weight its past according to the observed EMG, and the last token predicts all five forces."},
+  {key: "model", view: "pipeline", name: "Model architectures", cue: "Both branches see the same 21 EMG blocks. Each finger has a table of FIR weights learned from other wearers. The two predicted magnitudes locate the weight, then the hybrid combines the original signed forces."},
   {key: "design", view: "pipeline", name: "Training and evaluation", cue: "Two consecutive histories share 800 of 840 samples, so I held out whole trials. I also tuned ridge inside each training fold. That stronger linear model scored 8.18% MVC, and the Transformer still gained 0.78 points. I resampled participants for the interval because each person supplied ten test trials."},
   {key: "wearable", view: "pipeline", name: "New-wearer model", cue: "A new wearer changes the problem. I reduced the raw stream to 16 electrodes and carried the filter state between packets. Three RMS summaries per electrode give 48 features. The decoder estimates flexion and extension magnitudes separately, then subtracts them to recover signed force."},
-  {key: "calibration", view: "pipeline", name: "Calibration model", cue: "Each force reading supplies two targets per finger. I use ridge regression to adjust the population weights, then freeze those weights and predict the next trial from EMG alone."},
-  {key: "calibration-results", view: "results", path: "results/calibration", name: "Calibration results"},
+  {key: "calibration", view: "pipeline", name: "Calibration model", cue: "For a returning wearer I adjust the two branches of the first visit's hybrid. For a first-time wearer I fit two population models on the same readings. The editable example below shows the directional decoder on its reference split."},
+  {key: "hybrid-calibration", view: "results", path: "results/hybrid-calibration", name: "Hybrid calibration", cue: "A 25-second recalibration brought the returning wearers' mean from 19.41 to 15.63% MVC. In the separate 16-electrode experiment, five seconds worked better when each finger kept only part of its personal update. The day-two results varied across fingers and people."},
+  {key: "calibration-results", view: "results", path: "results/calibration", name: "Directional calibration replay"},
   {key: "replay", view: "replay", name: "Test on a different trial"},
   {key: "evidence", view: "evidence", name: "Test across people"}
 ];
@@ -83,9 +89,10 @@ function updateCue() {
         (after > before ? "The population model did better on this recording." : "The per-finger errors show where the fit gained or lost accuracy.");
   }
   if (step.key === "evidence") {
-    const row = boot.cohort.find(record => record.session === day);
-    cue = "Both models had the same 125 readings. On day " + day + ", the directional fit lowered error for " + row.improved + " of 20 people." +
-      (day === "2" ? " My next test would repeat this with a physical band after repositioning the electrodes." : " The mean gain was smaller on this day, and its interval includes zero.");
+    const method = byId("cohort-method").value;
+    const row = boot.cohort.find(record => record.session === day).comparisons[method];
+    cue = "On day " + day + ", the " + comparisonLabels[method][1].toLowerCase() + " lowered mean error for " +
+      row.improved + " of 20 people. Bars below zero show wearers whose error increased.";
   }
   byId("guide-cue").textContent = cue || "Fit the wearer’s profile to open the held-out replay.";
 }
@@ -129,12 +136,17 @@ function route(scroll = true) {
     byId("next").textContent = slide === steps.length - 1 ? "Finish" : "Next";
   }
   if (lastView !== activeView) pause();
-  byId("benchmark-results").hidden = step?.key === "calibration-results";
+  const calibrationSlide = step?.key === "hybrid-calibration";
+  byId("benchmark-results").hidden = step?.key === "calibration-results" || calibrationSlide;
+  byId("hybrid-calibration").hidden = step?.key === "calibration-results";
+  byId("calibration-results").hidden = calibrationSlide;
+  byId("directional-comparison").hidden = calibrationSlide;
   if (activeView === "results" && !byId("benchmark-results").hidden) drawBenchmark();
   if (activeView === "replay" && profile) { drawForce(); updateFrame(); }
   if (activeView === "evidence") drawCohort();
   document.title = byId("view-" + activeView).querySelector("h1").textContent + " · EMGForce";
   if (page === "results" && key === "calibration") byId("calibration-results").scrollIntoView();
+  else if (page === "results" && key === "hybrid-calibration") byId("hybrid-calibration").scrollIntoView();
   else if (scroll) window.scrollTo(0, 0);
 }
 function exitGuide() {
@@ -172,10 +184,10 @@ function drawBenchmark() {
   const index = Number(benchmarkFinger.value);
   const name = titleCase(boot.fingers[index]);
   const trace = boot.paperTrace;
-  const series = ["measured", "fir", "transformer"].map((key, i) => ({
-    x: trace.time, y: trace[key][index], name: ["Measured", "Paper FIR", "Transformer"][i],
-    type: "scatter", mode: "lines",
-    line: {color: [traceColors[0], traceColors[1], traceColors[3]][i], width: i === 0 ? 2.1 : 1.7, dash: i === 1 ? "dash" : "solid"},
+  const series = all("[data-benchmark-series]").map((button, i) => ({
+    x: trace.time, y: trace[button.dataset.benchmarkSeries][index], name: button.textContent.trim(),
+    type: "scatter", mode: "lines", visible: button.getAttribute("aria-pressed") === "true",
+    line: {color: traceColors[i], width: i === 0 || i === 3 ? 2.1 : 1.7, dash: ["solid", "dash", "dot", "solid"][i]},
     hovertemplate: "%{y:.1f}% MVC<extra>%{fullData.name}</extra>"
   }));
   const axis = {fixedrange: true, gridcolor: "#344963", zerolinecolor: "#8495a8", nticks: 6};
@@ -185,11 +197,19 @@ function drawBenchmark() {
     xaxis: {...axis, title: {text: "Time in trial (s)"}, range: [trace.time[0], trace.time.at(-1)]},
     yaxis: {...axis, title: {text: "Force (%MVC)"}}, showlegend: false, hovermode: "x unified", dragmode: false
   }, plotConfig);
-  benchmarkPlot.setAttribute("aria-label", name + " force measured at the fingertip and predicted by the paper FIR and causal Transformer, in percent MVC.");
-  byId("benchmark-errors").textContent = name + " RMSE on this trial · FIR " + trace.rmse.fir[index].toFixed(2) +
-    "% MVC · Transformer " + trace.rmse.transformer[index].toFixed(2) + "% MVC";
+  const visibleNames = series.filter(s => s.visible).map(s => s.name);
+  benchmarkPlot.setAttribute("aria-label", name + " force (%MVC). " +
+    (visibleNames.length ? "Showing " + visibleNames.join(", ") + "." : "All traces hidden."));
+  byId("benchmark-errors").textContent = name + " RMSE (%MVC) · FIR " + trace.rmse.fir[index].toFixed(2) +
+    " · Transformer " + trace.rmse.transformer[index].toFixed(2) + " · Hybrid " + trace.rmse.hybrid[index].toFixed(2);
 }
 benchmarkFinger.onchange = drawBenchmark;
+all("[data-benchmark-series]").forEach(button => {
+  button.onclick = () => {
+    button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+    drawBenchmark();
+  };
+});
 
 const cursor = document.createElement("div");
 cursor.className = "time-cursor";
@@ -558,14 +578,20 @@ form.onsubmit = async event => {
 };
 
 function drawCohort() {
-  const row = boot.cohort.find(record => record.session === day);
+  const method = byId("cohort-method").value;
+  const [before, after] = comparisonLabels[method];
+  const row = boot.cohort.find(record => record.session === day).comparisons[method];
   all("[data-day]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.day === day)));
   byId("cohort-count").textContent = row.improved;
-  byId("cohort-signed").textContent = Number(row.reference_rmse_pct_mvc).toFixed(2) + "% MVC";
-  byId("cohort-directional").textContent = Number(row.candidate_rmse_pct_mvc).toFixed(2) + "% MVC";
-  byId("cohort-change").textContent = (-row.delta_points).toFixed(2) + " points";
+  byId("cohort-method-name").textContent = "the " + after.toLowerCase();
+  byId("cohort-before-label").textContent = before + " RMSE";
+  byId("cohort-after-label").textContent = after + " RMSE";
+  byId("cohort-before").textContent = row.before.toFixed(2) + "% MVC";
+  byId("cohort-after").textContent = row.after.toFixed(2) + "% MVC";
+  byId("cohort-change").textContent = row.reduction.toFixed(2) + " points";
   byId("cohort-interval").textContent = "The paired 95% bootstrap interval spans " +
-    signed(-row.ci95_high, 2) + " to " + signed(-row.ci95_low, 2) + " points." + (day === "1" ? " It includes zero." : "");
+    signed(row.interval[0], 2) + " to " + signed(row.interval[1], 2) + " points.";
+  byId("cohort-plot-caption").textContent = before + " minus " + after.toLowerCase() + " RMSE, in MVC points. Positive values favor the " + after.toLowerCase() + ".";
   updateCue();
   const ids = row.wearers.map((_, i) => String(i + 1).padStart(2, "0"));
   const change = row.wearers;
@@ -585,6 +611,7 @@ function drawCohort() {
   }));
 }
 all("[data-day]").forEach(button => { button.onclick = () => { day = button.dataset.day; drawCohort(); }; });
+byId("cohort-method").onchange = drawCohort;
 
 if (profile) {
   draftRows = structuredClone(profile.rows);

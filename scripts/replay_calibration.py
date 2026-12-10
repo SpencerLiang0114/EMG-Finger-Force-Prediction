@@ -12,10 +12,11 @@ from io import StringIO
 from itertools import product
 from pathlib import Path
 
-from flask import Flask, Response, render_template, request, send_from_directory
+from flask import Flask, Response, abort, render_template, request, send_from_directory
 import numpy as np
 import plotly
 
+from finger_hybrid import predict_hybrid
 from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
 from recording_io import parse_measurements
 from reproduce_random import percent_mvc
@@ -24,6 +25,8 @@ from sparse_calibration import CalibrationModel, match_windows
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 DIRECTIONAL = RESULTS / "directional_calibration"
+HYBRID = RESULTS / "within_subject_hybrid"
+CALIBRATION = RESULTS / "calibration_hybrid"
 LABELS = RESULTS / "sparse_calibration/subject18_s1_t1_5hz.csv"
 app = Flask(__name__)
 
@@ -118,17 +121,27 @@ def paper_results():
     reduction = (fir - transformer).mean(axis=1)
     draws = np.random.default_rng(17).choice(reduction, size=(20_000, len(reduction)))
     ci = np.percentile(draws.mean(axis=1), [2.5, 97.5])
-    with np.load(RESULTS / "within_subject_replay.npz", allow_pickle=False) as data:
-        trace = {name: data[name].T.round(5).tolist() for name in ("measured", "fir", "transformer")}
-        trace["time"] = data["time_s"].tolist()
-        trace["rmse"] = {name: np.sqrt(np.mean((data[name] - data["measured"])**2, axis=0)).tolist()
-                         for name in ("fir", "transformer")}
+    with (HYBRID / "paired.csv").open() as stream:
+        hybrid = {r["finger"]: r for r in csv.DictReader(stream)
+                  if (r["protocol"], r["reference"]) == ("leave_one_wearer_out", "transformer")}
+    with np.load(RESULTS / "within_subject_replay.npz") as data, np.load(HYBRID / "gates.npz") as gates:
         recording = {key: int(data[key]) for key in ("subject", "session", "trial")}
+        table = gates["held_out_tables"][list(gates["held_out_subjects"]).index(recording["subject"])]
+        measured = data["measured"]
+        curves = {name: data[name] for name in ("fir", "transformer")}
+        curves["hybrid"] = predict_hybrid(curves["fir"], curves["transformer"], table)
+        trace = {name: values.T.round(5).tolist() for name, values in {"measured": measured, **curves}.items()}
+        trace["time"] = data["time_s"].tolist()
+        trace["rmse"] = {name: np.sqrt(np.mean((values - measured)**2, axis=0)).tolist()
+                         for name, values in curves.items()}
+        gate_example = table[FINGERS.index("little")]
+        knots = gates["knots"].astype(int).tolist()
     return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), points=reduction.mean(),
                 ridge_reduction=(ridge - transformer).mean(),
                 percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
-                fingers=list(zip(FINGERS, fir.mean(axis=0), ridge.mean(axis=0), transformer.mean(axis=0), strict=True)),
-                trace=trace, recording=recording)
+                fingers=list(zip(FINGERS, fir.mean(axis=0), ridge.mean(axis=0), transformer.mean(axis=0),
+                                 [float(hybrid[f]["hybrid_rmse"]) for f in FINGERS], strict=True)),
+                hybrid=hybrid["all"], gate_example=gate_example, knots=knots, trace=trace, recording=recording)
 
 
 @cache
@@ -136,20 +149,48 @@ def cohort():
     with (DIRECTIONAL / "paired.csv").open() as stream:
         effects = {(r["session"], r["calibration_s"], r["reference"], r["candidate"]): r for r in csv.DictReader(stream)}
     days = [effects[day, "25", "legacy_sparse", "anatomical"] for day in ("1", "2")]
+    methods = {("5", "update_finger"), ("25", "equal")}
+    with (CALIBRATION / "paired.csv").open() as stream:
+        hybrids = {(r["session"], r["candidate"]): r for r in csv.DictReader(stream)
+                   if r["reference"] == "directional" and r["finger"] == "all" and r["reference_s"] == r["calibration_s"]
+                   and (r["calibration_s"], r["candidate"]) in methods}
     by_wearer = defaultdict(list)
     with (DIRECTIONAL / "scores.csv").open() as stream:
         for r in csv.DictReader(stream):
             if (r["protocol"], r["calibration_s"]) == ("grouped", "25") and r["method"] in ("legacy_sparse", "anatomical"):
-                by_wearer[r["session"], int(r["subject"]), r["method"]].append(float(r["rmse_pct_mvc"]))
+                by_wearer[r["session"], "25", int(r["subject"]), r["method"]].append(float(r["rmse_pct_mvc"]))
+    with (CALIBRATION / "scores.csv").open() as stream:
+        scored = methods | {("5", "directional"), ("25", "directional")}
+        for r in csv.DictReader(stream):
+            if (r["calibration_s"], r["model"]) in scored:
+                by_wearer[r["session"], r["calibration_s"], int(r["subject"]), r["model"]].append(float(r["rmse_pct_mvc"]))
     for day in days:
         session = day["session"]
         day["short_fit"] = effects[session, "5", "anatomical", "prior_floor"]
         day["population_rmse"] = effects[session, "5", "directional_population", "prior_floor"]["reference_rmse_pct_mvc"]
-        day["wearers"] = [
-            float(np.mean(by_wearer[session, person, "legacy_sparse"]) - np.mean(by_wearer[session, person, "anatomical"]))
-            for person in range(1, int(day["participants"]) + 1)
-        ]
+        day["comparisons"] = {}
+        for seconds, model, baseline in (("5", "update_finger", "directional"), ("25", "equal", "directional"),
+                                        ("25", "anatomical", "legacy_sparse")):
+            if model == "anatomical":
+                row = day
+                before, after = row["reference_rmse_pct_mvc"], row["candidate_rmse_pct_mvc"]
+            else:
+                row = hybrids[session, model]
+                before, after = row["reference_rmse"], row["candidate_rmse"]
+            differences = [np.mean(by_wearer[session, seconds, person, baseline]) -
+                           np.mean(by_wearer[session, seconds, person, model]) for person in range(1, 21)]
+            day["comparisons"][model] = dict(
+                before=float(before), after=float(after),
+                reduction=-float(row["delta_points"]), interval=[-float(row["ci95_high"]), -float(row["ci95_low"])],
+                improved=int(np.count_nonzero(np.asarray(differences) > 0)), wearers=differences)
     return days
+
+
+@cache
+def returning_wearers():
+    with (CALIBRATION / "transfer_paired.csv").open() as stream:
+        return {(int(r["calibration_s"]), r["reference"], r["candidate"]): r
+                for r in csv.DictReader(stream) if r["finger"] == "all"}
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -165,7 +206,7 @@ def index():
     data = example()[2]
     return render_template("calibration.html", readings=readings, default_readings=default, seconds=seconds,
                            result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
-                           electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
+                           transfer=returning_wearers(), electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
 
 
@@ -197,6 +238,15 @@ def raw_preview():
 @app.get("/benchmark.csv")
 def benchmark():
     return send_from_directory(DIRECTIONAL, "paired.csv", as_attachment=True)
+
+
+@app.get("/studies/<study>.csv")
+def study_scores(study):
+    files = {"finger-hybrid": (HYBRID, "paired.csv"), "new-wearers": (CALIBRATION, "paired.csv"),
+             "returning-wearers": (CALIBRATION, "transfer_paired.csv")}
+    if study not in files:
+        abort(404)
+    return send_from_directory(*files[study], as_attachment=True, download_name=study + ".csv")
 
 
 @app.get("/plotly.min.js")

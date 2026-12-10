@@ -7,16 +7,16 @@ from functools import partial
 import numpy as np
 from scipy.optimize import minimize
 
-from compare_models import fit_linear, histories
 from force_signal import FINGERS
 from reproduce_random import TRIM, pca_from_training
-from sequence_models import fit_sequence, predict_force
 
 
 KNOTS = (0., 10., 30.)  # Absolute predicted force in %MVC on each expert's axis.
 
 
 def _histories(features, pca, trim):
+    from compare_models import histories
+
     mean, sd, axes = pca
     return histories(((features - mean) / sd) @ axes, trim=trim)
 
@@ -30,6 +30,9 @@ class FIRTransformer:
     @classmethod
     def fit(cls, trials, *, device="cpu", seed=17):
         """Fit both branches on (full trial EMG features, benchmark-aligned %MVC targets) pairs."""
+        from compare_models import fit_linear
+        from sequence_models import fit_sequence, predict_force
+
         trials = list(trials)
         mean, sd, axes = pca_from_training([features for features, _ in trials])
         pca = (mean, sd, np.ascontiguousarray(axes))
