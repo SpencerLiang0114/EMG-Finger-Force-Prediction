@@ -8,6 +8,8 @@ A causal CNN scored **7.6736% MVC** on those same trials, ahead of a CNN–LSTM 
 
 With that budget, a Random calibration trial gave the lowest average error on held-out Random trials on both days. On day two the best of four prescribed movements scored 13.97% MVC, compared with 11.23% for Random. [Three follow-up experiments, individual regressions and reproduction commands](docs/followup_experiments.md)
 
+A 25-second recalibration of the **256-electrode FIR–Transformer hybrid** lowered day-two RMSE from 19.41 to 15.63% MVC across six returning wearers. On the separate 16-electrode benchmark, limiting each finger’s five-second personal update lowered mean error from 12.81 to 11.53 on day one and from 13.94 to 13.42 on day two. [Calibration methods, uncertainty and held-out results](docs/hybrid_calibration.md)
+
 ## Run the interview demo
 
 ```sh
