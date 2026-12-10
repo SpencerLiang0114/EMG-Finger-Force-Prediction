@@ -63,8 +63,8 @@ function route(scroll = true) {
   if (page === "main") { byId("main").focus(); return; }
   const lastView = activeView;
   const focused = document.activeElement;
-  activeView = viewNames.includes(page) ? page : (profile ? "overview" : "pipeline");
-  if (!profile && activeView === "replay") activeView = "results";
+  activeView = viewNames.includes(page) ? page : (profile ? "overview" : "calibration");
+  if (!profile && activeView === "replay") activeView = "calibration";
   const stage = stageNames.includes(key) ? key : (profile ? "acquire" : "calibration");
   all("[data-view]").forEach(section => { section.hidden = section.dataset.view !== activeView; });
   all("[data-nav]").forEach(link => {

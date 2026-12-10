@@ -1,5 +1,48 @@
-<section id="view-calibration" data-view="calibration" hidden>
-  <div class="page-head"><h1>Calibration results</h1></div>
+<section id="view-calibration" data-view="calibration" {% if not error %}hidden{% endif %}>
+  <div class="page-head"><h1>Wearer calibration</h1></div>
+  <form method="post" action="#calibration" class="panel cal-form" id="cal-form">
+    <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Participant 20 · Day 1 · Trial 1</span></div>
+    <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
+      {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
+    </fieldset>
+    <p class="timing-note">After the 410 ms EMG warm-up, the example has 22 usable pairs in 5 seconds and 122 in 25 seconds.</p>
+    <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
+      <div class="reading-fields">
+        <label class="field-title" for="sample-choice">Inspect a reading<select id="sample-choice"></select></label>
+        <label class="field-title" for="measurement-time">Timestamp (s)<input type="number" id="measurement-time" min="0" max="{{ (25 * hz - 1) / hz }}" step="any" required aria-describedby="aligned-window"></label>
+      </div>
+      <p id="aligned-window" class="fine"></p>
+      <div id="paired-emg" class="paired-emg" hidden><span>Mean EMG RMS, latest 59 ms</span><span>Flexors <b id="pair-flexor"></b></span><span>Extensors <b id="pair-extensor"></b></span></div>
+      <div class="force-fields">{% for finger in fingers %}<label>{{finger|title}} (V)<input type="number" step="any" data-voltage="{{loop.index0}}" required></label>{% endfor %}</div>
+    </fieldset>
+    <details {% if error %}open{% endif %} id="csv-editor"><summary>Edit measurement CSV</summary>
+      <label for="readings" class="fine">Timestamp in EMG samples, followed by the five finger voltages</label>
+      <textarea id="readings" name="readings" rows="6" spellcheck="false">{{readings}}</textarea>
+    </details>
+    <div class="form-actions"><button class="primary" type="submit" id="fit">Refit models</button><button type="button" class="quiet" id="restore-labels">Restore example</button></div>
+    <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
+  </form>
+  <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title" tabindex="-1">
+    <div class="panel-head"><h2 id="profile-title">Directional calibration replay</h2><span class="trial-tag">Participant 20 · Day 1 · Trial 5</span></div>
+    <p class="fine">Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
+    <div id="fit-result" {% if not result %}hidden{% endif %}>
+      <div class="fit-outcome">
+        <p id="fit-window-label"></p>
+        <p class="fit-score"><strong id="fit-rmse"></strong><span>% MVC</span></p>
+        <p id="fit-delta"></p>
+      </div>
+      <div class="fit-comparison">
+        <figure class="window-chart"><figcaption>Mean five-finger RMSE <span>Lower is better</span></figcaption>
+          {% for n, label in [(0,'Before fit'),(5,'5 seconds'),(25,'25 seconds')] %}
+          <div class="window-row" data-duration="{{n}}"><span>{{label}}</span><i aria-hidden="true"><b></b></i><output></output></div>
+          {% endfor %}
+        </figure>
+        <p id="signed-comparison"></p>
+      </div>
+      <a class="text-link" href="#replay">View trial 5 force traces <span aria-hidden="true">→</span></a>
+    </div>
+    <p id="fit-empty" {% if result %}hidden{% endif %}>Fit trial 1 measurements to see the trial 5 result.</p>
+  </section>
   <section class="panel" aria-labelledby="hybrid-cal-title">
     <h2 id="hybrid-cal-title">How much does calibration help?</h2>
     <div class="study-columns">
@@ -33,27 +76,6 @@
         <a class="text-link" href="#evidence">Compare individual wearers</a>
       </article>
     </div>
-  </section>
-  <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title" tabindex="-1">
-    <div class="panel-head"><h2 id="profile-title">Directional calibration replay</h2><span class="trial-tag">Participant 20 · Day 1 · Trial 5</span></div>
-    <p class="fine">Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
-    <div id="fit-result" {% if not result %}hidden{% endif %}>
-      <div class="fit-outcome">
-        <p id="fit-window-label"></p>
-        <p class="fit-score"><strong id="fit-rmse"></strong><span>% MVC</span></p>
-        <p id="fit-delta"></p>
-      </div>
-      <div class="fit-comparison">
-        <figure class="window-chart"><figcaption>Mean five-finger RMSE <span>Lower is better</span></figcaption>
-          {% for n, label in [(0,'Before fit'),(5,'5 seconds'),(25,'25 seconds')] %}
-          <div class="window-row" data-duration="{{n}}"><span>{{label}}</span><i aria-hidden="true"><b></b></i><output></output></div>
-          {% endfor %}
-        </figure>
-        <p id="signed-comparison"></p>
-      </div>
-      <a class="text-link" href="#replay">View trial 5 force traces <span aria-hidden="true">→</span></a>
-    </div>
-    <p id="fit-empty" {% if result %}hidden{% endif %}>Fit trial 1 measurements to see the trial 5 result. <a href="#pipeline/calibration">Open the calibration step</a></p>
   </section>
   {% set day_two = cohort|selectattr('session', 'equalto', '2')|first %}
   <div class="method-note result-calibration"><h2>Directional versus signed calibration</h2><div>

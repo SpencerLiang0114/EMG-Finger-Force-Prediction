@@ -48,19 +48,37 @@ For each fold, the new models select the population ridge penalty from 0.01, 0.1
 
 Each test participant supplies labels from trial 1 only. Trials 2–5 on both days supply 160 distinct test recordings, with 1,060 scoring timestamps per trial. Independent MVC references convert predictions to %MVC for scoring. Results weight participants equally after averaging across their trials and fingers. Intervals use 20,000 paired participant bootstrap samples, conditional on the fitted folds. The short-budget follow-up retained all 11,040 original trial–finger score rows and the original fold selections. [Evaluation code](../scripts/evaluate_directional_calibration.py)
 
-## Replay and reproduce
+## Web replay
 
-Launch the interview demo from the repository root.
+The population models trained on participants 01–14, with settings selected on 15–17. Participant 20's day-one trial 1 supplies the editable force readings. Trial 5 supplies the replay EMG and independent force measurements. Its mean five-finger RMSE was 16.27% MVC before calibration, 15.90% after a five-second fit, and 9.58% after a 25-second fit. This was the largest 25-second improvement among the reference decoder’s 24 held-out trials. [Run the web app](../README.md#run-locally) · [Scores](../results/directional_calibration/scores.csv)
+
+The flexor and extensor gain controls scale the eight inputs from each muscle group. A constant nonnegative gain scales the filtered signal, RMS and each time average by the same factor, so the model can recompute all five predictions directly from the stored EMG features.
+
+## Fit a personal model
+
+The example download includes raw recordings for the CLI and the web replay integration tests (about 80 MB). From the repository root, use Bash, `curl`, `shasum` and `uv` to fit the participant 18 profile on trial 1.
 
 ```sh
-uv run --python 3.12 scripts/replay_calibration.py
+bash scripts/download_hyser.sh --example
+uv run --python 3.12 scripts/calibrate_wearer.py \
+  --model results/directional_calibration/calibrator.npz \
+  --emg data/hyser/2.0.0/random_dataset/subject18_session1/random_raw_sample1 \
+  --labels results/sparse_calibration/subject18_s1_t1_5hz.csv \
+  --output /tmp/wearer.npz
 ```
 
-The reference models trained on participants 01–14 and selected settings on 15–17. Both models refit on the editable measurements from participant 20’s day-one trial 1. Trial 5 supplies the EMG for replay and the reference forces for scoring. A constant nonnegative gain on an electrode scales its filtered signal, RMS and all three time averages by the same factor. The interactive gain controls use this property to recompute all five predictions. The app scores the original recorded input. [Interview overview](http://127.0.0.1:8050/#overview) · [HySER dataset and attribution](../README.md#dataset)
+The CSV columns are `emg_sample,thumb_v,index_v,middle_v,ring_v,little_v`. Each row gives five signed force-transducer voltages on the 2,048 Hz EMG sample clock. [Input contract and streaming API](sparse_calibration.md#calibration-interface)
 
-The example scores **14.32% MVC before calibration, 16.09% after the revised five-second directional fit, and 12.04% after 25 seconds**. The signed baseline scores 13.69% at 25 seconds. The raw-record CLI exports the same profile and reproduces the held-out trace. [Raw-record commands](../README.md#fit-a-personal-model)
+Replay participant 18’s held-out trial 2 with the saved profile. With the bundled measurements, mean five-finger RMSE falls from 14.32 to 12.04% MVC. Add `--trace /tmp/forces.csv` to export the predictions and measurements.
 
-To regenerate the benchmark, reference calibrator and bundled replay from raw HySER files, run the following commands.
+```sh
+uv run --python 3.12 scripts/predict_wearable.py \
+  --model results/directional_calibration/calibrator.npz --profile /tmp/wearer.npz
+```
+
+## Reproduce the experiments
+
+Download the raw Random trials and MVC recordings for both days, then retrain the reference and grouped models and regenerate the bundled recordings.
 
 ```sh
 bash scripts/download_hyser.sh --wearable

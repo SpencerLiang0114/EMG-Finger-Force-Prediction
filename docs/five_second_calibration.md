@@ -32,7 +32,7 @@ The local EMG method and its settings were identified on validation before the s
 
 ## Reproduce
 
-Run from the repository root with the paper dataset and saved checkpoint. The local runner refits the original FIR on participants 01–14. Both runners write their validation choices before opening the test recordings. A second run reproduced both selection grids and both trial-score files byte for byte. [Dataset setup](../README.md#reproduce-the-paper)
+Run from the repository root with the paper dataset and saved checkpoint. The local runner refits the original FIR on participants 01–14. Both runners write their validation choices before opening the test recordings. A second run reproduced both selection grids and both trial-score files byte for byte. [Dataset setup](reproduction.md#reproduce-the-paper)
 
 ```sh
 uv run --python 3.12 scripts/evaluate_local_calibration.py

@@ -16,7 +16,7 @@
       </section>
       <section>
         <h2>Model</h2>
-        <p>A linear FIR and a causal Transformer read 410 ms of EMG. A learned gate uses the two predicted magnitudes to blend their estimates for each finger.</p>
+        <p>The replay uses 16 electrodes to estimate flexion and extension for each finger. Calibration adapts those estimates using the wearer's own force readings.</p>
       </section>
     </div>
     <figure class="overview-setup">
@@ -29,7 +29,7 @@
   <section class="overview-result" aria-labelledby="overview-result-title">
     <div>
       <h2 id="overview-result-title">Within-person benchmark</h2>
-      <p>Mean RMSE across {{ paper.hybrid.trials }} held-out trials, as a percentage of maximum voluntary contraction (MVC).</p>
+      <p>A separate 256-electrode benchmark compares three models across {{ paper.hybrid.trials }} held-out trials. Errors are mean RMSE as a percentage of maximum voluntary contraction (MVC).</p>
     </div>
     <dl class="overview-scores">
       <div><dt>Linear FIR</dt><dd>{{ '%.2f'|format(paper.fir) }}</dd></div>
@@ -37,5 +37,5 @@
       <div><dt>Hybrid</dt><dd>{{ '%.2f'|format(paper.hybrid.hybrid_rmse|float) }}</dd></div>
     </dl>
   </section>
-  <div class="overview-actions"><a class="primary" href="#pipeline/acquire">Start the pipeline <span aria-hidden="true">→</span></a></div>
+  <div class="overview-actions"><a class="primary" href="#replay">Open force replay <span aria-hidden="true">→</span></a></div>
 </section>

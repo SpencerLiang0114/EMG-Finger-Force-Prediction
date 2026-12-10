@@ -67,9 +67,18 @@ The inner validation chose a penalty of 1 for 29 of the 200 outer folds, 10 for 
 uv run --python 3.12 scripts/within_subject_ridge.py
 ```
 
+## Reproduce the paper
+
+```sh
+bash scripts/download_hyser.sh --paper
+uv run --python 3.12 scripts/reproduce_random.py --output results/random_fir_folds.csv
+uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
+uv run --python 3.12 scripts/export_benchmark_replay.py
+```
+
 ## Data
 
-The experiment uses 200 Random trials (20 subjects × 2 sessions × 5 trials) and 400 independent MVC force records (one per subject, session, finger and direction). The 1,600 signal files and three release metadata files total 5,256,145,027 bytes. Including local checksum manifests, the dataset occupies **5.26 GB**. [Download and rerun instructions](../README.md#reproduce-the-paper) · [HySER v2.0.0](https://physionet.org/content/hd-semg/2.0.0/)
+The experiment uses 200 Random trials (20 subjects × 2 sessions × 5 trials) and 400 independent MVC force records (one per subject, session, finger and direction). The 1,600 signal files and three release metadata files total 5,256,145,027 bytes. Including local checksum manifests, the dataset occupies **5.26 GB**. [Download and rerun instructions](#reproduce-the-paper) · [HySER v2.0.0](https://physionet.org/content/hd-semg/2.0.0/)
 
 The v1.0.0 and v2.0.0 manifests agree on all 1,599 benchmark signal files they share. Version 2 includes the remaining force signal for subject 10, session 1, trial 1. All selected v2 files passed SHA-256 verification. [Original manifest](https://physionet.org/files/hd-semg/1.0.0/SHA256SUMS.txt) · [v2 manifest](https://physionet.org/files/hd-semg/2.0.0/SHA256SUMS.txt)
 

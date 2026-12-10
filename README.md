@@ -1,126 +1,54 @@
-# EMGForce · Five-finger force prediction from forearm EMG
+# EMG finger force prediction and calibration
 
-**A per-finger FIR–Transformer hybrid reduced mean error on all five fingers in the within-person HySER Random benchmark.** Across 200 held-out trials, mean RMSE was 7.0848% of maximum voluntary contraction (MVC) for the hybrid, 7.4065% for the Transformer and 8.5745% for the reproduced FIR. The hybrid assigns each branch a weight based on the finger and the two current force estimates. [Hybrid results and reproduction](docs/finger_hybrid.md) · [Four standalone models](docs/reproduction.md#within-subject-neural-comparison)
+This local web app predicts thumb, index, middle, ring, and little-finger force from forearm EMG. Replay a HySER recording, change the EMG amplitude, or fit the model with measured forces from a separate calibration trial.
 
-A causal CNN scored **7.6736% MVC** on those same trials, ahead of a CNN–LSTM (8.4440%), LSTM (8.7801%) and RNN (9.4868%). It improved on FIR for all 20 participants. [Architecture designs, research papers and new-wearer results](docs/architecture_comparison.md)
+## Run locally
 
-**For new wearers, directional calibration reduced day-two error for 19 of 20 participants.** A 16-electrode decoder estimates five signed fingertip forces at 51.2 Hz. The signed baseline and directional decoder received the same 125 readings over 25 seconds of trial 1. Day-two RMSE on held-out trials fell from **11.97 to 11.23% MVC**, a 6.2% relative reduction (paired 95% interval for the reduction, 0.53–0.95 points). Day one fell from 11.28 to 10.89% MVC, with an interval that includes zero. [Wearable architecture](docs/pipeline.md#wearer-calibration-and-inference) · [Controlled comparisons](docs/directional_calibration.md)
-
-With that budget, a Random calibration trial gave the lowest average error on held-out Random trials on both days. On day two the best of four prescribed movements scored 13.97% MVC, compared with 11.23% for Random. [Three follow-up experiments, individual regressions and reproduction commands](docs/followup_experiments.md)
-
-A 25-second recalibration of the **256-electrode FIR–Transformer hybrid** lowered day-two RMSE from 19.41 to 15.63% MVC across six returning wearers. On the separate 16-electrode benchmark, limiting each finger’s five-second personal update lowered mean error from 12.81 to 11.53 on day one and from 13.94 to 13.42 on day two. [Calibration methods, uncertainty and held-out results](docs/hybrid_calibration.md)
-
-## Run the interview demo
+Run this command from the repository root with uv installed. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```sh
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-The demo opens on **Overview** with the HySER dataset, prediction task, hybrid model and benchmark scores. The tabs follow **Overview → Pipeline → Results → Calibration → Replay → Evidence**. The recordings, models, charts and font are bundled for offline use after dependency setup. [Open the demo](http://127.0.0.1:8050/)
+Open [the replay](http://127.0.0.1:8050/#replay). On the first run, uv installs Python 3.12 if needed and the script’s pinned dependencies. The trained models, example measurements, replay signals, and chart assets are included in the repository. The demo runs on CPU and works offline after setup.
 
-1. Start the pipeline with the recording setup, then follow synchronization and preprocessing to the 410 ms EMG history. [Collection](http://127.0.0.1:8050/#pipeline/acquire)
-2. Inspect participant 18’s little finger at 15 seconds. The branches predict opposite directions. Change the finger or time to see how the learned gate combines their signed estimates. [Interactive gate](http://127.0.0.1:8050/#pipeline/model)
-3. Trace which recordings fit each part of the model, then step through the wearable decoder and calibration. In Results, compare predictions against the fingertip sensor for participant 2, the best-scoring wearer (3.7953% MVC across ten trials). The middle finger on day 1, trial 2 had this wearer’s lowest hybrid RMSE among traces where it beat both branches (2.22% MVC, versus 2.49 for the Transformer and 3.20 for FIR). [Training split](http://127.0.0.1:8050/#pipeline/design) · [Held-out recording](http://127.0.0.1:8050/#results/recording)
+## Try the demo
 
-The **Calibration** page shows the first-time and returning wearer studies alongside the directional replay result. In **Pipeline → Calibration**, open **Refit directional replay** to refit the directional decoder on participant 20’s day-one measurements and replay trial 5. This recording had the largest five-finger RMSE reduction among the reference decoder’s 24 held-out trials after 25 seconds of calibration (16.27 to 9.58% MVC). [Calibration results](http://127.0.0.1:8050/#calibration) · [Editable fit](http://127.0.0.1:8050/#pipeline/calibration)
+1. **Replay recorded data.** Press **Play** or scrub the timeline. Select a finger to compare its measured force with predictions before and after calibration. The five-finger panel reports all outputs at the selected instant. Negative values indicate flexion and positive values indicate extension.
+2. **Change the EMG.** In **Adjust EMG input**, move the flexor or extensor gain and watch the predictions update. Select **Restore recorded EMG** to compare them with the original force measurements again.
+3. **Fit a personal model.** Open **Calibration**, select a trial 1 reading, and enter the five measured fingertip voltages. Each timestamp identifies the corresponding recorded EMG window. You can also paste timestamped rows under **Edit measurement CSV**. Select **Refit models**, then **View trial 5 force traces** to see the effect on a separate recording. **Restore example** recovers the original measurements.
 
-![Recorded forearm EMG, five fingertip readouts, held-out force predictions and before/after trial error](results/directional_calibration/replay.png)
+![Trial 5 replay showing recorded EMG, the five fingertip readouts, measured and predicted thumb force, and mean error before and after calibration.](results/directional_calibration/replay.png)
 
-## Force-reading budget
+## Model and calibration
 
-The original signed decoder used **20× fewer force readings over 25 seconds**. Across 20 held-out people and 160 scoring trials, mean RMSE rose by 0.13 MVC points on day one and 0.10 on day two. The upper bounds of both paired 95% intervals were 0.28 points, within the 0.5-point margin set before evaluation. Each reading contains all five fingertip voltages. [Paired results](results/sparse_calibration/paired.csv)
+The replay decoder uses 16 of HySER’s 256 electrodes. A causal filter removes drift and mains interference. Every 40 samples, the decoder summarizes the previous 410 ms of activity into 48 RMS features. Two ridge-regression outputs per finger estimate flexion and extension. Their difference gives signed force at 51.2 Hz. The chart expresses force as a percentage of that finger’s maximum voluntary contraction (% MVC). [Streaming decoder](scripts/wearable_decoder.py) · [Model training](scripts/evaluate_directional_calibration.py)
 
-| Calibration input | Readings | Elapsed time | Day 1 RMSE (%MVC) | Day 2 RMSE (%MVC) |
-| --- | ---: | ---: | ---: | ---: |
-| Continuous force at 100 Hz | 2,500 | 25 s | 11.14 | 11.87 |
-| Sparse force at 5 Hz | 125 | 25 s | 11.28 | 11.97 |
-| Sparse readings concentrated in the first five seconds | 125 | 5 s | 13.46 | 14.99 |
+The bundled population model trained on participants 1–14, with settings selected on participants 15–17. A new wearer supplies five simultaneous force readings at each calibration timestamp. The fit pairs them with the most recent complete EMG window and adjusts the population weights using regularized least squares. At 5 Hz, a 25-second calibration supplies 125 readings and 122 usable pairs after warm-up. Trial 5 force measurements are used only for evaluation. [Calibration implementation](scripts/sparse_calibration.py) · [Web app](scripts/replay_calibration.py)
 
-Spreading the readings across 25 seconds helped 18 of 20 people on day one and all 20 on day two compared with concentrating them in five seconds. Both schedules supplied 122 distinct usable EMG windows. [Matched-reading comparison](results/sparse_calibration/schedule.csv) · [Method, ablations and failure cases](docs/sparse_calibration.md)
-
-## Fit a personal model
-
-From the repository root, use Bash, `curl`, `shasum` and `uv`. The first command downloads about 53 MB of HySER signals. The second fits a decoder from participant 18's first recording and the supplied 125-row measurement file.
-
-```sh
-bash scripts/download_hyser.sh --example
-uv run --python 3.12 scripts/calibrate_wearer.py \
-  --model results/directional_calibration/calibrator.npz \
-  --emg data/hyser/2.0.0/random_dataset/subject18_session1/random_raw_sample1 \
-  --labels results/sparse_calibration/subject18_s1_t1_5hz.csv \
-  --output /tmp/wearer.npz
-```
-
-To supply your own measurements, use the same CSV columns and timestamp each reading on the EMG sample clock. The input adapter reads named channels from a WFDB record. The Python interface also accepts raw voltage packets directly. [Input contract and Python API](docs/sparse_calibration.md#calibration-interface)
-
-## Run a held-out prediction
-
-Replay the exported directional profile on participant 18’s second trial in 40-sample packets and print before/after RMSE and MAE for every finger.
-
-```sh
-uv run --python 3.12 scripts/predict_wearable.py \
-  --model results/directional_calibration/calibrator.npz --profile /tmp/wearer.npz
-```
-
-Use `--trace /tmp/forces.csv` to export measured and predicted forces. Running the script without arguments reproduces the continuous-label signed baseline below, with 25 seconds of calibration. Use `--seconds 5` for its shorter fit. [Baseline trace](results/wearable/example.csv) · [Streaming and calibration API](docs/wearable.md#using-the-decoder)
-
-![Measured and predicted force for each finger on participant 18’s held-out trial, alongside the change in error for every held-out participant on both days](results/wearable/calibration.png)
-
-## What calibration changes
-
-For the continuous-label baseline, each wearer supplies forces from trial 1. Trials 2–5 are held back for scoring. Five participant-grouped folds cover all 20 people on both days, giving 160 distinct evaluation trials. RMSE is expressed as a percentage of the finger’s maximum voluntary contraction (MVC). [Splits and selected penalties](results/wearable/selections.csv) · [Trial and finger scores](results/wearable/scores.csv)
-
-| 16-channel model | Day 1 RMSE (%MVC) | Day 2 RMSE (%MVC) |
+| Held-out recording(s) | Before calibration | After 25 seconds |
 | --- | ---: | ---: |
-| Population model, no personal labels | 12.69 | 14.49 |
-| Five seconds from the current day | 12.92 | 14.15 |
-| 25 seconds from the current day | **11.14** | **11.87** |
-| Reuse day one’s 25-second profile | — | 14.75 |
+| Demo · participant 20, day 1, trial 5 | 16.27 | 9.58 |
+| Day 1 · 20 participants, trials 2–5 | 12.48 | 10.89 |
+| Day 2 · 20 participants, trials 2–5 | 14.54 | 11.23 |
 
-Fresh 25-second calibration beat the population model for 19 of 20 people on day one and all 20 on day two. Five seconds helped only 9 of 20 on day one. The figure includes the participant whose day-one error rose sharply and the middle finger that got worse in the example trial. [Participant analysis](docs/wearable.md#where-calibration-fails)
+Values are mean per-finger root mean squared error in % MVC. The demo recording had the largest improvement among the reference model’s 24 held-out trials. The two cohort rows use participant-grouped folds and a fresh calibration each day. [Trial scores](results/directional_calibration/scores.csv) · [Paired cohort results](results/directional_calibration/paired.csv)
 
-## Reproduce the experiments
+## Trade-offs
 
-Download the raw Random recordings and MVC references for both days. The sparse-calibration runner fits its population model and priors, selects settings on separate validation participants, exports the reference calibrator and scores all 20 outer-fold participants.
-
-```sh
-bash scripts/download_hyser.sh --wearable
-uv run --python 3.12 scripts/evaluate_directional_calibration.py
-uv run --python 3.12 scripts/evaluate_sparse_calibration.py
-uv run --python 3.12 scripts/report_sparse_calibration.py
-```
-
-The electrode-layout comparison uses the same download and the original continuous force recordings. With 25 seconds of calibration, 256 electrodes scored 10.72% MVC on day one and 10.90% on day two. The 16-electrode layout uses one-sixteenth of the raw sample bandwidth. [Electrode comparison](docs/wearable.md)
-
-```sh
-uv run --python 3.12 scripts/evaluate_wearable.py
-uv run --python 3.12 scripts/predict_wearable.py --trace results/wearable/example.csv
-uv run --python 3.12 scripts/report_wearable.py
-```
-
-### Reproduce the paper
-
-The within-person FIR reproduction reached **8.5745% MVC**, matching Jiang et al.’s **8.57%** and all 100 published participant–finger entries at their printed precision. A causal Transformer scored **7.4065%** on the same 200 held-out trials. This experiment trains on four trials from the person being tested. [Table VII reproduction](docs/reproduction.md) · [Within-person neural and ridge comparisons](docs/reproduction.md#within-subject-neural-comparison)
-
-```sh
-bash scripts/download_hyser.sh --paper
-uv run --python 3.12 scripts/reproduce_random.py --output results/random_fir_folds.csv
-uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
-uv run --python 3.12 scripts/export_benchmark_replay.py
-```
-
-The research pipeline also compares new-user FIR, ridge, Mamba and Transformer models, context lengths, and affine, neural-head and local calibration. Each experiment includes its selection rule, scores and reproduction command. [Pipeline design](docs/pipeline.md) · [Four-model comparison](docs/cross_user_models.md) · [Context lengths](docs/context_calibration.md) · [Five-second calibration studies](docs/five_second_calibration.md)
-
-## Tests
-
-Run after the example download to include the raw-record integration tests. The suite covers packet timing, gaps, sparse-label alignment, independent calibration solves, fold membership, legacy score parity and reconstruction of the paired comparisons.
-
-```sh
-PYTHONPATH=scripts uv run --python 3.12 --with numpy==2.3.5 --with scipy==1.15.3 \
-  --with wfdb==6.2.0 --with torch==2.8.0 --with mambapy==1.2.0 \
-  --with flask==3.1.2 --with plotly==6.3.1 python -m unittest discover -s tests
-```
+- The browser uses recorded EMG with adjustable muscle-group gains. This keeps the entire flow testable on a laptop. The Python decoder also accepts packets of raw EMG. [Streaming API and raw-record example](docs/directional_calibration.md#fit-a-personal-model)
+- The 16-electrode model can adapt from a few paired readings. A five-second fit gives only 22 usable pairs and can increase held-out error. The **Results** tab reports a separate 256-electrode FIR–Transformer benchmark trained on four same-day trials per wearer. [Calibration study](docs/directional_calibration.md) · [Within-person benchmark](docs/finger_hybrid.md)
 
 ## Dataset
 
-Xinyu Jiang, Chenyun Dai, Xiangyu Liu and Jiahao Fan released HySER v2.0.0 on PhysioNet under the Open Data Commons Attribution License v1.0. The downloader verifies every selected file against the release’s SHA-256 manifest. [Dataset and license](https://physionet.org/content/hd-semg/2.0.0/) · [Original paper](https://doi.org/10.1109/TNSRE.2021.3082551) · [PhysioNet citation](https://doi.org/10.1038/s44360-026-00096-z)
+Jiang, X., Dai, C., Liu, X., and Fan, J. (2023). *Open Access Dataset and Toolbox of High-Density Surface Electromyogram Recordings*, version 2.0.0. PhysioNet. The bundled replay and measurements derive from the Random and MVC tasks under the Open Data Commons Attribution License v1.0. [Dataset DOI](https://doi.org/10.13026/hxan-pe94) · [PhysioNet release and license](https://physionet.org/content/hd-semg/2.0.0/) · [Original paper](https://doi.org/10.1109/TNSRE.2021.3082551) · [PhysioNet citation](https://doi.org/10.1038/s44360-026-00096-z)
+
+## Tests and reproduction
+
+Run the suite from the repository root on macOS or Linux.
+
+```sh
+PYTHONPATH=scripts uv run --python 3.12 --with-requirements tests/requirements.txt python -m unittest discover -s tests
+```
+
+The suite uses the bundled artifacts. To include the five raw-record integration tests, first run `bash scripts/download_hyser.sh --example` (about 80 MB). Full retraining uses a larger download. [Reproduce the calibration study](docs/directional_calibration.md#reproduce-the-experiments) · [Reproduce the within-person benchmark](docs/reproduction.md#reproduce-the-paper)

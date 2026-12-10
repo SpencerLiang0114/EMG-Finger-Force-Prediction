@@ -17,10 +17,10 @@
     <a class="brand" href="#overview" aria-label="EMGForce overview"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>EMGForce</a>
     <nav aria-label="Workspace">
       <a data-nav="overview" href="#overview"{% if not error %} aria-current="page"{% endif %}>Overview</a>
-      <a data-nav="pipeline" href="#pipeline/acquire"{% if error %} aria-current="page"{% endif %}>Pipeline</a>
-      <a data-nav="results" href="#results">Results</a>
-      <a data-nav="calibration" href="#calibration">Calibration</a>
       <a data-nav="replay" href="#replay">Replay</a>
+      <a data-nav="calibration" href="#calibration"{% if error %} aria-current="page"{% endif %}>Calibration</a>
+      <a data-nav="pipeline" href="#pipeline/acquire">Pipeline</a>
+      <a data-nav="results" href="#results">Results</a>
       <a data-nav="evidence" href="#evidence">Evidence</a>
     </nav>
   </div>
@@ -70,7 +70,7 @@
         </div>
         <div class="raw-chart"><canvas id="raw-plot" role="img" aria-label="Recorded voltage over the 410 milliseconds preceding the force prediction"></canvas></div>
         <div class="axis-caption"><span>−410 ms</span><span>Current prediction</span></div>
-        <details id="adjust"><summary>Adjust EMG input</summary>
+        <details id="adjust" open><summary>Adjust EMG input</summary>
           <p>The waveform shows one electrode. Each gain scales all eight channels in its muscle group throughout the recording.</p>
           <div class="gain-row"><label for="flexor">Flexor gain</label><input id="flexor" type="range" min="0" max="2" step="0.05" value="1"><output for="flexor" id="flexor-val">1.00×</output></div>
           <div class="gain-row"><label for="extensor">Extensor gain</label><input id="extensor" type="range" min="0" max="2" step="0.05" value="1"><output for="extensor" id="extensor-val">1.00×</output></div>
@@ -89,6 +89,7 @@
           </details>
         </div>
         <p id="unscored" hidden>These gains change the EMG supplied to the decoder. The recorded force belongs to the original signal. Restore recorded EMG to score the predictions.</p>
+        <a class="text-link" href="#calibration">Edit calibration measurements <span aria-hidden="true">→</span></a>
       </section>
     </div>
   </section>

@@ -1,4 +1,4 @@
-<section id="view-pipeline" data-view="pipeline" {% if not error %}hidden{% endif %}>
+<section id="view-pipeline" data-view="pipeline" hidden>
   <div class="page-head"><h1>From forearm EMG to fingertip force</h1></div>
   <nav class="pipeline-nav" aria-label="Research pipeline stages">
     {% for key, name in [('acquire', 'Collection'), ('sync', 'Synchronization'), ('features', 'Preprocessing'), ('model', 'Architectures'), ('design', 'Training'), ('wearable', 'Wearable decoder'), ('calibration', 'Calibration')] %}
@@ -6,7 +6,7 @@
     {% endfor %}
   </nav>
 
-  <article class="stage-panel" data-stage="acquire" {% if error %}hidden{% endif %}>
+  <article class="stage-panel" data-stage="acquire">
     <div class="stage-copy"><h2>Record muscle activity and force together</h2>
       <h3>HySER Random task</h3>
       <p>20 participants × 2 days × 5 trials. In each 25-second trial, participants pushed or pulled with any combination of fingers held in fixed supports.</p>
@@ -196,7 +196,7 @@
     </figure>
   </article>
 
-  <article class="panel architecture-panel" data-stage="calibration" {% if not error %}hidden{% endif %}>
+  <article class="panel architecture-panel" data-stage="calibration" hidden>
     <h2>Calibrate the wearable hybrid</h2>
     {% set day_one = cohort|selectattr('session', 'equalto', '1')|first %}
     <div class="calibration-benchmark">
@@ -217,33 +217,9 @@
              alt="Each RMS history produces two equal-weight ridge and Transformer averages, one with population readouts and one with personal readouts. Subtract the population average from the personal average. Multiply the difference for each finger by its validation-selected weight from zero to one in quarter steps and add it back to the population average. On held-out trials 2–5, the model predicts five signed transducer voltages at 51.2 Hz.">
       </figure>
     </div>
-    <details class="cal-inputs" {% if error %}open{% endif %}><summary>Refit directional replay</summary>
-      <form method="post" action="#pipeline/calibration" class="cal-form" id="cal-form">
-        <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Trial 1</span></div>
-        <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
-          {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
-        </fieldset>
-        <p class="timing-note">After the 410 ms EMG warm-up, the example has 22 usable pairs in 5 seconds and 122 in 25 seconds.</p>
-        <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
-          <div class="reading-fields">
-            <label class="field-title" for="sample-choice">Inspect a reading<select id="sample-choice"></select></label>
-            <label class="field-title" for="measurement-time">Timestamp (s)<input type="number" id="measurement-time" min="0" max="{{ (25 * hz - 1) / hz }}" step="any" required aria-describedby="aligned-window"></label>
-          </div>
-          <p id="aligned-window" class="fine"></p>
-          <div id="paired-emg" class="paired-emg" hidden><span>Mean EMG RMS, latest 59 ms</span><span>Flexors <b id="pair-flexor"></b></span><span>Extensors <b id="pair-extensor"></b></span></div>
-          <div class="force-fields">{% for finger in fingers %}<label>{{finger|title}} (V)<input type="number" step="any" data-voltage="{{loop.index0}}" required></label>{% endfor %}</div>
-        </fieldset>
-        <details {% if error %}open{% endif %} id="csv-editor"><summary>Edit measurement CSV</summary>
-          <label for="readings" class="fine">Timestamp in EMG samples, followed by the five finger voltages</label>
-          <textarea id="readings" name="readings" rows="6" spellcheck="false">{{readings}}</textarea>
-        </details>
-        <div class="form-actions"><button class="primary" type="submit" id="fit">Refit models</button><button type="button" class="quiet" id="restore-labels">Restore example</button></div>
-        <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
-      </form>
-    </details>
     <div class="result-links">
       <a class="text-link" href="#results">View benchmark results <span aria-hidden="true">→</span></a>
-      <a class="text-link" href="#calibration/replay">View directional calibration results</a>
+      <a class="text-link" href="#calibration">Fit the directional decoder</a>
     </div>
   </article>
 </section>

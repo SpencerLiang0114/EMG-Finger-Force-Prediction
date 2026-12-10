@@ -291,8 +291,8 @@ td:first-child,th:first-child{text-align:left}
 .wearable-models .signal-flow{margin-top:9px}.wearable-models li{padding:10px}
 .method-note{margin:24px 0;padding:22px 25px;background:#e3ebf3;border-radius:10px;display:grid;grid-template-columns:minmax(190px,.68fr) minmax(0,2fr);gap:30px}
 .method-note h2{font-size:19px}.method-note p{max-width:85ch}
-.cal-form{max-width:760px;margin:16px 0}
-.cal-inputs+.text-link{margin-top:20px}
+.cal-form>fieldset,.cal-form>details{max-width:760px}
+.fit-effect+.panel{margin-top:18px}
 .trial-tag{font-size:12px;font-weight:650;border:1px solid var(--rule);border-radius:5px;padding:2px 8px;white-space:nowrap}
 .window-picker{margin-top:20px}.window-picker legend{margin-bottom:6px}
 .window-picker label{display:inline-block;position:relative;cursor:pointer}

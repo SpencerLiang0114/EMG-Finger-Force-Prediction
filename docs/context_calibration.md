@@ -68,7 +68,7 @@ The five-second replay uses the selected neural context and method with the lowe
 
 ## Reproduce
 
-Run from the repository root with the [paper dataset](../README.md#reproduce-the-paper).
+Run from the repository root with the [paper dataset](reproduction.md#reproduce-the-paper).
 
 ```sh
 uv run --python 3.12 scripts/train_context_models.py

@@ -67,6 +67,6 @@ for first_sample in range(0, len(raw), 64):
     force_volts = model.predict(features)  # One row per end index, five ordered fingers.
 ```
 
-The prediction command fits and saves profiles with the same API. Load a saved profile with `ForceDecoder.load(path)` and process subsequent trials with a fresh `EMGStream`. To run the dense model, pass `--model results/wearable/decoder_256.npz`. [Prediction command](../scripts/predict_wearable.py) · [Dataset and reproduction commands](../README.md#reproduce-the-experiments)
+The prediction command fits and saves profiles with the same API. Load a saved profile with `ForceDecoder.load(path)` and process subsequent trials with a fresh `EMGStream`. To run the dense model, pass `--model results/wearable/decoder_256.npz`. [Prediction command](../scripts/predict_wearable.py) · [Dataset and reproduction commands](directional_calibration.md#reproduce-the-experiments)
 
 On an Apple M5 Pro, one raw 40-sample packet through filtering, features and prediction took **0.032 ms p95** for 16 channels and **0.130 ms p95** for 256 channels. Neither missed the 19.53 ms update deadline over 1,240 timed predictions per layout after 20 warm-ups. The input was in-memory recorded EMG. Signal acquisition, radio transport and actuator response are outside this timing. [Timing measurements](../results/wearable/latency.csv)
