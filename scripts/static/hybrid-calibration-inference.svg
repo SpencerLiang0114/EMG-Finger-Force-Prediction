@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="516" viewBox="0 0 384 516" role="img" aria-labelledby="title" aria-describedby="desc">
+  <title id="title">Per-finger residual blend of population and personal predictions</title>
+  <desc id="desc">At each timestep, the same RMS history and fixed feature transforms feed both readout profiles. B zero averages the population ridge and Transformer predictions. B one averages their calibrated counterparts. The difference is multiplied by a separate weight for each finger, selected from zero to one in quarter steps on day-one validation wearers. Add the weighted difference to B zero to predict five signed voltages at 51.2 Hz.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#46665f"/></marker>
+    <style>
+      text{font-family:Arial,sans-serif;font-size:15px;text-anchor:middle;fill:#182d49}
+      .heading{font-weight:700}.label{font-size:13px;fill:#3f605a}.math{font:18px Georgia,serif}
+      .wire,.edge{fill:none;stroke:#46665f;stroke-width:1.55}.edge{marker-end:url(#arrow)}
+      .base{fill:#edf3f9;stroke:#89a5bf}.blend{fill:#def0e9;stroke:#679b8d}
+      .fixed{fill:#f3f9f6;stroke:#82aaa0;stroke-dasharray:5 4}
+      .result{fill:#176655}.white{fill:#fff}.light{font-size:13px;fill:#e5f4ef}
+    </style>
+  </defs>
+  <rect class="blend" x="84" y="14" width="216" height="54" rx="5"/>
+  <text class="heading" x="192" y="36">Causal RMS history</text>
+  <text class="label" x="192" y="55">21 × 16 · every 40 EMG samples</text>
+  <path class="edge" d="M192 68v20"/>
+  <rect class="fixed" x="50" y="90" width="284" height="54" rx="5"/>
+  <text class="heading" x="192" y="112">Fixed feature maps</text>
+  <text class="label" x="192" y="131">48 pooled features · 64 Transformer values</text>
+  <path class="wire" d="M192 144v13H98"/>
+  <path class="edge" d="M98 157v17"/><path class="edge" d="M192 157h94v17"/>
+
+  <rect class="base" x="12" y="176" width="172" height="63" rx="5"/>
+  <text class="heading" x="98" y="199">Population blend</text>
+  <text class="math" x="98" y="223">B₀ = (D₀ + T₀) / 2</text>
+  <rect class="blend" x="200" y="176" width="172" height="63" rx="5"/>
+  <text class="heading" x="286" y="199">Personal blend</text>
+  <text class="math" x="286" y="223">B₁ = (D₁ + T₁) / 2</text>
+  <path class="edge" d="M98 239v15h7v20"/>
+  <path class="edge" d="M286 239v15H169v20"/>
+  <path class="edge" d="M98 254H24v137h26"/>
+  <circle cx="98" cy="254" r="2.4" fill="#46665f"/>
+  <rect class="blend" x="46" y="276" width="154" height="62" rx="5"/>
+  <text class="heading" x="123" y="300">Personal correction</text>
+  <text class="math" x="123" y="324">ΔB = B₁ − B₀</text>
+  <rect class="fixed" x="209" y="276" width="163" height="62" rx="5"/>
+  <text class="label" x="290.5" y="299">Day-one validation</text>
+  <text class="math" x="290.5" y="324" style="font-size:16px">α<tspan baseline-shift="sub" font-size="11">f</tspan> ∈ {0, ¼, ½, ¾, 1}</text>
+  <path class="edge" d="M123 338v21"/><path class="edge" d="M290.5 338v21"/>
+
+  <rect class="blend" x="52" y="361" width="280" height="60" rx="5"/>
+  <text class="heading" x="192" y="383">Per-finger residual blend</text>
+  <text class="math" x="192" y="407">ŷ = B₀ + α ⊙ ΔB</text>
+  <path class="edge" d="M192 421v26"/>
+  <rect class="result" x="54" y="449" width="276" height="54" rx="5"/>
+  <text class="heading white" x="192" y="472">Five signed transducer voltages</text>
+  <text class="light" x="192" y="491">Trials 2–5 · 51.2 Hz</text>
+</svg>

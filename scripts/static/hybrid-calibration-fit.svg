@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="516" viewBox="0 0 384 516" role="img" aria-labelledby="title" aria-describedby="desc">
+  <title id="title">Sparse calibration of the 16-electrode wearable hybrid</title>
+  <desc id="desc">From trial 1, pair 125 five-finger voltage readings at 5 Hz with their latest complete 21-by-16 RMS histories. The first three readings have no complete history. Pool and scale each history to 48 features for directional ridge. The frozen Transformer projects 16 channels to 64, adds positions, runs two causal attention layers, and normalizes the last token. Fit ridge corrections to the weights and biases of the ten directional heads and the five-output Transformer head.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#50657b"/></marker>
+    <style>
+      text{font-family:Arial,sans-serif;font-size:15px;text-anchor:middle;fill:#182d49}
+      .heading{font-weight:700}.label{font-size:13px;fill:#40596e}.math{font:16px Georgia,serif}
+      .wire,.edge{fill:none;stroke:#50657b;stroke-width:1.55}.edge{marker-end:url(#arrow)}
+      .input{fill:#edf3f9;stroke:#89a5bf}.fixed{stroke-dasharray:5 4}
+      .ridge{fill:#deebf7;stroke:#6089af}.ridge.fixed{fill:#f4f8fc}
+      .neural{fill:#def0e9;stroke:#679b8d}.neural.fixed{fill:#f3f9f6}
+    </style>
+  </defs>
+  <text class="heading" x="192" y="18">Trial 1 · 25 s</text>
+  <rect class="input" x="12" y="32" width="172" height="58" rx="5"/>
+  <rect class="input" x="200" y="32" width="172" height="58" rx="5"/>
+  <text class="heading" x="98" y="55">16-channel EMG</text>
+  <text class="label" x="98" y="75">21 × 16 RMS · 410 ms</text>
+  <text class="heading" x="286" y="55">Force sensor voltages</text>
+  <text class="label" x="286" y="75">125 readings · 5 Hz</text>
+  <path class="edge" d="M98 90v20"/><path class="edge" d="M286 90v20"/>
+  <rect class="input" x="29" y="112" width="326" height="55" rx="5"/>
+  <text class="heading" x="192" y="134">Causal alignment · 122 pairs</text>
+  <text class="label" x="192" y="153">Latest complete history · lag &lt; 40 EMG samples</text>
+  <path class="wire" d="M192 167v14H98"/>
+  <path class="edge" d="M98 181v15"/><path class="edge" d="M192 181h94v15"/>
+
+  <rect class="ridge fixed" x="12" y="198" width="172" height="120" rx="6"/>
+  <text class="heading" x="98" y="222">Directional ridge</text>
+  <text class="label" x="98" y="249">3 disjoint bins per channel</text>
+  <text class="label" x="98" y="269">3 / 6 / 12-block RMS means</text>
+  <text class="label" x="98" y="294">Fixed scaling · 48 features</text>
+  <rect class="neural fixed" x="200" y="198" width="172" height="120" rx="6"/>
+  <text class="heading" x="286" y="222">Causal Transformer</text>
+  <text class="label" x="286" y="246">16 → 64 + position vectors</text>
+  <text class="label" x="286" y="265">2 layers · 4 heads per layer</text>
+  <text class="label" x="286" y="284">Last token → LayerNorm</text>
+  <text class="label" x="286" y="303">Frozen encoder · 64-d state</text>
+  <path class="edge" d="M98 318v22"/><path class="edge" d="M286 318v22"/>
+
+  <rect class="ridge" x="12" y="342" width="172" height="101" rx="5"/>
+  <text class="heading" x="98" y="365">Fit directional heads</text>
+  <text class="label" x="98" y="384">10 heads · anchored ridge</text>
+  <text class="math" x="98" y="409">max(±y, 0) targets</text>
+  <text class="label" x="98" y="429">ΔW 48 × 10 · Δb 10</text>
+  <rect class="neural" x="200" y="342" width="172" height="101" rx="5"/>
+  <text class="heading" x="286" y="365">Fit linear readout</text>
+  <text class="label" x="286" y="384">64 → 5 · anchored ridge</text>
+  <text class="math" x="286" y="409">(y − T₀) / σ<tspan baseline-shift="sub" font-size="11">train</tspan></text>
+  <text class="label" x="286" y="429">ΔW 64 × 5 · Δb 5</text>
+  <path class="edge" d="M98 443v20"/><path class="edge" d="M286 443v20"/>
+
+  <rect class="ridge" x="12" y="465" width="172" height="46" rx="5"/>
+  <text class="heading" x="98" y="484">Personal ridge D₁</text>
+  <text class="math" x="98" y="502">[ext]₊ − [flex]₊</text>
+  <rect class="neural" x="200" y="465" width="172" height="46" rx="5"/>
+  <text class="heading" x="286" y="484">Personal readout T₁</text>
+  <text class="label" x="286" y="502">Rescale to volts</text>
+</svg>

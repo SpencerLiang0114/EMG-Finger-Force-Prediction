@@ -197,41 +197,33 @@
   </article>
 
   <article class="panel architecture-panel" data-stage="calibration" {% if not error %}hidden{% endif %}>
-    <h2>Fit a wearer from trial 1</h2>
-    <div class="calibration-methods">
-      <h3>First visit with 16 electrodes</h3>
-      <p>Refit the directional heads and the Transformer's output weights on the same force readings. Keep the Transformer encoder fixed. With 25 seconds, average the two personal predictions. The exploratory five-second fit starts at the population average and takes a fraction of the personal correction for each finger. Day-one validation wearers determine those fractions.</p>
-      <h3>Return visit with 256 electrodes</h3>
-      <p>Keep the wearer's day-one FIR, Transformer and gate. On day two, fit a nonnegative gain for each branch's weighted contribution and one offset per finger. Regularization pulls gains toward one and offsets toward zero when the short recording gives little evidence for a change.</p>
-      <a class="text-link" href="#calibration">See both calibration experiments</a>
+    <h2>Calibrate the wearable hybrid</h2>
+    {% set day_one = cohort|selectattr('session', 'equalto', '1')|first %}
+    <div class="calibration-benchmark">
+      <p>Day-one RMSE (% MVC)</p>
+      <p>Directional ridge <b>{{ '%.2f'|format(day_one.comparisons.equal.before) }}</b> → hybrid <strong>{{ '%.2f'|format(day_one.per_finger_25s_rmse) }}</strong></p>
+      <p class="fine">20 wearers · exploratory</p>
+      <a class="text-link" href="#calibration">Calibration results</a>
     </div>
-    <h3>Directional decoder used in the editable replay</h3>
     <div class="model-figures">
-      <figure>
-        <h3>Fit the wearer on trial 1</h3>
-        <img src="{{ url_for('static', filename='calibration-fit.svg') }}" width="384" height="446"
-             alt="Align each measured force with its preceding EMG history. Fit a ridge correction to each population head using the flexion or extension target. Save ten personal weight vectors and biases.">
-        <figcaption>Each head starts with weights learned from other wearers. The ridge penalty keeps the correction small, with four times the penalty on weights from electrodes over the opposing muscle group.</figcaption>
+      <figure aria-labelledby="hybrid-fit-title">
+        <h3 id="hybrid-fit-title">Fit personal readouts</h3>
+        <img src="{{ url_for('static', filename='hybrid-calibration-fit.svg') }}" width="384" height="516"
+             alt="Match 125 five-finger voltage readings from 25 seconds of trial 1 to the latest complete 21-by-16 RMS histories. This leaves 122 pairs. Fixed pooling and scaling give 48 features for ten directional ridge heads. A frozen two-layer Transformer gives a 64-value state for its five-output head. Ridge corrections update both readouts around their population weights and biases. The directional prediction subtracts the clipped flexion output from the clipped extension output.">
       </figure>
-      <figure>
-        <h3>Predict from EMG alone</h3>
-        <img src="{{ url_for('static', filename='directional-decoder.svg') }}" width="384" height="446"
-             alt="Sixteen electrodes produce 48 standardized RMS features. For each finger, a flexion head and an extension head independently project those features and clip their outputs at zero. Extension minus flexion gives signed force.">
-        <figcaption>The fitted weights stay fixed during replay. Every 19.53 ms the model estimates five signed transducer voltages. Each finger’s MVC reference converts the prediction to % MVC for scoring.</figcaption>
+      <figure aria-labelledby="hybrid-inference-title">
+        <h3 id="hybrid-inference-title">Predict from EMG alone</h3>
+        <img src="{{ url_for('static', filename='hybrid-calibration-inference.svg') }}" width="384" height="516"
+             alt="Each RMS history produces two equal-weight ridge and Transformer averages, one with population readouts and one with personal readouts. Subtract the population average from the personal average. Multiply the difference for each finger by its validation-selected weight from zero to one in quarter steps and add it back to the population average. On held-out trials 2–5, the model predicts five signed transducer voltages at 51.2 Hz.">
       </figure>
     </div>
-    <details><summary>Why measurement time matters</summary>
-      <p>Moving a reading across an EMG window boundary pairs its force with different muscle activity. Readings during the initial 410 ms of warm-up and readings outside the selected duration are skipped.</p>
-      <p>At 5 Hz, a five-second recording supplies 22 usable observations for the 49 coefficients in each head. The solver keeps the ridge penalty at its 25-second strength. A 25-second recording supplies 122 pairs and can capture a wider range of movements.</p>
-    </details>
-    <details><summary>How the paper trained its model</summary><p>The paper’s FIR learned from four fully labeled trials from the same person and day. The wearable starts with population weights and uses one trial for personalization.</p></details>
-    <details class="cal-inputs" {% if error %}open{% endif %}><summary>Fit trial 1 measurements</summary>
+    <details class="cal-inputs" {% if error %}open{% endif %}><summary>Refit directional replay</summary>
       <form method="post" action="#pipeline/calibration" class="cal-form" id="cal-form">
         <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Trial 1</span></div>
         <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
           {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
         </fieldset>
-        <p class="timing-note">The fit uses every reading inside the window. A longer recording can capture movements the first few seconds miss.</p>
+        <p class="timing-note">After the 410 ms EMG warm-up, the example has 22 usable pairs in 5 seconds and 122 in 25 seconds.</p>
         <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
           <div class="reading-fields">
             <label class="field-title" for="sample-choice">Inspect a reading<select id="sample-choice"></select></label>
