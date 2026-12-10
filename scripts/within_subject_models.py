@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["numpy==2.3.5", "scipy==1.15.3", "wfdb==6.2.0", "torch==2.8.0", "mambapy==1.2.0"]
 # ///
-"""Evaluate Mamba and Transformer on the within-subject folds of HySER Table VII."""
+"""Evaluate sequence models on the within-subject folds of HySER Table VII."""
 
 import argparse
 import csv
@@ -16,7 +16,7 @@ import torch
 from compare_models import histories, project
 from cross_user_fir import metrics
 from reproduce_random import FINGERS, session_trials, trial_folds
-from sequence_models import fit_sequence, predict_force
+from sequence_models import SEQUENCE_MODELS, fit_sequence, predict_force
 
 
 MODELS = ("mamba", "transformer")
@@ -72,7 +72,7 @@ def main():
     parser.add_argument("--data", type=Path, default=Path("data/hyser/2.0.0"))
     parser.add_argument("--subjects", type=int, nargs="+", choices=range(1, 21), default=range(1, 21))
     parser.add_argument("--sessions", type=int, nargs="+", choices=(1, 2), default=(1, 2))
-    parser.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
+    parser.add_argument("--models", nargs="+", choices=SEQUENCE_MODELS, default=MODELS)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--device", choices=("cpu", "mps", "cuda"))
     parser.add_argument("--output", type=Path, required=True)

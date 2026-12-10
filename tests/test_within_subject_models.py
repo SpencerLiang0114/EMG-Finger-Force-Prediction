@@ -4,8 +4,8 @@ from unittest.mock import patch
 import numpy as np
 
 from reproduce_random import FINGERS, HISTORY, TRIM
-from sequence_models import fit_sequence, predict_force
-from within_subject_models import MODELS, score_session
+from sequence_models import SEQUENCE_MODELS, fit_sequence, predict_force
+from within_subject_models import score_session
 
 
 class WithinSubjectTests(unittest.TestCase):
@@ -62,9 +62,9 @@ class WithinSubjectTests(unittest.TestCase):
               patch("reproduce_random.pca_from_training", side_effect=fit_pca),
               patch("within_subject_models.fit_sequence", side_effect=fit),
               patch("within_subject_models.predict_force", side_effect=predict)):
-            rows = list(score_session(None, 1, 2, MODELS, 17, "cpu"))
-        self.assertEqual(fits, [(t, name) for t in range(5) for name in MODELS])
-        self.assertEqual(len(rows), 5 * len(FINGERS) * len(MODELS))
+            rows = list(score_session(None, 1, 2, SEQUENCE_MODELS, 17, "cpu"))
+        self.assertEqual(fits, [(t, name) for t in range(5) for name in SEQUENCE_MODELS])
+        self.assertEqual(len(rows), 5 * len(FINGERS) * len(SEQUENCE_MODELS))
         self.assertTrue(all(r["n_windows"] == len(endpoints) and r["rmse_pct_mvc"] == 1 for r in rows))
 
 

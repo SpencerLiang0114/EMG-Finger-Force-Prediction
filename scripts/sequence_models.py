@@ -14,11 +14,28 @@ from reproduce_random import FINGERS, HISTORY
 BATCH = 128
 EPOCHS = 15
 STRIDE = 5
+SEQUENCE_MODELS = ("mamba", "transformer", "rnn", "lstm", "cnn", "cnn_lstm")
+
+
+class CausalConvBlock(nn.Module):
+    """Five-tap residual temporal convolution on oldest-to-newest tokens."""
+
+    def __init__(self, dilation):
+        super().__init__()
+        self.filter = nn.Sequential(
+            nn.ConstantPad1d((4 * dilation, 0), 0.0),
+            nn.Conv1d(64, 64, kernel_size=5, dilation=dilation),
+            nn.GELU(),
+        )
+
+    def forward(self, tokens):
+        return tokens + self.filter(tokens.transpose(1, 2)).transpose(1, 2)
 
 
 class ForceRegressor(nn.Module):
     def __init__(self, name, components, context=HISTORY):
         super().__init__()
+        self.name = name
         self.input_projection = nn.Linear(components, 64)
         if name == "mamba":
             self.encoder = Mamba(MambaConfig(d_model=64, n_layers=2, d_state=16,
@@ -31,18 +48,30 @@ class ForceRegressor(nn.Module):
                                            batch_first=True, norm_first=True) for _ in range(2)
             ])
             self.register_buffer("mask", torch.ones(context, context, dtype=torch.bool).triu(1))
+        elif name in ("rnn", "lstm", "cnn_lstm"):
+            if name == "cnn_lstm":
+                self.local = CausalConvBlock(dilation=1)
+            recurrent = nn.RNN if name == "rnn" else nn.LSTM
+            self.encoder = recurrent(64, 64, batch_first=True)
+        elif name == "cnn":
+            # The last output covers 1 + 4 + 4*4 = 21 consecutive blocks.
+            self.encoder = nn.Sequential(CausalConvBlock(dilation=1), CausalConvBlock(dilation=4))
         else:
             raise ValueError(f"Unknown sequence model: {name}")
         self.head = nn.Sequential(nn.LayerNorm(64), nn.Linear(64, len(FINGERS)))
 
     def encode(self, history):
         tokens = self.input_projection(history)
-        if isinstance(self.encoder, Mamba):
-            tokens = self.encoder(tokens)
-        else:
+        if self.name == "transformer":
             tokens = tokens + self.positions
             for layer in self.encoder:
                 tokens = layer(tokens, src_mask=self.mask)
+        elif self.name in ("rnn", "lstm", "cnn_lstm"):
+            if self.name == "cnn_lstm":
+                tokens = self.local(tokens)
+            tokens, _ = self.encoder(tokens)
+        else:
+            tokens = self.encoder(tokens)
         return self.head[0](tokens[:, -1])
 
     def forward(self, history):

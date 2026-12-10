@@ -2,6 +2,8 @@
 
 **A per-finger FIR–Transformer hybrid reduced mean error on all five fingers in the within-person HySER Random benchmark.** Across 200 held-out trials, mean RMSE was 7.0848% of maximum voluntary contraction (MVC) for the hybrid, 7.4065% for the Transformer and 8.5745% for the reproduced FIR. The hybrid assigns each branch a weight based on the finger and the two current force estimates. [Hybrid results and reproduction](docs/finger_hybrid.md) · [Four standalone models](docs/reproduction.md#within-subject-neural-comparison)
 
+A causal CNN scored **7.6736% MVC** on those same trials, ahead of a CNN–LSTM (8.4440%), LSTM (8.7801%) and RNN (9.4868%). It improved on FIR for all 20 participants. [Architecture designs, research papers and new-wearer results](docs/architecture_comparison.md)
+
 **For new wearers, directional calibration reduced day-two error for 19 of 20 participants.** A 16-electrode decoder estimates five signed fingertip forces at 51.2 Hz. The signed baseline and directional decoder received the same 125 readings over 25 seconds of trial 1. Day-two RMSE on held-out trials fell from **11.97 to 11.23% MVC**, a 6.2% relative reduction (paired 95% interval for the reduction, 0.53–0.95 points). Day one fell from 11.28 to 10.89% MVC, with an interval that includes zero. [Wearable architecture](docs/pipeline.md#wearer-calibration-and-inference) · [Controlled comparisons](docs/directional_calibration.md)
 
 With that budget, a Random calibration trial gave the lowest average error on held-out Random trials on both days. On day two the best of four prescribed movements scored 13.97% MVC, compared with 11.23% for Random. [Three follow-up experiments, individual regressions and reproduction commands](docs/followup_experiments.md)

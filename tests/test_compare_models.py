@@ -7,7 +7,7 @@ import torch
 from compare_models import held_out_predictions, histories, linear_prediction, project
 from cross_user_fir import calibration_target
 from reproduce_random import EMG_HZ, FINGERS, FORCE_HZ, HISTORY, TRIM, WINDOW, design_matrix
-from sequence_models import ForceRegressor, predict_volts
+from sequence_models import SEQUENCE_MODELS, ForceRegressor, predict_volts
 
 
 class ModelComparisonTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class ModelComparisonTests(unittest.TestCase):
         tokens = rng.normal(size=(end + 9, 6))
         force = rng.normal(size=(FORCE_HZ + 10, len(FINGERS)))
         target = calibration_target(force, 1)
-        for name in ("mamba", "transformer"):
+        for name in SEQUENCE_MODELS:
             with self.subTest(name=name):
                 torch.manual_seed(4)
                 model = ForceRegressor(name, tokens.shape[1]).eval()
@@ -44,6 +44,17 @@ class ModelComparisonTests(unittest.TestCase):
                 self.assertEqual(predicted.shape, (31, len(FINGERS)))
                 np.testing.assert_allclose(predicted, expected, rtol=1e-5, atol=1e-6)
                 np.testing.assert_array_equal(actual, target)
+
+    def test_temporal_convolutions_are_causal_and_cover_all_21_blocks(self):
+        torch.manual_seed(17)
+        encoder = ForceRegressor("cnn", 3).encoder.eval()
+        tokens = torch.randn(2, HISTORY, 64, requires_grad=True)
+        encoded = encoder(tokens)
+        prefix = 9
+        torch.testing.assert_close(encoded[:, :prefix], encoder(tokens[:, :prefix]))
+        gradient, = torch.autograd.grad(encoded[0, -1].sum(), tokens)
+        self.assertTrue((gradient[0].abs().sum(dim=1) > 0).all())
+        self.assertEqual(gradient[1].count_nonzero().item(), 0)
 
 
 if __name__ == "__main__":

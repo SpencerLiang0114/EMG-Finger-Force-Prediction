@@ -25,7 +25,7 @@ from reproduce_random import (
     EMG_HZ, FINGERS, HISTORY, TRIM, WINDOW, emg_features, pca_from_training, read_volts,
     windowed_force,
 )
-from sequence_models import fit_sequence, predict_volts
+from sequence_models import SEQUENCE_MODELS, fit_sequence, predict_volts
 
 
 MODELS = ("fir", "ridge", "mamba", "transformer")
@@ -152,7 +152,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("data/hyser/2.0.0"))
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
+    parser.add_argument("--models", nargs="+", choices=("fir", "ridge", *SEQUENCE_MODELS), default=MODELS)
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS, help="Neural initialization and shuffle seeds")
     parser.add_argument("--device", choices=("cpu", "mps", "cuda"), help="Neural training and inference device")
     parser.add_argument("--cpu-latency", action="store_true", help="Time batch-one CPU inference after scoring")
@@ -164,7 +164,7 @@ def main():
     run_name = "cross_user_models"
     if tuple(names) != MODELS or tuple(seeds) != SEEDS:
         run_name = "comparison_" + "_".join(names)
-        if {"mamba", "transformer"}.intersection(names):
+        if set(SEQUENCE_MODELS).intersection(names):
             run_name += "_" + "_".join(map(str, seeds))
     output = args.output or Path("results") / f"{run_name}.csv"
     print("Fitting PCA on subjects 01–14.", flush=True)
@@ -180,7 +180,7 @@ def main():
     fits = list(fit_linear(names, train, validate)) if {"fir", "ridge"}.intersection(names) else []
     cpu_predictors = {name: predict for name, _, _, _, predict in fits}
     for name in names:
-        if name in ("mamba", "transformer"):
+        if name in SEQUENCE_MODELS:
             print(f"Training {name} on {device}.", flush=True)
             for seed in seeds:
                 model, epoch = fit_sequence(name, train, validate, mean, sd, seed, device)
