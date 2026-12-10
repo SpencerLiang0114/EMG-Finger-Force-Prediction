@@ -46,7 +46,7 @@
       <p>Take every 20th force reading (5 Hz). Pair it with the latest complete EMG window ending less than 40 samples earlier.</p>
       <a class="text-link" data-go="features" href="#pipeline/features">Build the EMG features <span aria-hidden="true">→</span></a>
     </div>
-    <figure class="stage-figure"><figcaption>Which EMG window belongs to a reading? <small>Participant 18, trial 1 · First usable reading at 0.60 s</small></figcaption>
+    <figure class="stage-figure"><figcaption>Which EMG window belongs to a reading? <small>Participant 20, trial 1 · First usable reading at 0.60 s</small></figcaption>
       <div class="sample-clock" aria-label="The reading at EMG sample 1,228 falls between the window boundaries at 1,200 and 1,240.">
         <span class="clock-mark clock-last"><b>1,200</b><small>Window ends</small></span>
         <span class="clock-mark clock-reading"><b>1,228</b><small>Force reading</small></span>
@@ -152,7 +152,7 @@
       <h3>The gate learns from other wearers</h3>
       <p>Each of the other 19 people supplied branch predictions on trials their branches had never seen. Their measured forces taught the gate how much to trust each branch.</p>
       <p>Rotating the held-out trial across 20 people and two days produced 200 trials, with 1,060 scored timestamps each.</p>
-      <a class="text-link" data-go="recording" href="#results/recording">Compare the predictions on trial 2 <span aria-hidden="true">→</span></a>
+      <a class="text-link" data-go="recording" href="#results/recording">See the best-scoring wearer’s recording <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure split-diagram">
       <figcaption>One fold for participant {{ paper.recording.subject }}, day {{ paper.recording.session }}</figcaption>
@@ -178,7 +178,7 @@
       <p>The wearable hybrid pairs this directional decoder with a Transformer that reads all 21 RMS blocks in order. Both predict five signed voltages.</p>
       <div class="history-intervals" aria-label="Oldest 12 blocks, middle 6 blocks, newest 3 blocks"><span>12</span><span>6</span><span>3</span></div>
       <div class="history-labels"><span>Oldest blocks</span><span>Newest</span></div>
-      <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 18 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>
+      <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 20 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>
       <a class="text-link" data-go="calibration" href="#pipeline/calibration">See the calibration model <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Two wearable decoders <small>Same 16 electrodes and 48 standardized RMS features</small></figcaption>

@@ -45,7 +45,7 @@
         <li><span>{{ finger|title }}</span><i aria-hidden="true"><b style="width:{{ 100 * gain / (paper.gains|max) }}%"></b></i><strong>{{ '%.2f'|format(gain) }}</strong></li>
         {% endfor %}
       </ul>
-      <p>The little finger gained the most and still had the highest error. On the example recording, FIR alone tracked it best.</p>
+      <p>The little finger gained the most and still had the highest error.</p>
       <details><summary>Exact scores and uncertainty</summary>
         <div class="table-scroll"><table><caption>Mean RMSE (% MVC) across the held-out trials</caption>
           <thead><tr><th scope="col">Finger</th><th scope="col">FIR</th><th scope="col">Ridge FIR</th><th scope="col">Transformer</th><th scope="col">Hybrid</th></tr></thead>
@@ -59,15 +59,16 @@
     </section>
     <figure class="monitor result-trace">
       <figcaption class="monitor-head">
-        <div><span class="monitor-kicker">Participant {{ paper.recording.subject }} · Day {{ paper.recording.session }} · Held-out trial {{ paper.recording.trial }}</span><h2>Measured and predicted force</h2></div>
-        <label class="select-label"><span class="sr-only">Benchmark finger</span><select id="benchmark-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == 'little' %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
+        <div><span class="monitor-kicker">Participant {{ paper.chart_record[0] }} · Day {{ paper.chart_record[1] }} · Held-out trial {{ paper.chart_record[2] }}</span><h2>Measured and predicted force</h2></div>
+        <label class="select-label"><span class="sr-only">Benchmark finger</span><select id="benchmark-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.chart_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
       </figcaption>
+      <p class="chart-selection">Lowest wearer-average hybrid RMSE ({{ '%.4f'|format(paper.best_mean) }}% MVC). The {{ paper.chart_finger }} finger had this wearer’s lowest hybrid RMSE among traces where it beat both branches.</p>
       <div class="trace-legend" aria-label="Benchmark traces">
         {% for key, label, style in [('measured','Measured','measured'), ('fir','FIR','before'), ('transformer','Transformer','signed'), ('hybrid','Hybrid','after')] %}
         <button type="button" data-benchmark-series="{{ key }}" aria-pressed="true"><i class="line {{ style }}"></i>{{ label }}</button>
         {% endfor %}
       </div>
-      <div id="benchmark-plot" role="img" aria-label="Measured little finger force and predictions from FIR, Transformer and hybrid"></div>
+      <div id="benchmark-plot" role="img" aria-label="Measured {{ paper.chart_finger }} finger force and predictions from FIR, Transformer and hybrid"></div>
       <p id="benchmark-errors" aria-live="polite"></p>
     </figure>
   </div>
@@ -111,7 +112,8 @@
     </div>
   </section>
   <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title" hidden>
-    <div class="panel-head"><h2 id="profile-title">Directional calibration replay</h2><span class="trial-tag">Participant 18 · Day 1 · Trial 2</span></div>
+    <div class="panel-head"><h2 id="profile-title">Directional calibration replay</h2><span class="trial-tag">Participant 20 · Day 1 · Trial 5</span></div>
+    <p class="fine">Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
     <div id="fit-result" {% if not result %}hidden{% endif %}>
       <div class="fit-outcome">
         <p id="fit-window-label"></p>
@@ -126,9 +128,9 @@
         </figure>
         <p id="signed-comparison"></p>
       </div>
-      <a class="text-link" data-go="replay" href="#replay">View trial 2 force traces <span aria-hidden="true">→</span></a>
+      <a class="text-link" data-go="replay" href="#replay">View trial 5 force traces <span aria-hidden="true">→</span></a>
     </div>
-    <p id="fit-empty" {% if result %}hidden{% endif %}>Fit trial 1 measurements to see the trial 2 result. <a data-go="calibration" href="#pipeline/calibration">Open the calibration step</a></p>
+    <p id="fit-empty" {% if result %}hidden{% endif %}>Fit trial 1 measurements to see the trial 5 result. <a data-go="calibration" href="#pipeline/calibration">Open the calibration step</a></p>
   </section>
   {% set day_two = cohort|selectattr('session', 'equalto', '2')|first %}
   <div id="directional-comparison" class="method-note result-calibration" hidden><h2>Directional versus signed calibration</h2><div>

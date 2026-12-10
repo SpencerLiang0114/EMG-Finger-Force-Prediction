@@ -176,6 +176,7 @@ td:first-child,th:first-child{text-align:left}
 .result-links{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:14px}
 #back-to-benchmark{margin-top:18px}
 .source-link{width:fit-content;display:block;margin-top:12px;font-size:12px}
+.chart-selection{font-size:13px;color:#c9d8e6;margin-top:8px}
 .result-trace .monitor-head{flex-wrap:wrap}
 #benchmark-plot{width:100%;min-height:200px;flex:1;height:clamp(220px,30vh,340px);margin-top:12px;overflow:hidden}
 #benchmark-errors{font-size:13px;color:#d0e2ef;border-top:1px solid #3a4f6a;padding:12px 0 2px}

@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["flask==3.1.2", "plotly==6.3.1", "numpy==2.3.5", "scipy==1.15.3", "wfdb==6.2.0"]
 # ///
-"""Explore the recorded EMG, fit a wearer on trial 1 and predict their held-out trial 2."""
+"""Explore the recorded EMG, fit a wearer on trial 1 and predict their held-out trial 5."""
 
 import argparse
 from collections import defaultdict
@@ -27,7 +27,7 @@ RESULTS = Path(__file__).resolve().parents[1] / "results"
 DIRECTIONAL = RESULTS / "directional_calibration"
 HYBRID = RESULTS / "within_subject_hybrid"
 CALIBRATION = RESULTS / "calibration_hybrid"
-LABELS = RESULTS / "sparse_calibration/subject18_s1_t1_5hz.csv"
+LABELS = DIRECTIONAL / "subject20_s1_t1_5hz.csv"
 app = Flask(__name__)
 
 
@@ -35,7 +35,7 @@ app = Flask(__name__)
 def example():
     signed = CalibrationModel.load(RESULTS / "sparse_calibration/calibrator.npz")
     directional = CalibrationModel.load(DIRECTIONAL / "calibrator.npz")
-    with np.load(DIRECTIONAL / "replay.npz", allow_pickle=False) as data:
+    with np.load(DIRECTIONAL / "subject20_s1_t5_replay.npz", allow_pickle=False) as data:
         return signed, directional, dict(data)
 
 
@@ -138,6 +138,33 @@ def paper_results():
         trace["gate_tables"] = table.tolist()
         example_frame = int(np.argmin(np.abs(data["time_s"] - 15)))
         knots = gates["knots"].astype(int).tolist()
+    # Rank wearers first, then select the lowest-error finger trace that beats both branches.
+    scores = defaultdict(dict)
+    wearer_errors = defaultdict(list)
+    with (HYBRID / "scores.csv").open() as stream:
+        for row in csv.DictReader(stream):
+            model = row["model"]
+            if model in ("adaptive_hybrid", "fir", "transformer"):
+                subject = int(row["subject"])
+                key = (subject, int(row["session"]), int(row["test_trial"]), row["finger"])
+                error = float(row["rmse_pct_mvc"])
+                scores[key][model] = error
+                if model == "adaptive_hybrid":
+                    wearer_errors[subject].append(error)
+    wearer_means = {subject: np.mean(errors) for subject, errors in wearer_errors.items()}
+    best = min(wearer_means, key=wearer_means.get)
+    winners = [(v["adaptive_hybrid"], key) for key, v in scores.items()
+               if key[0] == best and v["adaptive_hybrid"] < min(v["fir"], v["transformer"])]
+    _, (subject, session, trial, chart_finger) = min(winners)
+    selected = (subject, session, trial)
+    with np.load(HYBRID / "expert_predictions.npz") as archive, np.load(HYBRID / "gates.npz") as gates:
+        index = list(map(tuple, archive["keys"])).index(selected)
+        signals = {name: archive[name][index].astype(float) for name in ("fir", "transformer", "measured")}
+        table = gates["held_out_tables"][list(gates["held_out_subjects"]).index(best)]
+        signals["hybrid"] = predict_hybrid(signals["fir"], signals["transformer"], table)
+    chart = {name: values.T.round(5).tolist() for name, values in signals.items()}
+    chart["rmse"] = {name: np.sqrt(np.mean((signals[name] - signals["measured"])**2, axis=0)).tolist()
+                     for name in ("fir", "transformer", "hybrid")}
     gains = [-float(hybrid[f]["delta_points"]) for f in FINGERS]
     return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), cnn=cnn.mean(), points=reduction.mean(),
                 ridge_reduction=(ridge - transformer).mean(),
@@ -145,7 +172,7 @@ def paper_results():
                 fingers=list(zip(FINGERS, fir.mean(axis=0), ridge.mean(axis=0), transformer.mean(axis=0),
                                  [float(hybrid[f]["hybrid_rmse"]) for f in FINGERS], strict=True)),
                 hybrid=hybrid["all"], gains=gains, knots=knots, example_frame=example_frame,
-                trace=trace, recording=recording)
+                trace=trace, recording=recording, chart=chart, chart_record=selected, chart_finger=chart_finger, best_mean=wearer_means[best])
 
 
 @cache

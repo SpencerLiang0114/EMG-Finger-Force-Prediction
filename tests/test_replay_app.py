@@ -23,7 +23,8 @@ class ReplayAppTests(unittest.TestCase):
         raw = example()[2]
         np.testing.assert_array_equal(trace["time"], raw["time_s"])
         measured = np.asarray(trace["measured"]).T
-        np.testing.assert_allclose(measured, raw["measured_pct_mvc"], rtol=0, atol=5.1e-6)
+        with np.load(RESULTS / "within_subject_replay.npz") as benchmark:
+            np.testing.assert_allclose(measured, benchmark["measured"], rtol=0, atol=5.1e-6)
         for model, file, scored_name in (("fir", "random_fir_folds.csv", "fir"),
                                          ("transformer", "within_subject_models.csv", "transformer"),
                                          ("hybrid", "within_subject_hybrid/scores.csv", "adaptive_hybrid")):
@@ -88,7 +89,7 @@ class ReplayAppTests(unittest.TestCase):
     def test_both_budgets_match_each_published_trial_finger_score(self):
         with (DIRECTIONAL / "scores.csv").open() as stream:
             rows = {(row["method"], int(row["calibration_s"]), row["finger"]): row for row in csv.DictReader(stream)
-                    if (row["protocol"], row["subject"], row["session"], row["test_trial"]) == ("reference", "18", "1", "2")}
+                    if (row["protocol"], row["subject"], row["session"], row["test_trial"]) == ("reference", "20", "1", "5")}
         for seconds, count in ((5, 22), (25, 122)):
             response = self.client.post("/api/fit", data=dict(readings=self.labels, seconds=seconds))
             self.assertEqual(response.status_code, 200)
@@ -132,10 +133,10 @@ class ReplayAppTests(unittest.TestCase):
                 self.assertEqual(original, curves(self.labels))
 
     def test_raw_preview_and_adjusted_inputs_match_reprocessing_the_recording(self):
-        directory = Path(__file__).resolve().parents[1] / "data/hyser/2.0.0/random_dataset/subject18_session1"
-        if not (directory / "random_raw_sample2.dat").exists():
+        directory = Path(__file__).resolve().parents[1] / "data/hyser/2.0.0/random_dataset/subject20_session1"
+        if not (directory / "random_raw_sample5.dat").exists():
             self.skipTest("Run the example download for the raw-signal comparison")
-        raw = read_emg(directory, 2)
+        raw = read_emg(directory, 5)
         data = example()[2]
         response = self.client.get("/recording/emg.f32")
         preview = np.frombuffer(response.data, dtype="<f4").reshape(-1, len(data["preview_electrodes"]))

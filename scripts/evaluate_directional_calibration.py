@@ -15,10 +15,11 @@ from scipy import linalg
 
 from cross_user_fir import SCORED, TEST, TRAIN, VALIDATION, trial_metrics
 from evaluate_sparse_calibration import (PRIMARY_HZ, PRIMARY_SECONDS, fit_pairs, paired_comparison,
-                                         select_priors, sparse_pairs)
+                                         select_priors, sparse_pairs, scheduled_measurements)
 from evaluate_wearable import ALPHAS, BUDGETS, DATA, grouped_folds, load_session, select_decoder, time_updates
 from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
 from reproduce_random import TRIM, force_targets, mvc_scales
+from recording_io import write_measurements
 from result_io import save_csv, save_npz
 from sparse_calibration import CalibrationModel
 from wearable_decoder import ELECTRODES, read_emg
@@ -160,12 +161,12 @@ def paired_results(rows):
                 yield dict(session=day, calibration_s=seconds, reference=reference, candidate=candidate, **effect)
 
 
-def save_replay(path, trials, scales, directory):
-    support, query = trials[:2]
+def save_replay(path, trials, scales, directory, query_trial=2):
+    support, query = trials[0], trials[query_trial - 1]
     support_ends = (np.arange(len(support.features)) + HISTORY) * WINDOW
     query_ends = (np.arange(len(query.features)) + HISTORY) * WINDOW
     preview_electrodes = ("FD-3-3", "ED-3-3")
-    raw_preview = read_emg(directory, 2, preview_electrodes)
+    raw_preview = read_emg(directory, query_trial, preview_electrodes)
     save_npz(path, support_ends=support_ends, support_x=support.features,
              time_s=query_ends[TRIM:-TRIM] / EMG_HZ, query_x=query.scored_x,
              measured_pct_mvc=force_targets(query.force, scales)[SCORED], mvc_scales=scales,
@@ -211,6 +212,10 @@ def main():
     example = session(18, 1)
     save_replay(args.output / "replay.npz", example, mvc_scales(args.data / "mvc_dataset/subject18_session1"),
                 args.data / "random_dataset/subject18_session1")
+    demo = session(20, 1)
+    save_replay(args.output / "subject20_s1_t5_replay.npz", demo, mvc_scales(args.data / "mvc_dataset/subject20_session1"),
+                args.data / "random_dataset/subject20_session1", query_trial=5)
+    write_measurements(args.output / "subject20_s1_t1_5hz.csv", *scheduled_measurements(demo[0].force, PRIMARY_SECONDS, PRIMARY_HZ))
     pairs = sparse_pairs(example[0], PRIMARY_SECONDS, PRIMARY_HZ)
     timings = []
     for name in ("legacy_sparse", "anatomical"):

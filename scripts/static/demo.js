@@ -58,7 +58,7 @@ const steps = [
   {key: "features", path: "pipeline/features", name: "The input", cue: "Each branch gets the same 410 ms of muscle activity. HySER’s zero-phase preprocessing makes this an offline benchmark."},
   {key: "model", path: "pipeline/model", name: "One prediction", cue: "At 15 seconds the two branches disagree about the little finger’s direction. Follow their magnitudes to the lookup grid, then follow their signed estimates into the blend."},
   {key: "design", path: "pipeline/design", name: "The training split", cue: "The branches learn this wearer from four trials. The gate learns from other wearers. Trace the held-out recording through the frozen model."},
-  {key: "recording", path: "results/recording", name: "The held-out trial", cue: "The little finger gained the most across the cohort. On this recording, FIR alone had the lowest little-finger error."}
+  {key: "recording", path: "results/recording", name: "The held-out trial", cue: "Compare the three predictions with the measured force for the wearer with the lowest average hybrid error."}
 ];
 const viewNames = all("[data-view]").map(panel => panel.dataset.view);
 const stageNames = all("[data-stage]").map(panel => panel.dataset.stage);
@@ -160,9 +160,9 @@ const benchmarkFinger = byId("benchmark-finger");
 function drawBenchmark() {
   const index = Number(benchmarkFinger.value);
   const name = titleCase(boot.fingers[index]);
-  const trace = boot.paperTrace;
+  const trace = boot.resultChart;
   const series = all("[data-benchmark-series]").map((button, i) => ({
-    x: trace.time, y: trace[button.dataset.benchmarkSeries][index], name: button.textContent.trim(),
+    x: boot.paperTrace.time, y: trace[button.dataset.benchmarkSeries][index], name: button.textContent.trim(),
     type: "scatter", mode: "lines", visible: button.getAttribute("aria-pressed") === "true",
     line: {color: traceColors[i], width: i === 0 || i === 3 ? 2.1 : 1.7, dash: ["solid", "dash", "dot", "solid"][i]},
     hovertemplate: "%{y:.1f}% MVC<extra>%{fullData.name}</extra>"
@@ -171,7 +171,7 @@ function drawBenchmark() {
   Plotly.react(benchmarkPlot, series, {
     width: benchmarkPlot.clientWidth, height: benchmarkPlot.clientHeight, margin: {l: 55, r: 12, t: 12, b: 44},
     font: {...chartFont, color: "#d8e5ef"}, paper_bgcolor: "#172e4d", plot_bgcolor: "#172e4d",
-    xaxis: {...axis, title: {text: "Time in trial (s)"}, range: [trace.time[0], trace.time.at(-1)]},
+    xaxis: {...axis, title: {text: "Time in trial (s)"}, range: [boot.paperTrace.time[0], boot.paperTrace.time.at(-1)]},
     yaxis: {...axis, title: {text: "Force (%MVC)"}}, showlegend: false, hovermode: "x unified", dragmode: false
   }, plotConfig);
   const visibleNames = series.filter(s => s.visible).map(s => s.name);
@@ -264,7 +264,7 @@ function drawForce() {
   }, plotConfig);
   const name = titleCase(boot.fingers[finger]);
   byId("trace-title").textContent = name + " force";
-  plot.setAttribute("aria-label", name + " force over trial 2 in percent MVC. " + (isAdjusted() ? "EMG gains adjusted." : "Measured force and model predictions."));
+  plot.setAttribute("aria-label", name + " force over trial 5 in percent MVC. " + (isAdjusted() ? "EMG gains adjusted." : "Measured force and model predictions."));
   all("[data-series]").forEach(button => {
     const i = Number(button.dataset.series);
     button.disabled = i === 0 && isAdjusted();
@@ -547,7 +547,7 @@ function writeReadings() {
   const header = ["emg_sample", ...boot.fingers.map(name => name + "_v")].join(",");
   const rows = [...draftRows].sort((a, b) => a.sample - b.sample);
   csv.value = [header, ...rows.map(row => [row.sample, ...row.volts].join(","))].join("\n") + "\n";
-  byId("fit-status").textContent = "Reading edited. Refit to update trial 2 error.";
+  byId("fit-status").textContent = "Reading edited. Refit to update trial 5 error.";
 }
 measurementTime.oninput = () => {
   measurementTime.setCustomValidity("");
@@ -596,8 +596,8 @@ form.onsubmit = async event => {
     profile = result; appliedCsv = body.get("readings"); draftRows = structuredClone(result.rows); csvEdited = false;
     frame = Math.min(frame, profile.time.length - 1);
     byId("reset-input").click(); renderProfile();
-    byId("fit-status").textContent = previousError === null ? result.seconds + "-second fit applied. Trial 2 RMSE is " + mean("rmse", 2).toFixed(2) + "% MVC."
-      : "Trial 2 RMSE changed by " + signed(mean("rmse", 2) - previousError, 4) + " MVC points from the previous fit.";
+    byId("fit-status").textContent = previousError === null ? result.seconds + "-second fit applied. Trial 5 RMSE is " + mean("rmse", 2).toFixed(2) + "% MVC."
+      : "Trial 5 RMSE changed by " + signed(mean("rmse", 2) - previousError, 4) + " MVC points from the previous fit.";
   } catch (error) {
     byId("fit-status").textContent = "";
     byId("fit-error").textContent = error.message;
