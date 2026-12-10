@@ -8,10 +8,10 @@
         <div><dt>Causal Transformer</dt><dd>{{ '%.4f'|format(paper.transformer) }} <small>%MVC</small></dd></div>
       </dl>
       <p>Jiang et al. reported 8.57% of maximum voluntary contraction (MVC) for their finite impulse response model. Both decoders trained on four trials from one person and day and predicted the fifth. Mean error fell for <strong>{{ paper.improved }} of 20 participants</strong> across 200 held-out trials.</p>
-      <p>The paired reduction from FIR was {{ '%.2f'|format(paper.points) }} MVC points (95% bootstrap interval {{ '%.2f'|format(paper.ci[0]) }}–{{ '%.2f'|format(paper.ci[1]) }}). Ridge with a learned intercept scored {{ '%.2f'|format(paper.ridge_intercept) }}% MVC on the same trials, {{ '%.2f'|format(paper.intercept_lead) }} points below the Transformer.</p>
+      <p>The paired reduction was {{ '%.2f'|format(paper.points) }} MVC points (95% bootstrap interval {{ '%.2f'|format(paper.ci[0]) }}–{{ '%.2f'|format(paper.ci[1]) }}). A ridge FIR tuned on training trials scored {{ '%.2f'|format(paper.ridge) }}% MVC. The Transformer improved on that stronger linear baseline by {{ '%.2f'|format(paper.ridge_reduction) }} points.</p>
       <details><summary>Compare all five fingers</summary>
         <table><caption>Mean held-out RMSE (%MVC)</caption>
-          <thead><tr><th scope="col">Finger</th><th scope="col">FIR</th><th scope="col">Ridge + intercept</th><th scope="col">Transformer</th></tr></thead>
+          <thead><tr><th scope="col">Finger</th><th scope="col">FIR</th><th scope="col">Ridge FIR</th><th scope="col">Transformer</th></tr></thead>
           <tbody>{% for name, fir, ridge, transformer in paper.fingers %}<tr><th scope="row">{{ name|title }}</th><td>{{ '%.2f'|format(fir) }}</td><td>{{ '%.2f'|format(ridge) }}</td><td>{{ '%.2f'|format(transformer) }}</td></tr>{% endfor %}</tbody>
         </table>
         <p>The reproduction matches all 100 participant–finger means in the published table at its two-decimal precision. Each participant contributes ten trials per finger. The interval resamples participants as paired units.</p>

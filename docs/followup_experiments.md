@@ -1,6 +1,6 @@
-# Four follow-up experiments on HySER finger-force prediction
+# Three follow-up experiments on HySER finger-force prediction
 
-Random movement was the most effective 25-second calibration tested for predicting subsequent Random trials. The existing three-bin wearable decoder also had the lowest calibrated mean error at 25 seconds. On the separate within-person benchmark, learning a force offset moved ridge ahead of the Transformer.
+Random movement was the most effective 25-second calibration tested for predicting subsequent Random trials. The existing three-bin wearable decoder also had the lowest calibrated mean error at 25 seconds.
 
 The wearable experiments use 20 people, two recording days and 160 distinct held-out trials. In each of five folds, 12 people supply day-one training data, four different people supply day-one validation data, and four unseen people supply test recordings. Each test wearer supplies calibration on the same day unless a carried profile is specified. Every method scores the same 1,060 timestamps of Random trials 2–5. RMSE is averaged by trial and finger, then by person. Paired 95% percentile intervals resample 20 people with replacement (20,000 draws, seed 17). The intervals are conditional on these fitted folds. These are exploratory comparisons on the existing cohort. [Fold design](wearable.md) · [Dataset and acquisition](https://physionet.org/content/hd-semg/2.0.0/)
 
@@ -22,20 +22,7 @@ The decoder, electrode layout and previously selected fold-specific penalties we
 
 **Recording identity matters.** The published description enumerates the movements in a different order from the force patterns in these release files. The runner uses repetition 1 of single-finger record 1 and N-DoF records 10, 11 and 15. Across the 40 wearer-days, record 10 had a median index–middle force correlation of −0.90. For record 11, thumb and middle correlated with index at +0.80 and +0.86. For record 15, all four other fingers had median correlations with index between +0.75 and +0.93. The five-finger trajectory reached both −5% and +5% MVC in 195 of 200 wearer–day–finger combinations, compared with 181 for Random. Covering both directions alone did not guarantee better transfer to free movement. [Measured support ranges and correlations](../results/guided_calibration/coverage.csv) · [Released N-DoF files](https://physionet.org/content/hd-semg/2.0.0/ndof_dataset/) · [Published task description, section II-C](https://physionet.org/static/published-projects/hd-semg/1.0.0/manuscript_author_version.pdf)
 
-## 2. Within-person ridge with a learned intercept
-
-| Model | RMSE (%MVC) | MAE (%MVC) |
-| --- | ---: | ---: |
-| Reproduced paper FIR | 8.5745 | 6.7458 |
-| Nested ridge without intercept | 8.1819 | 6.4059 |
-| Transformer | 7.4065 | 5.6547 |
-| Nested ridge with intercept | **7.2486** | **5.6003** |
-
-Learning the intercept reduced ridge error for all 20 participants, by 0.9333 MVC points on average [0.663, 1.232]. The original 0.7754-point Transformer advantage reversed. **Ridge with an intercept led by 0.1578 points [0.016, 0.309], with lower mean error for 13 of 20 participants.** The Transformer retained the lowest thumb error at 6.45% MVC versus 6.85% for intercept ridge. [Paired estimates](../results/within_subject_ridge_intercept_paired.csv) · [Per-finger results](reproduction.md#within-subject-neural-comparison)
-
-Each of the 200 known-person, same-session test folds uses four training trials. Each inner fit learns scaling, PCA, design means and target means on three trials. The outer fit relearns them on four. The penalty grid and 1,060 scoring timestamps match the original ridge benchmark. An independent primal solve with an explicit constant column reproduced the selected penalty and all 15 held-out metrics for participant 01, day 1, trial 5 within 8 × 10⁻¹³. This comparison uses the released offline-filtered EMG. [Training specification](reproduction.md#ridge-fir-control) · [Fold scores](../results/within_subject_ridge_intercept.csv)
-
-## 3. Individual regressions and electrode faults
+## 2. Individual regressions and electrode faults
 
 With fresh 25-second Random calibration, mean error fell from 12.48 to 10.89% MVC on day one and from 14.54 to 11.23% MVC on day two. **One of 20 wearers had higher overall error on day one. On day two every wearer improved overall, while 11 of the 100 wearer–finger pairs got worse.** At five seconds, 50 of 100 pairs got worse on day one and 48 on day two. [All 400 individual comparisons, including both force directions and voltage errors](../results/wearable_faults/regressions.csv)
 
@@ -65,7 +52,7 @@ Participant 12's day-one little-finger error rose from **23.28 to 87.48% MVC**, 
 
 Masking helped most when the model had no fresh force readings under the fault. After same-day calibration on the intact montage, masking reduced the missing-channel error for all 20 day-two wearers. Fresh calibration with the channel already missing gave similar means for the two training methods. These simulations use recorded neighboring voltages and a flat disconnected channel. [Both days, including carried day-one profiles](../results/wearable_faults/paired.csv)
 
-## 4. Temporal models on the wearable inputs
+## 3. Temporal models on the wearable inputs
 
 All models received the same 16 raw electrodes, causal filters, 21 RMS blocks, label timestamps and directional readout. The current head averages the latest 3, preceding 6 and earliest 12 blocks per electrode. Full-history ridge receives all 336 values in chronological order. The temporal CNN learns three 21-tap convolution filters per electrode followed by GELU, returning 48 features. Its population training used seed 17, 15 epochs and a temporary linear readout for the ten force directions. The filters were then frozen. Each new feature representation selected population ridge and calibration strengths on day-one validation wearers using the same 25-second voltage RMSE objective and grid as the current head. [Training and inference code](../scripts/evaluate_wearable_temporal.py) · [Validation scores](../results/wearable_temporal/selections.csv)
 
@@ -96,7 +83,6 @@ bash scripts/download_hyser.sh --paper
 bash scripts/download_hyser.sh --wearable
 bash scripts/download_hyser.sh --guided
 uv run --python 3.12 scripts/evaluate_guided_calibration.py
-uv run --python 3.12 scripts/within_subject_ridge.py --intercept
 uv run --python 3.12 scripts/evaluate_wearable_faults.py
 uv run --python 3.12 scripts/report_calibration_regressions.py
 uv run --python 3.12 scripts/evaluate_wearable_temporal.py

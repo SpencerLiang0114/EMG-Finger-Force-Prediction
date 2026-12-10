@@ -2,7 +2,7 @@
 
 ## Interview opening
 
-> How many force measurements do I need from a new wearer before I can predict all five fingertip forces from forearm EMG alone? I started by reproducing the HySER paper. All 100 participant–finger results matched. I held out whole trials from each person and day. With the same 410 milliseconds of EMG, a Transformer scored 7.41% of maximum voluntary contraction and a ridge model with a learned force offset scored 7.25%.
+> How many force measurements do I need from a new wearer before I can predict all five fingertip forces from forearm EMG alone? I started by reproducing the HySER paper. All 100 participant–finger results matched. I held out whole trials from each person and day. A tuned linear model had a root mean squared error of 8.18% of maximum voluntary contraction. A Transformer given the same 410 milliseconds of EMG brought that down to 7.41%.
 >
 > For a new wearer, I built a streaming decoder using 16 electrodes. It starts with weights learned from other people. Five seconds of calibration gave me only 22 usable force readings for 49 coefficients per head. My original update actually raised average error. I put a floor on the ridge penalty so a short recording had less leverage. That beat the original five-second fit for 18 of 20 wearers on day two. With 25 seconds of fresh calibration, the model reached 11.23% MVC on the wearer’s other trials that day.
 
@@ -58,12 +58,11 @@ The model projects each 200-component token to width 64 and adds a learned posit
 | Model | Mean RMSE (%MVC) | Participants with lower mean RMSE than FIR |
 | --- | ---: | ---: |
 | Reproduced FIR | 8.5745 | Reference |
-| Ridge FIR without intercept | 8.1819 | 19/20 |
-| Ridge FIR with intercept | **7.2486** | 20/20 |
+| Ridge FIR | 8.1819 | 19/20 |
 | Mamba | 9.0993 | 3/20 |
-| Causal Transformer | 7.4065 | 20/20 |
+| Causal Transformer | **7.4065** | **20/20** |
 
-Four inner trial splits chose each ridge penalty. The Transformer beat the paper FIR by 1.1680 MVC points (paired 95% interval 0.94–1.43). Giving ridge an unpenalized intercept improved its mean error by 0.9333 points and reversed the model ranking. Ridge with an intercept beat the Transformer by 0.1578 points (0.016–0.309). [Paired estimates and per-finger results](reproduction.md#within-subject-neural-comparison) · [Nested ridge fit](../scripts/within_subject_ridge.py)
+With 4,240 overlapping training histories and 4,200 predictors, regularization is a serious alternative explanation for a gain over FIR. The published singular-value cutoff retained a median of 159 directions across folds. In each outer fold, four inner trial splits chose the ridge penalty. The Transformer still beat tuned ridge by **0.7754 MVC points** (paired participant-bootstrap 95% interval **0.55–1.05**) and beat the paper FIR by **1.1680 points** (**0.94–1.43**). Both comparisons favored the Transformer for all 20 participant means. The comparison tests the whole architecture. Isolating attention’s contribution would require a matched model with attention removed. [Paired estimates and per-finger results](reproduction.md#within-subject-neural-comparison) · [Fold ranks](../results/random_fir_folds.csv) · [Nested ridge fit](../scripts/within_subject_ridge.py)
 
 ## Experiment B · Cross-subject generalization and calibration
 

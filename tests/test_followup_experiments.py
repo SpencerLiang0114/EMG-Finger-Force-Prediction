@@ -1,6 +1,5 @@
 import csv
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 from scipy import signal
@@ -13,25 +12,9 @@ from force_events import force_response
 from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
 from wearable_decoder import ELECTRODES, EMGStream, INITIAL_STATE, SOS, pool_histories
 from wearable_experiments import RESULTS
-from within_subject_ridge import trial_predictions
 
 
 class FollowupTests(unittest.TestCase):
-    def test_intercept_matches_unpenalized_primal_for_each_inner_penalty(self):
-        rng = np.random.default_rng(9)
-        x = [rng.normal(size=(15, 4)) + i for i in range(5)]
-        y = [rng.normal(size=(15, 5)) + 10 * i for i in range(5)]
-        train, valid, alphas = (0, 2, 4), (1, 3), (0.1, 10)
-        design = np.column_stack((np.concatenate([x[i] for i in train]), np.ones(45)))
-        target = np.concatenate([y[i] for i in train])
-        with (patch("within_subject_ridge.pca_from_training", return_value=()),
-              patch("within_subject_ridge.design_matrix", side_effect=lambda a: a.copy())):
-            for i, pred in trial_predictions(x, y, train, valid, alphas, intercept=True):
-                for j, alpha in enumerate(alphas):
-                    penalty = np.diag([len(design) * alpha] * 4 + [0])
-                    weights = np.linalg.solve(design.T @ design + penalty, design.T @ target)
-                    np.testing.assert_allclose(pred[:, j], x[i] @ weights[:-1] + weights[-1], atol=1e-10)
-
     def test_packet_histories_have_the_same_order_and_rms_as_an_independent_filter(self):
         raw = np.random.default_rng(3).normal(size=(63 * WINDOW + 7, len(ELECTRODES)))
         filtered, _ = signal.sosfilt(SOS, raw, axis=0, zi=INITIAL_STATE[:, :, None] * raw[0])

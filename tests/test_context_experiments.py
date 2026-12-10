@@ -87,8 +87,7 @@ class ContextExperimentTests(unittest.TestCase):
         targets = [np.arange(4)[:, None] + np.full((4, len(FINGERS)), t) for t in range(5)]
         inner, outer = [], []
 
-        def predictions(features, observed, train, held_out, alphas, *, intercept=False):
-            self.assertEqual(intercept, fit_intercept)
+        def predictions(features, observed, train, held_out, alphas):
             for valid in held_out:
                 self.assertNotIn(valid, train)
                 if len(train) == 3:
@@ -101,14 +100,11 @@ class ContextExperimentTests(unittest.TestCase):
                     outer.append((valid, list(train), list(alphas)))
                     yield valid, observed[valid][:, None, :]
 
-        for fit_intercept in (False, True):
-            inner.clear()
-            outer.clear()
-            with patch("within_subject_ridge.trial_predictions", side_effect=predictions):
-                rows = list(score_ridge_session(list(range(5)), targets, 1, 1, intercept=fit_intercept))
-            self.assertEqual(set(inner), {(a, b) for a in range(5) for b in range(5) if a != b})
-            self.assertEqual(outer, [(i, [j for j in range(5) if j != i], [RIDGE_ALPHAS[i]]) for i in range(5)])
-            self.assertTrue(all(row["rmse_pct_mvc"] == 0 for row in rows))
+        with patch("within_subject_ridge.trial_predictions", side_effect=predictions):
+            rows = list(score_ridge_session(list(range(5)), targets, 1, 1))
+        self.assertEqual(set(inner), {(a, b) for a in range(5) for b in range(5) if a != b})
+        self.assertEqual(outer, [(i, [j for j in range(5) if j != i], [RIDGE_ALPHAS[i]]) for i in range(5)])
+        self.assertTrue(all(row["rmse_pct_mvc"] == 0 for row in rows))
 
 
 if __name__ == "__main__":
