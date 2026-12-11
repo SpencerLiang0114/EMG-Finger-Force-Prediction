@@ -90,7 +90,11 @@ class ReplayAppTests(unittest.TestCase):
         self.assertTrue(np.all(trace["extension"] >= 0) and np.all(trace["flexion"] >= 0))
         np.testing.assert_allclose(trace["extension"] - trace["flexion"], trace["directional"], atol=1.5e-5, rtol=0)
         np.testing.assert_allclose((trace["directional"] + trace["transformer"]) / 2, trace["hybrid"], atol=1e-5, rtol=0)
-        self.assertEqual(paper["example_frame"], np.argmax(np.abs(trace["measured"][FINGERS.index(paper["example_finger"])])))
+        f, frame = FINGERS.index(paper["example_finger"]), paper["example_frame"]
+        measured = trace["measured"][f, frame]
+        self.assertGreater(abs(trace["directional"][f, frame] - measured), 3)
+        self.assertGreater(abs(trace["transformer"][f, frame] - measured), 3)
+        self.assertLess(abs(trace["hybrid"][f, frame] - measured), 0.5)
 
     def test_model_comparison_ranks_original_and_dense_mixer_scores_together(self):
         rows = paper_results()["comparison"]

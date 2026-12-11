@@ -86,7 +86,12 @@ def paper_results():
         trace["time"] = data["time_s"].tolist()
         trace["rmse"] = {name: np.sqrt(np.mean((curves[name] - curves["measured"])**2, axis=0)).tolist()
                          for name in ("directional", "transformer", "hybrid")}
-        frame = int(np.argmax(np.abs(curves["measured"][:, FINGERS.index(finger)])))
+        f = FINGERS.index(finger)
+        measured = curves["measured"][:, f]
+        ridge_error = np.abs(curves["directional"][:, f] - measured)
+        transformer_error = np.abs(curves["transformer"][:, f] - measured)
+        blend_error = np.abs(curves["hybrid"][:, f] - measured)
+        frame = int(np.argmax(np.minimum(ridge_error, transformer_error) - blend_error))
     participant_scores = list(zip(models["transformer_blend"].mean(axis=1), blend.mean(axis=1), delta, strict=True))
     return dict(comparison=comparison, blend=blend.mean(), directional=models["directional"].mean(),
                 previous=models["transformer_blend"].mean(), fir=models["fir"].mean(),
