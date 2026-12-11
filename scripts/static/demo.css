@@ -402,9 +402,15 @@ td:first-child,th:first-child{text-align:left}
 .model-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px);margin:22px 0}
 .model-figures figure{min-width:0}
 .model-figures h3{border-top:3px solid #6089af;padding-top:10px;font-size:20px;font-weight:650}
-.model-figures figure+figure h3{border-color:#528173}
+.model-figures>*+figure h3{border-color:#528173}
 .model-figures img{display:block;width:100%;max-width:384px;height:auto;margin:15px auto}
 .model-figures figcaption{font-size:14px;color:var(--muted);max-width:54ch}
+.ridge-anatomy{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:16px;margin-top:16px}
+.ridge-anatomy a{display:block;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.ridge-anatomy img{max-width:none;margin:0}
+.ridge-anatomy figcaption{margin-top:6px}
+.ridge-anatomy b{display:block;color:var(--ink)}
+.ridge-anatomy span{font-size:13px}
 .split-lane{display:grid;grid-template-columns:minmax(0,1.45fr) auto minmax(0,1fr);gap:12px;align-items:center;padding:17px 0;border-bottom:1px solid #405b74}
 .split-lane b,.split-inference b{font-weight:600;font-size:15px}
 .split-lane strong{background:#263e5a;border:1px solid #668399;padding:8px;border-radius:5px;font-weight:600;font-size:14px;text-align:center}

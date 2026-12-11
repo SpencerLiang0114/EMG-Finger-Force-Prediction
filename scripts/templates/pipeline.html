@@ -165,12 +165,30 @@
       </figure>
     </div>
     <details open><summary>Inside the directional ridge and Transformer branches</summary><div class="model-figures">
-      <figure>
-        <h3>Directional ridge</h3>
-        <img src="{{ url_for('static', filename='directional-ridge.svg') }}" width="384" height="480"
-             alt="Pool 256 electrode amplitudes across three time bands into 768 features. Ten linear heads estimate nonnegative flexion and extension. Subtract flexion from extension to predict five signed forces.">
-        <figcaption>Each head uses all electrodes. Its squared-weight penalty is four times larger on electrodes over the opposing muscle group.</figcaption>
-      </figure>
+      <div>
+        <figure>
+          <h3>Directional ridge</h3>
+          <img src="{{ url_for('static', filename='directional-ridge.svg') }}" width="384" height="480"
+               alt="Pool 256 electrode amplitudes across three time bands into 768 features. Ten linear heads estimate nonnegative flexion and extension. Subtract flexion from extension to predict five signed forces.">
+          <figcaption>Each head uses all electrodes. Its squared-weight penalty is four times larger on electrodes over the opposing muscle group.</figcaption>
+        </figure>
+        <div class="ridge-anatomy">
+          <figure>
+            <a href="{{ url_for('static', filename='forearm-extensors.png') }}" target="_blank" rel="noreferrer">
+              <img src="{{ url_for('static', filename='forearm-extensors.png') }}" width="640" height="476" loading="lazy"
+                   alt="Back of the right forearm and hand, showing the extensor muscles and tendons.">
+            </a>
+            <figcaption><b>Extensor sites</b><span>Extension head 1× · Flexion head 4×</span></figcaption>
+          </figure>
+          <figure>
+            <a href="{{ url_for('static', filename='forearm-flexors.png') }}" target="_blank" rel="noreferrer">
+              <img src="{{ url_for('static', filename='forearm-flexors.png') }}" width="640" height="480" loading="lazy"
+                   alt="Palm-side views of the forearm and hand, showing superficial and deeper flexor muscles.">
+            </a>
+            <figcaption><b>Flexor sites</b><span>Extension head 4× · Flexion head 1×</span></figcaption>
+          </figure>
+        </div>
+      </div>
       <figure>
         <h3>Causal Transformer</h3>
         <img src="{{ url_for('static', filename='causal-transformer.svg') }}" width="384" height="704"
