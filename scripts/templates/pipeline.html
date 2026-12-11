@@ -39,11 +39,25 @@
 
   <article class="stage-panel" data-stage="sync" hidden>
     <div class="stage-copy"><h2>Put both signals on one clock</h2>
-      <p>A shared hardware trigger marks time zero on both recorders. From that common start, the sampling rates (2,048 Hz for EMG and 100 Hz for force) place each reading on the same timeline.</p>
-      <h3>Paper benchmark</h3>
-      <p>Scale force to %MVC, low-pass at 10 Hz and resample to the EMG clock. Average every 40 samples for one five-finger target.</p>
-      <h3>Sparse calibration</h3>
-      <p>Take every 20th force reading (5 Hz). Pair it with the latest complete EMG window ending less than 40 samples earlier.</p>
+      <ol class="stage-sequence" role="list">
+        <li>Set time zero with a shared hardware trigger</li>
+        <li><span aria-hidden="true">→</span>Divide each sample index by its recording’s rate to get seconds from the trigger</li>
+      </ol>
+      <table class="sampling-rates">
+        <caption class="sr-only">Expected sampling grid for one 25-second HySER trial</caption>
+        <thead><tr><th>Signal</th><th>Rate</th><th>Interval</th><th>Frames in 25 s</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">EMG</th><td>2,048 Hz</td><td>0.488 ms</td><td>51,200</td></tr>
+          <tr><th scope="row">Force</th><td>100 Hz</td><td>10 ms</td><td>2,500</td></tr>
+        </tbody>
+      </table>
+      <p>All 200 trials match these header rates and frame counts. Checking hardware jitter would require individual sample timestamps.</p>
+      <h3>Match sparse calibration readings</h3>
+      <ol class="stage-sequence" role="list">
+        <li>Keep every 20th force reading (5 Hz)</li>
+        <li><span aria-hidden="true">→</span>Map the reading to an EMG sample index</li>
+        <li><span aria-hidden="true">→</span>Match the latest EMG window already complete at that sample (up to 39 samples old)</li>
+      </ol>
       <a class="text-link" href="#pipeline/features">Build the EMG features <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Which EMG window belongs to a reading? <small>Participant 20, trial 1 · First usable reading at 0.60 s</small></figcaption>
@@ -57,33 +71,19 @@
   </article>
 
   <article class="stage-panel" data-stage="features" hidden>
-    <div class="stage-copy"><h2>Build a 410 ms EMG history</h2>
-      <h3>Check the sample spacing</h3>
-      <table class="sampling-rates">
-        <caption class="sr-only">Expected sampling grid for one 25-second HySER trial</caption>
-        <thead><tr><th>Signal</th><th>Rate</th><th>Interval</th><th>Frames in 25 s</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">EMG</th><td>2,048 Hz</td><td>0.488 ms</td><td>51,200</td></tr>
-          <tr><th scope="row">Force</th><td>100 Hz</td><td>10 ms</td><td>2,500</td></tr>
-        </tbody>
-      </table>
-      <p>All 200 trials match these header rates and frame counts. Checking hardware jitter would require individual sample timestamps.</p>
-      <h3>Put force on the EMG grid</h3>
-      <p>From the shared trigger, EMG sample <var>n</var> falls at <var>n</var> / 2,048 seconds. Resampling estimates force at each of those instants.</p>
-      <h3>Pair each history with a target</h3>
-      <p>Each 21-block EMG history predicts the mean force on each finger over its final 40 samples.</p>
-      <a class="text-link" href="#pipeline/model">Compare the architectures <span aria-hidden="true">→</span></a>
-    </div>
-    <figure class="stage-figure"><figcaption>Benchmark preprocessing</figcaption>
+    <section class="stage-figure preprocessing-pipeline" aria-labelledby="preprocessing-pipeline-title">
+      <h2 id="preprocessing-pipeline-title">Benchmark preprocessing</h2>
       <ol class="preprocessing-steps">
-        <li><b>Validate the recordings</b><small>Check header rates, 256 EMG channels, five force channels and finite voltages.</small></li>
-        <li><b>Filter the EMG offline</b><small>HySER’s zero-phase filters retain 10–500 Hz and suppress 50 Hz mains harmonics through 400 Hz.</small></li>
-        <li><b>Normalize and resample force</b><small>Scale by each finger’s flexion or extension MVC. Low-pass at 10 Hz (zero phase), then resample from 100 to 2,048 Hz with a polyphase filter.</small></li>
-        <li><b>Summarize each 40-sample block</b><small>Per electrode, compute root mean square (RMS), waveform length, zero crossings and slope sign changes. Both counts use a 0.4 mV threshold.</small></li>
-        <li><b>Prepare the two inputs</b><small>The Transformer reads 200 train-fitted PCA components per block. Directional ridge keeps the 256 RMS values in physical electrode order.</small></li>
-        <li><b>Build 21-block histories</b><small>After trimming 100 blocks at each end, slide forward by one block (19.53 ms). Ridge pools each history into three time bands. The Transformer keeps all 21 tokens.</small></li>
+        <li><div><b>Validate the recordings</b><span>Check for 256 EMG channels, five force channels and finite voltages.</span></div></li>
+        <li><div><b>Use HySER’s filtered EMG</b><span>HySER’s zero-phase filters retain 10–500 Hz and suppress 50 Hz mains harmonics through 400 Hz.</span></div></li>
+        <li><div><b>Build force targets</b><span>Scale each finger’s force to % MVC using its matching flexion or extension reference. Apply a zero-phase 10 Hz low-pass filter, resample to the EMG grid with a polyphase filter, then average each finger’s force over 40-sample blocks.</span></div></li>
+        <li><div><b>Extract EMG features</b><span>For each electrode and 40-sample block, compute root mean square (RMS), waveform length, zero crossings and slope sign changes. Both counts use a 0.4 mV threshold.</span></div></li>
+        <li><div><b>Prepare model inputs</b><span>Keep 200 PCA components per block for the Transformer, using PCA fitted on the training data. Keep the 256 RMS values in electrode order for directional ridge.</span></div></li>
+        <li><div><b>Build 410 ms histories</b><span>Trim 100 blocks at each end, then stack 21 blocks per history and slide by one block (19.53 ms). Ridge pools the history into three time bands. The Transformer keeps all 21 tokens.</span></div></li>
+        <li><div><b>Pair each history with force</b><span>Use the five-finger force target from the history’s final block.</span></div></li>
       </ol>
-    </figure>
+      <a class="text-link" href="#pipeline/model">Compare the architectures <span aria-hidden="true">→</span></a>
+    </section>
     <section class="preprocessing-comparison" aria-labelledby="preprocessing-title">
       <div class="panel-head">
         <div><h2 id="preprocessing-title">Raw and preprocessed signals</h2>

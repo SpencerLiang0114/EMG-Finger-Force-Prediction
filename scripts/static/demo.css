@@ -327,6 +327,9 @@ td:first-child,th:first-child{text-align:left}
 .stage-copy p,.stage-figure p,.method-note p{font-size:15px;line-height:1.65}
 .stage-copy p{margin:6px 0 14px}
 .stage-copy h3{margin:21px 0 4px;font-size:16px}
+.stage-sequence{display:flex;flex-wrap:wrap;gap:2px 8px;list-style:none;margin:6px 0 14px;padding:0;color:var(--muted);font-size:15px;line-height:1.65}
+.stage-sequence li{display:flex;gap:8px;min-inline-size:0}
+.stage-sequence span{color:var(--accent)}
 .stage-facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:10px 0 16px;font-size:14px}
 .stage-facts dt{font-weight:600}.stage-facts dd{color:var(--muted)}
 .history-intervals,.history-labels{display:flex;max-width:340px}
@@ -371,11 +374,16 @@ td:first-child,th:first-child{text-align:left}
 .sampling-rates th,.sampling-rates td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--rule)}
 .sampling-rates th:first-child{text-align:left;padding-left:0}
 .sampling-rates thead th{color:var(--muted);font-size:12px;font-weight:550}
-.preprocessing-steps{padding-left:2em;margin:10px 0 0;list-style-type:decimal-leading-zero}
-.preprocessing-steps li{padding:9px 0 9px 8px}
+.preprocessing-pipeline{grid-column:1/-1;min-width:0}
+.preprocessing-pipeline h2{font-size:clamp(24px,2.7vw,38px);letter-spacing:-.05em}
+.preprocessing-steps{padding-inline-start:2em;margin:14px 0 0;list-style-type:decimal-leading-zero}
+.preprocessing-steps li{padding:11px 0 11px 8px}
 .preprocessing-steps li+li{border-top:1px solid #40576e}
 .preprocessing-steps li::marker{color:#9fb8cc;font-variant-numeric:tabular-nums;font-size:13px}
-.preprocessing-steps b{font-size:15px}.preprocessing-steps li:last-child b{color:var(--signal)}
+.preprocessing-steps li>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}
+.preprocessing-steps b{flex:0 1 15rem;font-size:15px}.preprocessing-steps li:last-child b{color:var(--signal)}
+.preprocessing-steps li span{flex:1 1 29rem;min-inline-size:0;max-inline-size:76ch;color:#bdd1e2;font-size:14px;line-height:1.55}
+.preprocessing-pipeline .text-link{align-self:flex-start;color:#c6def3;margin-top:14px}
 .preprocessing-comparison{grid-column:1/-1;min-width:0;border-top:1px solid var(--rule);padding:clamp(20px,3vw,42px)}
 .preprocessing-comparison .panel-head{flex-wrap:wrap}
 .preprocessing-comparison .record-id{margin-top:4px}
