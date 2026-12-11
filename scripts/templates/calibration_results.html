@@ -3,19 +3,23 @@
   <form method="post" action="#calibration" class="panel cal-form" id="cal-form">
     <input type="hidden" name="day" value="{{ replay_day }}">
     <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 1</span></div>
-    <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
-      {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
-    </fieldset>
-    <p class="timing-note">After the 410 ms EMG warm-up, the example has 22 usable pairs in 5 seconds and 122 in 25 seconds.</p>
-    <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
-      <div class="reading-fields">
-        <label class="field-title" for="sample-choice">Inspect a reading<select id="sample-choice"></select></label>
-        <label class="field-title" for="measurement-time">Timestamp (s)<input type="number" id="measurement-time" min="0" max="{{ (25 * hz - 1) / hz }}" step="any" required aria-describedby="aligned-window"></label>
+    <div class="calibration-fields">
+      <div>
+        <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
+          {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
+        </fieldset>
+        <p class="timing-note">After the 410 ms EMG warm-up, the example has 22 usable pairs in 5 seconds and 122 in 25 seconds.</p>
       </div>
-      <p id="aligned-window" class="fine"></p>
-      <div id="paired-emg" class="paired-emg" hidden><span>Mean EMG RMS, latest 59 ms</span><span>Flexors <b id="pair-flexor"></b></span><span>Extensors <b id="pair-extensor"></b></span></div>
-      <div class="force-fields">{% for finger in fingers %}<label>{{finger|title}} (V)<input type="number" step="any" data-voltage="{{loop.index0}}" required></label>{% endfor %}</div>
-    </fieldset>
+      <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
+        <div class="reading-fields">
+          <label class="field-title" for="sample-choice">Inspect a reading<select id="sample-choice"></select></label>
+          <label class="field-title" for="measurement-time">Timestamp (s)<input type="number" id="measurement-time" min="0" max="{{ (25 * hz - 1) / hz }}" step="any" required aria-describedby="aligned-window"></label>
+        </div>
+        <p id="aligned-window" class="fine"></p>
+        <div id="paired-emg" class="paired-emg" hidden><span>Mean EMG RMS, latest 59 ms</span><span>Flexors <b id="pair-flexor"></b></span><span>Extensors <b id="pair-extensor"></b></span></div>
+        <div class="force-fields">{% for finger in fingers %}<label>{{finger|title}} (V)<input type="number" step="any" data-voltage="{{loop.index0}}" required></label>{% endfor %}</div>
+      </fieldset>
+    </div>
     <details {% if error %}open{% endif %} id="csv-editor"><summary>Edit measurement CSV</summary>
       <label for="readings" class="fine">Timestamp in EMG samples, followed by the five finger voltages</label>
       <textarea id="readings" name="readings" rows="6" spellcheck="false">{{readings}}</textarea>
