@@ -17,7 +17,8 @@
           <div><dt>Directional ridge</dt><dd>{{ '%.4f'|format(paper.directional) }} <small>%MVC</small></dd></div>
           <div><dt>Causal Transformer</dt><dd>{{ '%.4f'|format(paper.transformer) }} <small>%MVC</small></dd></div>
         </dl>
-        <p class="benchmark-finding"><strong>{{ '%.2f'|format(100 * paper.reduction / paper.previous) }}% lower mean error</strong> than the same architecture trained only on the wearer ({{ '%.4f'|format(paper.previous) }}% MVC). The blend improved on it for {{ paper.improved }} of {{ paper.participants }} participants.</p>
+        <p class="benchmark-finding"><strong>{{ '%.2f'|format(100 * paper.reduction / paper.previous) }}% lower mean error</strong> than the same architecture trained only on the wearer ({{ '%.4f'|format(paper.previous) }}% MVC).</p>
+        <a class="text-link" href="#evidence">Compare pretraining across wearers →</a>
         <p class="metric-unit">RMSE is root mean squared error, expressed as a percentage of each finger’s maximum voluntary contraction.</p>
       </article>
       <figure class="monitor result-trace" id="benchmark-recording" tabindex="-1">
@@ -49,8 +50,8 @@
             <tr><th scope="row">{{ label }}</th><td><strong>{{ '%.4f'|format(overall) }}</strong></td>{% for score in by_finger %}<td>{{ '%.2f'|format(score) }}</td>{% endfor %}</tr>
           {% endfor %}</tbody>
         </table></div>
-        <p>Learning a shared weight gave {{ '%.4f'|format(paper.weight_comparisons[0].learned_rmse|float) }}% MVC. Learning one per finger gave {{ '%.4f'|format(paper.weight_comparisons[1].learned_rmse|float) }}. The fixed 50/50 blend had the lowest mean error. The diagonal SSM and selective SSD variants use electrode RMS in physical grid order, as does directional ridge. Mamba-2, multiscale convolution and the Transformer use PCA features.</p>
-        <a class="source-link" download href="{{ url_for('study_scores', study='directional-transfer') }}">Download blend and branch scores (CSV)</a>
+        <p>The diagonal SSM and selective SSD variants use electrode RMS in physical grid order, as does directional ridge. Mamba-2, multiscale convolution and the Transformer use PCA features.</p>
+        <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Original FIR benchmark · Jiang et al., Table VII</a>
       </section>
       <section class="finger-gains" aria-labelledby="gain-title">
         <h2 id="gain-title">Error reduction by finger</h2>
@@ -61,10 +62,6 @@
           {% endfor %}
         </ul>
         <p>The little finger had the largest improvement and the highest remaining error.</p>
-        <details><summary>Paired scores and uncertainty</summary>
-          <p>Compared with training both branches only on the wearer, the blend lowered mean RMSE by {{ '%.3f'|format(paper.reduction) }} MVC points (paired 95% participant-bootstrap interval {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }}). Each participant contributed ten trials per finger.</p>
-          <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Original FIR benchmark · Jiang et al., Table VII</a>
-        </details>
       </section>
     </div>
 

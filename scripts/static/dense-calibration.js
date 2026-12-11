@@ -33,10 +33,6 @@ function denseCalibrationReplay() {
       yaxis:{...axis,title:{text:"Force (% MVC)"}}
     }, plotConfig);
     transport.show();
-    const effect = boot.denseEffects[prefix][budget][method.value];
-    byId("dense-effect").textContent = "Calibration changed mean RMSE by " + signed(effect.delta,2) +
-      " MVC points (95% interval " + signed(effect.low,2) + " to " + signed(effect.high,2) + "). " +
-      effect.improved + " of 20 wearers had lower mean error.";
   }
   async function open() {
     try {

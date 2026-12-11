@@ -27,7 +27,7 @@
       {{ replay_controls('dense-plot', 'Measured force and dense hybrid predictions before and after calibration', 'dense-') }}
       <p class="trace-statistics" id="dense-error" aria-live="polite"></p>
     </div>
-    <p id="dense-effect"></p>
+    <a class="text-link" id="dense-evidence-link" href="#evidence/dense-calibration">Compare individual wearers →</a>
   </div>
   <section class="calibration-studies" aria-labelledby="dense-study-heading">
     <h2 id="dense-study-heading">Calibration across wearers</h2>
@@ -49,10 +49,9 @@
         </article>
         <article>
           {% set scores = dense_scores.returning_2 %}
-          {% set effect = dense_effects.returning_2['25'].selected %}
           <h3>Returning wearers <small>256 electrodes</small></h3>
           <div class="metric-flow"><div><span>Before calibration</span><strong>{{ '%.2f'|format(scores['0'].frozen) }}</strong></div><i aria-hidden="true">→</i><div><span>After a 25-second fit</span><strong>{{ '%.2f'|format(scores['25'].selected) }}</strong></div></div>
-          <p>Day-two mean five-finger RMSE (% MVC) across 20 wearers. The validation-selected method lowered error for {{ effect.improved }} of 20.</p>
+          <p>Day-two mean five-finger RMSE (% MVC) across 20 wearers.</p>
         </article>
       </div>
       <details>
@@ -78,11 +77,6 @@
           </table>
         </div>
       </details>
-      <details><summary>How the calibration method was chosen</summary>
-        <p>Each fold used 12 population-training wearers, four validation wearers and four held-out wearers. Validation chose the correction and its strength for each budget. The full update refits the directional ridge heads and the Transformer output layer. The grid and trial-rotation methods keep a learned fraction of each finger’s update. All methods use the same five-finger readings at 5 Hz.</p>
-      </details>
-      <a class="source-link" download href="{{ url_for('study_scores', study='dense-calibration') }}">Trial and finger scores (CSV)</a>
-      <a class="source-link" download href="{{ url_for('study_scores', study='dense-settings') }}">Calibration settings by fold (CSV)</a>
     </div>
   </section>
 </section>

@@ -244,6 +244,9 @@
                alt="Full readout update. Three RMS bands give 768 fixed ridge inputs. A frozen two-layer Transformer maps 21 PCA tokens to a 64-value state. Trial 1 force labels fit weight and bias corrections to ten directional ridge heads and five Transformer outputs. Rectify the ridge heads, subtract flexion from extension, then average the two branches’ signed predictions.">
           <figcaption>Update both readouts from population or day-one weights.</figcaption>
         </figure>
+        <details><summary>How the calibration method was chosen</summary>
+          <p>Each fold used 12 population-training wearers, four validation wearers and four held-out wearers. Validation chose the correction and its strength for each budget. The full update refits the directional ridge heads and the Transformer output layer. The grid and trial-rotation methods keep a learned fraction of each finger’s update. All methods use the same five-finger readings at 5 Hz.</p>
+        </details>
         <a class="text-link" href="#results/dense-calibration">Compare hybrid fits <span aria-hidden="true">→</span></a>
       </section>
       <section aria-labelledby="wearable-fit-heading">

@@ -8,16 +8,12 @@ const chartFont = {family: "DM Sans, Arial, sans-serif", size: 11};
 const plotConfig = {responsive: true, displayModeBar: false, scrollZoom: false};
 const traceColors = ["#f6f9ff", "#ffba83", "#b7a9ff", "#62e1be"];
 const comparisonLabels = {
-  rotated_25: ["0.25 α grid", "Trial-rotation fit"],
-  rotated_5: ["0.25 α grid", "Trial-rotation fit"],
-  replay_25: ["Population model", "25-second replay fit"],
-  replay_5: ["Population model", "5-second replay fit"],
-  equal: ["Original ridge", "Equal blend"],
-  update_finger: ["Original ridge", "0.25 α grid"],
-  anatomical: ["Signed fit", "Original directional fit"]
+  replay: ["Population model", "Replay fit"],
+  rotated: ["0.25 α grid", "Trial-rotation α"],
+  equal: ["Directional ridge", "Equal blend"],
+  update_finger: ["Directional ridge", "0.25 α grid"],
+  anatomical: ["Signed fit", "Directional fit"]
 };
-
-let day = "2";
 
 function titleCase(name) { return name[0].toUpperCase() + name.slice(1); }
 function signed(value, digits = 1) {
@@ -65,14 +61,24 @@ function route(scroll = true) {
   if (activeView !== "results" || replayOpen || denseOpen) benchmarkReplay.pause();
   replayPanel.hidden = !replayOpen;
   byId("benchmark-results").hidden = replayOpen || denseOpen;
-  all(".results-nav a").forEach(link => {
+  all("#view-results .results-nav a").forEach(link => {
     if (byId(link.getAttribute("aria-controls")).hidden) link.removeAttribute("aria-current");
     else link.setAttribute("aria-current", "location");
   });
   if (replayOpen) calibratedReplay.draw();
   if (activeView === "results" && !replayOpen && !denseOpen) drawBenchmark();
-  if (activeView === "evidence") drawCohort();
-  const title = denseOpen ? "Hybrid calibration · Results" :
+  if (activeView === "evidence") {
+    const study = ["dense-calibration", "replay"].includes(key) ? key : "benchmark";
+    all("[data-study]").forEach(link => {
+      if (link.dataset.study === study) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+    all("[data-evidence]").forEach(el => { el.hidden = el.dataset.evidence !== study; });
+    byId("evidence-controls").hidden = study === "benchmark";
+    drawCohort();
+  }
+  const title = activeView === "evidence" ? document.querySelector("[data-study][aria-current]").firstChild.textContent.trim() + " · Evidence" :
+    denseOpen ? "Hybrid calibration · Results" :
     replayOpen ? "Calibrated replay · Results" : byId("view-" + activeView).querySelector("h1").textContent;
   document.title = title + " · EMGForce";
   let target;
@@ -240,39 +246,67 @@ chartResize.observe(byId("cohort-plot"));
 const calibratedReplay = setupCalibratedReplay();
 
 function drawCohort() {
-  const method = byId("cohort-method").value;
-  const [before, after] = comparisonLabels[method];
-  const row = boot.cohort.find(record => record.session === day).comparisons[method];
-  all("[data-day]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.day === day)));
+  const study = document.querySelector("[data-study][aria-current]").dataset.study;
+  const seconds = byId("evidence-seconds").value;
+  let row = boot.benchmarkEffect;
+  let title = "Effect of pretraining", before = "Personal training", after = "Pretraining + fine-tuning";
+  if (study === "dense-calibration") {
+    const method = byId("evidence-method");
+    row = boot.denseEffects[byId("evidence-case").value][seconds][method.value];
+    title = "Effect of calibration";
+    before = "Before calibration";
+    after = method.selectedOptions[0].textContent;
+  } else if (study === "replay") {
+    const method = byId("cohort-method").value;
+    const day = boot.cohort.find(record => record.session === byId("evidence-day").value);
+    row = day.comparisons[method + "_" + seconds];
+    title = method === "replay" ? "Effect of calibration" : "Method comparison";
+    [before, after] = comparisonLabels[method];
+  }
+  const digits = study === "benchmark" ? 4 : 2;
+  byId("cohort-title").textContent = title;
   byId("cohort-count").textContent = row.improved;
-  byId("cohort-method-name").textContent = "the " + after.toLowerCase();
-  byId("cohort-before-label").textContent = before + " RMSE";
-  byId("cohort-after-label").textContent = after + " RMSE";
-  byId("cohort-before").textContent = row.before.toFixed(2) + "% MVC";
-  byId("cohort-after").textContent = row.after.toFixed(2) + "% MVC";
-  byId("cohort-change").textContent = row.reduction.toFixed(2) + " points";
-  byId("cohort-interval").textContent = "The paired 95% bootstrap interval spans " +
-    signed(row.interval[0], 2) + " to " + signed(row.interval[1], 2) + " points.";
-  byId("cohort-plot-caption").textContent = before + " minus " + after.toLowerCase() + " RMSE, in MVC points. Positive values favor the " + after.toLowerCase() + ".";
-  const ids = row.wearers.map((_, i) => String(i + 1).padStart(2, "0"));
+  byId("score-before").textContent = byId("cohort-before-label").textContent = before;
+  byId("score-after").textContent = byId("cohort-after-label").textContent = after;
+  byId("cohort-before").textContent = row.before.toFixed(digits) + "% MVC";
+  byId("cohort-after").textContent = row.after.toFixed(digits) + "% MVC";
+  byId("cohort-change").textContent = signed(row.reduction, digits) + " points";
+  byId("cohort-interval").textContent = row.interval.map(v => signed(v, digits)).join(" to ");
   const change = row.wearers;
+  const ids = change.map((_, i) => String(i + 1).padStart(2, "0"));
+  const low = Math.min(...change), high = Math.max(...change);
+  const lowest = ids[change.indexOf(low)], highest = ids[change.indexOf(high)];
+  byId("cohort-range").textContent = low < 0 ?
+    `Error rose by ${(-low).toFixed(2)} points for wearer ${lowest} and fell by ${high.toFixed(2)} for wearer ${highest}.` :
+    `Reductions ranged from ${low.toFixed(2)} (wearer ${lowest}) to ${high.toFixed(2)} MVC points (wearer ${highest}).`;
   Plotly.react(byId("cohort-plot"), [{
-    type: "bar", x: ids, y: change,
+    type: "bar", x: ids, y: change, customdata: row.scores,
     marker: {color: change.map(v => v >= 0 ? "#147b6c" : "#bc6846")},
-    hovertemplate: "Participant %{x}<br>%{y:+.2f} points<extra></extra>"
+    hovertemplate: "Wearer %{x}<br>RMSE %{customdata[0]:.2f} → %{customdata[1]:.2f}% MVC<br>Reduction %{y:+.3f} points<extra></extra>"
   }], {
     width: byId("cohort-plot").clientWidth, height: byId("cohort-plot").clientHeight,
-    margin: {l: 32, r: 6, t: 8, b: 38}, font: {...chartFont, color: "#50657b"}, bargap: 0.28, dragmode: false,
-    xaxis: {type: "category", title: {text: "Participant", font: {size: 11}, standoff: 4}, tickmode: "array", tickvals: ids.filter((_, i) => i % 2 === 0 || i === 19), fixedrange: true},
+    margin: {l: 34, r: 8, t: 8, b: 30}, font: {...chartFont, color: "#50657b"}, bargap: 0.28, dragmode: false,
+    xaxis: {type: "category", tickmode: "array", tickvals: ids.filter((_, i) => i % 2 === 1), fixedrange: true},
     yaxis: {gridcolor: "#e3eaf1", zerolinecolor: "#7990a2", fixedrange: true}
   }, plotConfig);
-  byId("wearer-values").replaceChildren(...change.map((value, i) => {
-    const span = document.createElement("span");
-    span.textContent = "P" + ids[i] + "  " + signed(value, 2); return span;
+  byId("wearer-values").replaceChildren(...row.scores.map(([a, b], i) => {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = ids[i];
+    tr.append(th);
+    for (const value of [a.toFixed(3), b.toFixed(3), signed(change[i], 3)]) tr.insertCell().textContent = value;
+    return tr;
   }));
 }
-all("[data-day]").forEach(button => { button.onclick = () => { day = button.dataset.day; drawCohort(); }; });
-byId("cohort-method").onchange = drawCohort;
+byId("evidence-controls").onchange = drawCohort;
+byId("dense-evidence-link").onclick = () => {
+  for (const key of ["case", "seconds", "method"]) byId("evidence-" + key).value = byId("dense-" + key).value;
+};
+document.querySelector('#calibration-studies a[href="#evidence/replay"]').onclick = () => {
+  byId("cohort-method").value = "replay";
+  byId("evidence-seconds").value = "25";
+};
 
 const denseReplay = denseCalibrationReplay();
 route(false);

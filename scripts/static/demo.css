@@ -53,7 +53,7 @@ h2{font-size:clamp(18px,1.6vw,22px);line-height:1.2;font-weight:650;letter-spaci
 .overview-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 18px;margin-block-start:14px}
 .overview-actions .text-link{margin-block-start:0;padding-block:8px}
 .record-id{display:flex;gap:12px;color:var(--muted);font-size:13px;align-items:center}
-.evidence-grid{display:grid;gap:18px;align-items:stretch}
+.evidence-grid{display:grid;gap:clamp(20px,3vw,44px);align-items:start;font-variant-numeric:tabular-nums}
 .panel,.stage-panel{background:white;border:1px solid var(--rule);border-radius:13px;min-width:0}
 .panel{padding:23px 25px}
 .panel-head,.monitor-head,.form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -108,7 +108,7 @@ summary{width:fit-content;position:relative;list-style:none;font-size:13px;font-
 summary::-webkit-details-marker{display:none}
 summary::after{display:inline-block;content:"";border-right:1.7px solid;border-bottom:1.7px solid;width:6px;height:6px;transform:translateY(-2px) rotate(45deg);margin-left:10px}
 details[open]>summary::after{transform:rotate(225deg)}
-details p,.fine,.metric-flow span,.method-note p,.stage-copy p,.stage-figure p,.unscored{color:var(--muted)}
+details p,.fine,.metric-flow span,.stage-copy p,.stage-figure p,.unscored{color:var(--muted)}
 details p,.fine{font-size:13px}
 details p{max-width:78ch;margin:8px 0}
 .gain-row{display:grid;grid-template-columns:85px 1fr 52px;align-items:center;gap:10px;margin:12px 0;font-size:13px}
@@ -140,7 +140,7 @@ td:first-child,th:first-child{text-align:left}
 .result-scores dd{font-size:clamp(23px,2vw,32px);font-weight:620;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
 .result-scores dd small{font-size:11px;letter-spacing:0;color:var(--muted)}
 .result-summary>p{max-width:60ch;margin:8px 0;color:var(--muted);font-size:14px;line-height:1.55}
-.result-summary strong,.method-note strong,.stage-copy strong{color:var(--ink)}
+.result-summary strong,.stage-copy strong{color:var(--ink)}
 .result-summary .hybrid-score{display:flex;align-items:baseline;gap:9px;margin:8px 0}
 .hybrid-score strong{font-size:clamp(48px,4.5vw,72px);line-height:1;font-weight:570;letter-spacing:-.065em;color:var(--green)}
 .hybrid-score span{font-size:13px;color:var(--muted)}
@@ -311,8 +311,6 @@ td:first-child,th:first-child{text-align:left}
   .hybrid-flow{grid-template-columns:auto 19px minmax(0,1fr) auto min-content;padding:10px 6px;font-size:12px}
   .hybrid-inputs span,.hybrid-gate{padding-inline:5px}
 }
-.comparison-picker{display:block;font-size:13px;color:var(--muted);margin-top:16px}
-.comparison-picker select{width:100%;min-width:0;display:block;margin-top:4px;font-size:14px}
 .pipeline-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .pipeline-nav a{font-size:14px;font-weight:600;color:var(--muted);padding:7px 14px 7px 8px;border:1px solid var(--rule);border-radius:7px;display:flex;align-items:center;gap:7px}
 .pipeline-nav span{display:grid;place-content:center;width:22px;height:22px;border-radius:50%;background:#dee6ef;font-size:12px}
@@ -321,7 +319,7 @@ td:first-child,th:first-child{text-align:left}
 .stage-panel{display:grid;grid-template-columns:1.1fr 1fr;overflow:hidden}
 .stage-copy{padding:clamp(24px,3.6vw,52px)}
 .stage-copy h2{font-size:clamp(24px,2.7vw,38px);letter-spacing:-.05em;max-width:17em}
-.stage-copy p,.stage-figure p,.method-note p{font-size:15px;line-height:1.65}
+.stage-copy p,.stage-figure p{font-size:15px;line-height:1.65}
 .stage-copy p{margin:6px 0 14px}
 .stage-copy h3{margin:21px 0 4px;font-size:16px}
 .stage-sequence{display:flex;flex-wrap:wrap;gap:2px 8px;list-style:none;margin:6px 0 14px;padding:0;color:var(--muted);font-size:15px;line-height:1.65}
@@ -419,8 +417,6 @@ td:first-child,th:first-child{text-align:left}
 .calibration-methods h3{margin:0 0 8px;font-size:21px;letter-spacing:-.03em}
 .calibration-methods img{display:block;width:100%;max-width:460px;height:auto;margin:0 auto 12px}
 .calibration-methods figcaption{font-size:15px;line-height:1.55;color:var(--muted);max-width:60ch}
-.method-note{margin:24px 0;padding:22px 25px;background:#e3ebf3;border-radius:10px;display:grid;grid-template-columns:minmax(190px,.68fr) minmax(0,2fr);gap:30px}
-.method-note h2{font-size:19px}.method-note p{max-width:85ch}
 .calibration-fields{display:grid;gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
 .window-picker label{display:inline-block;position:relative;cursor:pointer}
 .window-picker input{position:absolute;opacity:0}
@@ -456,13 +452,20 @@ textarea{width:100%;margin:6px 0;padding:9px;resize:vertical;font:12px/1.5 ui-mo
 .profile-list dt{color:var(--muted)}.profile-list dd{font-weight:650;text-align:right}
 .evidence-grid{grid-template-columns:minmax(265px,.9fr) minmax(0,1.75fr)}
 .cohort-count{display:flex;align-items:center;gap:18px;margin:22px 0 16px}
-.cohort-count span{font-size:15px;line-height:1.4;max-width:24ch}
+.cohort-count span{font-size:15px;line-height:1.4;max-width:20ch}
+.cohort-figure{min-width:0;padding-left:clamp(20px,3vw,44px);border-left:1px solid var(--rule)}
 .cohort-figure>.fine{margin-top:5px}
-#cohort-plot{width:100%;height:220px;margin-top:8px}
-.wearer-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:4px 12px;font-size:12px;padding:10px 0}
-.research details{padding:8px 0;margin:4px 0}.research h2{margin-bottom:10px}
-.research summary{font-size:14px}.research details p{font-size:14px}
-.day-picker button{padding:6px 14px}
+#cohort-plot{width:100%;height:238px;margin-top:8px}
+#cohort-range{margin-top:6px;font-size:14px;font-weight:550}
+.participant-scores{border:0;padding:0;margin:12px 0 20px}
+.participant-scores table{background:white}
+.research>p,.research caption,.participant-scores caption{color:var(--muted);font-size:13px;text-align:left;margin-block:10px}
+.research>p{max-width:85ch}
+.research details{padding:10px 0 2px;margin-top:12px}
+.research h2{margin-bottom:8px}
+.research summary,.participant-scores summary{font-size:14px}
+.research-data .source-link{font-size:14px}
+.profile-list dd{flex-shrink:0}
 footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding:20px 0;border-top:1px solid var(--rule);font-size:12px;color:var(--muted)}
 footer div{display:flex;gap:12px}.footer-brand{font-weight:700;color:var(--ink)}footer a{text-decoration:none}
 @media(max-width:900px){
@@ -483,11 +486,15 @@ footer div{display:flex;gap:12px}.footer-brand{font-weight:700;color:var(--ink)}
   .mast-inner{min-height:0;flex-direction:column;align-items:flex-start;gap:5px;padding-top:12px}
   .mast nav{justify-content:space-between;flex-wrap:wrap;gap:0 10px}.mast nav a{padding:10px 0}
   .page-head{align-items:flex-start;flex-wrap:wrap;padding:24px 0 17px;gap:12px}
-  .results-nav{gap:clamp(12px,6vw,32px)}
-  .results-nav a{display:block;font-size:15px}
-  .results-nav small{display:block;margin-top:2px}
-  .overview-grid,.overview-result,.evidence-grid,.stage-panel,.method-note,.results-grid{grid-template-columns:minmax(0,1fr)}
-  .evidence-grid{gap:12px}
+  .results-nav{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:clamp(8px,3vw,22px)}
+  .results-nav a{display:block;font-size:clamp(13px,4vw,15px)}
+  .results-nav small{display:block;margin-top:2px;font-size:clamp(11px,3.2vw,12px)}
+  .overview-grid,.overview-result,.evidence-grid,.stage-panel,.results-grid{grid-template-columns:minmax(0,1fr)}
+  .evidence-grid{gap:16px}
+  .cohort-figure{padding:16px 0 0;border:0;border-top:1px solid var(--rule)}
+  #cohort-plot{height:205px}
+  #evidence-controls{gap:10px}
+  #evidence-controls .select-label{display:grid;gap:4px}
   .day-pair{grid-template-columns:minmax(0,1fr)}
   .day-pair> * + *,.score-grid .panel+.panel{border-inline-start:0;border-top:1px solid var(--rule)}
   .paired-monitor .day-trace+.day-trace{box-shadow:none;border-color:#456079}
@@ -497,7 +504,7 @@ footer div{display:flex;gap:12px}.footer-brand{font-weight:700;color:var(--ink)}
   .paired-monitor.monitor{padding:0}
   .finger-head{margin-top:14px}.finger-row{padding:9px 8px}.sign-key{margin-top:10px}
   .day-trace .replay-chart>[role=img]{height:170px}.stage-copy,.stage-figure{padding:24px}
-  .method-note{gap:10px;padding:20px}.stage-panel .electrode-grids{max-width:300px}
+  .stage-panel .electrode-grids{max-width:300px}
   .evidence-grid .cohort-count{margin:13px 0}.cohort-count span{max-width:36ch}
   .model-figures{grid-template-columns:1fr}
   .study-columns,.blend-lab{grid-template-columns:minmax(0,1fr)}

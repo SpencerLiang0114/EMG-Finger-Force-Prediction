@@ -34,6 +34,16 @@ MIXER_LABELS = {"mamba2": "Mamba-2", "multiscale_conv": "Multiscale convolution"
 app = Flask(__name__)
 
 
+def paired_scores(before, after):
+    """Pair wearer means and resample whole wearers, as in the calibration studies."""
+    reduction = before - after
+    draws = np.random.default_rng(17).integers(len(before), size=(20_000, len(before)))
+    interval = np.percentile(reduction[draws].mean(axis=1), [2.5, 97.5])
+    return dict(before=before.mean(), after=after.mean(), reduction=reduction.mean(),
+                interval=interval.tolist(), improved=int((reduction > 0).sum()),
+                wearers=reduction.tolist(), scores=np.column_stack((before, after)).tolist())
+
+
 @cache
 def paper_results():
     # Pair methods by participant, session, trial and finger, independently of CSV row order.
@@ -62,9 +72,7 @@ def paper_results():
     models = {name: np.array([scores[k] for k in keys]).reshape(20, 10, len(FINGERS)).mean(axis=1)
               for name, scores in scores_by_model.items()}
     blend = models["transfer_blend"]
-    delta = (models["transformer_blend"] - blend).mean(axis=1)
-    draws = np.random.default_rng(17).choice(delta, size=(20_000, len(delta)))
-    interval = np.percentile(draws.mean(axis=1), [2.5, 97.5])
+    paired = paired_scores(models["transformer_blend"].mean(axis=1), blend.mean(axis=1))
     labels = {"fir": "FIR", "ridge": "Ridge FIR", "transformer": "Transformer", "mamba": "Mamba",
               "rnn": "RNN", "lstm": "LSTM", "cnn": "CNN", "cnn_lstm": "CNN–LSTM",
               "directional": "Directional ridge", **MIXER_LABELS}
@@ -92,13 +100,12 @@ def paper_results():
         transformer_error = np.abs(curves["transformer"][:, f] - measured)
         blend_error = np.abs(curves["hybrid"][:, f] - measured)
         frame = int(np.argmax(np.minimum(ridge_error, transformer_error) - blend_error))
-    participant_scores = list(zip(models["transformer_blend"].mean(axis=1), blend.mean(axis=1), delta, strict=True))
     return dict(comparison=comparison, blend=blend.mean(), directional=models["directional"].mean(),
-                previous=models["transformer_blend"].mean(), fir=models["fir"].mean(),
+                previous=paired["before"], fir=models["fir"].mean(), paired=paired,
                 weight_comparisons=weight_comparisons,
                 transformer=models["transfer_transformer"].mean(), gains=(models["transfer_transformer"] - blend).mean(axis=0),
-                trials=len(keys) // len(FINGERS), participants=len(delta), improved=int((delta > 0).sum()),
-                reduction=delta.mean(), interval=interval, participant_scores=participant_scores, trace=trace, recording=recording,
+                trials=len(keys) // len(FINGERS), participants=len(blend), improved=paired["improved"],
+                reduction=paired["reduction"], interval=paired["interval"], trace=trace, recording=recording,
                 example_finger=finger, example_frame=frame, best_mean=blend[recording["subject"] - 1].mean())
 
 
@@ -119,71 +126,37 @@ def wearable_model_scores():
     return rows
 
 
+def wearer_means(rows):
+    return np.array([np.mean(rows[person]) for person in range(1, 21)])
+
+
 @cache
 def cohort():
-    with (DIRECTIONAL / "paired.csv").open() as stream:
-        effects = {(r["session"], r["calibration_s"], r["reference"], r["candidate"]): r for r in csv.DictReader(stream)}
-    days = [effects[day, "25", "legacy_sparse", "anatomical"] for day in ("1", "2")]
-    methods = {("5", "update_finger"), ("25", "equal")}
-    with (CALIBRATION / "paired.csv").open() as stream:
-        hybrids = {(r["session"], r["calibration_s"], r["candidate"]): r for r in csv.DictReader(stream)
-                   if r["reference"] == "directional" and r["finger"] == "all" and r["reference_s"] == r["calibration_s"]
-                   and r["candidate"] in ("update_finger", "equal")}
-    by_wearer = defaultdict(list)
-    with (DIRECTIONAL / "scores.csv").open() as stream:
-        for r in csv.DictReader(stream):
-            if (r["protocol"], r["calibration_s"]) == ("grouped", "25") and r["method"] in ("legacy_sparse", "anatomical"):
-                by_wearer[r["session"], "25", int(r["subject"]), r["method"]].append(float(r["rmse_pct_mvc"]))
-    with (CALIBRATION / "scores.csv").open() as stream:
-        scored = methods | {("5", "directional"), ("25", "directional"), ("25", "update_finger")}
-        for r in csv.DictReader(stream):
-            if (r["calibration_s"], r["model"]) in scored:
-                by_wearer[r["session"], r["calibration_s"], int(r["subject"]), r["model"]].append(float(r["rmse_pct_mvc"]))
-    with (CALIBRATION / "update_scores.csv").open() as stream:
-        for r in csv.DictReader(stream):
-            if r["method"] == "update_rotated":
-                by_wearer[r["session"], r["calibration_s"], int(r["subject"]), r["method"]].append(float(r["rmse_pct_mvc"]))
-    replay_scores = defaultdict(list)
+    by_wearer = defaultdict(lambda: defaultdict(list))
+    for path, methods in ((DIRECTIONAL / "scores.csv", ("legacy_sparse", "anatomical")),
+                          (CALIBRATION / "scores.csv", ("directional", "equal", "update_finger")),
+                          (CALIBRATION / "update_scores.csv", ("update_rotated",))):
+        with path.open() as stream:
+            for r in csv.DictReader(stream):
+                method = r.get("method", r.get("model"))
+                if r.get("protocol", "grouped") == "grouped" and method in methods:
+                    by_wearer[r["session"], r["calibration_s"], method][int(r["subject"])].append(float(r["rmse_pct_mvc"]))
     with (DIRECTIONAL / "replay_scores.csv").open() as stream:
         for r in csv.DictReader(stream):
             if r["protocol"] == "grouped":
-                key = r["session"], r["calibration_s"], int(r["subject"])
-                replay_scores[key].append((float(r["before_rmse_pct_mvc"]), float(r["rmse_pct_mvc"])))
-    # Resample whole wearers, using the same draws as the directional calibration study.
-    draws = np.random.default_rng(17).integers(20, size=(20_000, 20))
-    for day in days:
-        session = day["session"]
-        day["per_finger_25s_rmse"] = float(hybrids[session, "25", "update_finger"]["candidate_rmse"])
-        day["comparisons"] = {}
-        for seconds, model, baseline in (("5", "update_finger", "directional"), ("25", "equal", "directional"),
-                                        ("25", "anatomical", "legacy_sparse")):
-            if model == "anatomical":
-                row = day
-                before, after = row["reference_rmse_pct_mvc"], row["candidate_rmse_pct_mvc"]
-            else:
-                row = hybrids[session, seconds, model]
-                before, after = row["reference_rmse"], row["candidate_rmse"]
-            differences = [np.mean(by_wearer[session, seconds, person, baseline]) -
-                           np.mean(by_wearer[session, seconds, person, model]) for person in range(1, 21)]
-            day["comparisons"][model] = dict(
-                before=float(before), after=float(after),
-                reduction=-float(row["delta_points"]), interval=[-float(row["ci95_high"]), -float(row["ci95_low"])],
-                improved=int(np.count_nonzero(np.asarray(differences) > 0)), wearers=differences)
+                for method, field in (("population", "before_rmse_pct_mvc"), ("replay", "rmse_pct_mvc")):
+                    by_wearer[r["session"], r["calibration_s"], method][int(r["subject"])].append(float(r[field]))
+
+    days = []
+    for day in ("1", "2"):
+        comparisons = {}
         for seconds in ("5", "25"):
-            row = update_comparisons()[session, seconds, "update_rotated"]
-            changes = [np.mean(by_wearer[session, seconds, person, "update_finger"]) -
-                       np.mean(by_wearer[session, seconds, person, "update_rotated"]) for person in range(1, 21)]
-            day["comparisons"]["rotated_" + seconds] = dict(
-                before=float(row["reference_rmse_pct_mvc"]), after=float(row["candidate_rmse_pct_mvc"]),
-                reduction=-float(row["delta_points"]), interval=[-float(row["ci95_high"]), -float(row["ci95_low"])],
-                improved=int(row["improved"]), wearers=changes)
-            before, after = np.array([np.mean(replay_scores[session, seconds, person], axis=0)
-                                      for person in range(1, 21)]).T
-            reduction = before - after
-            day["comparisons"]["replay_" + seconds] = dict(
-                before=before.mean(), after=after.mean(), reduction=reduction.mean(),
-                interval=np.percentile(reduction[draws].mean(axis=1), [2.5, 97.5]).tolist(),
-                improved=int((reduction > 0).sum()), wearers=reduction.tolist())
+            for key, baseline, method in (("replay", "population", "replay"), ("anatomical", "legacy_sparse", "anatomical"),
+                                          ("equal", "directional", "equal"), ("update_finger", "directional", "update_finger"),
+                                          ("rotated", "update_finger", "update_rotated")):
+                comparisons[key + "_" + seconds] = paired_scores(
+                    wearer_means(by_wearer[day, seconds, baseline]), wearer_means(by_wearer[day, seconds, method]))
+        days.append(dict(session=day, comparisons=comparisons))
     return days
 
 
@@ -195,17 +168,21 @@ def update_comparisons():
 
 @cache
 def dense_results():
+    by_wearer = defaultdict(lambda: defaultdict(list))
+    with (DENSE / "calibration_scores.csv").open() as stream:
+        for row in csv.DictReader(stream):
+            group = row["protocol"] + "_" + row["session"]
+            seconds, person, score = row["calibration_s"], int(row["subject"]), float(row["rmse_pct_mvc"])
+            by_wearer[group, seconds, row["method"]][person].append(score)
+            if row["selected"] == "1" and seconds != "0":
+                by_wearer[group, seconds, "selected"][person].append(score)
+
+    means = {key: wearer_means(rows) for key, rows in by_wearer.items()}
     scores, effects = {}, {}
-    for name, data in (("summary", scores), ("paired", effects)):
-        with (DENSE / f"{name}.csv").open() as stream:
-            for row in csv.DictReader(stream):
-                if name == "paired" and row["reference"] != "frozen":
-                    continue
-                group = row["protocol"] + "_" + row["session"]
-                by_method = data.setdefault(group, {}).setdefault(row["calibration_s"], {})
-                by_method[row["method"]] = (float(row["rmse_pct_mvc"]) if name == "summary" else
-                    dict(delta=float(row["delta_points"]), low=float(row["ci_low"]), high=float(row["ci_high"]),
-                         improved=int(row["improved"])))
+    for (group, seconds, method), values in means.items():
+        scores.setdefault(group, {}).setdefault(seconds, {})[method] = values.mean()
+        if seconds != "0":
+            effects.setdefault(group, {}).setdefault(seconds, {})[method] = paired_scores(means[group, "0", "frozen"], values)
     return scores, effects
 
 

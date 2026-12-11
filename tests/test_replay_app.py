@@ -9,7 +9,7 @@ import numpy as np
 
 from force_signal import EMG_HZ, FINGERS
 from replay_calibration import CALIBRATION, DIRECTIONAL, RESULTS, app, cohort, example, paper_results
-from replay_calibration import wearable_model_scores
+from replay_calibration import DENSE, DENSE_METHODS, dense_results, wearable_model_scores
 from replay_model import fit_profiles
 from reproduce_random import percent_mvc
 from wearable_decoder import ELECTRODES, EMGStream, read_emg
@@ -84,6 +84,24 @@ class ReplayAppTests(unittest.TestCase):
             if r["calibration_s"] != "0" and r["selected"] == "1":
                 self.assertEqual(trace[key + "method"], r["method"])
 
+    def test_dense_wearer_reductions_match_published_frozen_comparisons(self):
+        scores, effects = dense_results()
+        with (DENSE / "paired.csv").open() as stream:
+            pairs = [r for r in csv.DictReader(stream) if r["reference"] == "frozen"]
+        self.assertEqual(len(pairs), 3 * 2 * len(DENSE_METHODS))
+        for row in pairs:
+            group = row["protocol"] + "_" + row["session"]
+            budget, method = row["calibration_s"], row["method"]
+            result = effects[group][budget][method]
+            before, after = np.array(result["scores"]).T
+            self.assertEqual(len(before), 20)
+            np.testing.assert_allclose(result["wearers"], before - after)
+            self.assertAlmostEqual(before.mean(), scores[group]["0"]["frozen"])
+            self.assertAlmostEqual(after.mean(), scores[group][budget][method])
+            self.assertEqual(result["improved"], int(row["improved"]))
+            np.testing.assert_allclose([result["reduction"], *result["interval"]],
+                                       [-float(row[k]) for k in ("delta_points", "ci_high", "ci_low")])
+
     def test_inspector_uses_rectified_heads_and_equal_branch_weights_at_every_frame(self):
         paper = paper_results()
         trace = {k: np.asarray(v) for k, v in paper["trace"].items() if k != "rmse"}
@@ -136,10 +154,9 @@ class ReplayAppTests(unittest.TestCase):
             pairs = {(r["session"], r["calibration_s"], r["candidate"]): r for r in csv.DictReader(stream)
                      if r["reference"] == "directional" and r["reference_s"] == r["calibration_s"] and r["finger"] == "all"}
         for day in cohort():
-            self.assertEqual(day["per_finger_25s_rmse"], float(pairs[day["session"], "25", "update_finger"]["candidate_rmse"]))
-            for budget, method in (("5", "update_finger"), ("25", "equal")):
+            for budget, method in (("5", "update_finger"), ("25", "equal"), ("25", "update_finger"), ("5", "equal")):
                 expected = pairs[day["session"], budget, method]
-                result = day["comparisons"][method]
+                result = day["comparisons"][method + "_" + budget]
                 np.testing.assert_allclose([result["before"], result["after"], *result["interval"]],
                                            [float(expected["reference_rmse"]), float(expected["candidate_rmse"]),
                                             -float(expected["ci95_high"]), -float(expected["ci95_low"])])

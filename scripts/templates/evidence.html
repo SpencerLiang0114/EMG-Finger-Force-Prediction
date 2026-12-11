@@ -1,15 +1,78 @@
+{% macro research_data(studies) %}
+    <details class="research-data">
+      <summary>Research data</summary>
+      {% for key, label in studies %}
+      <a class="source-link" download href="{{ url_for('study_scores', study=key) if key else url_for('benchmark') }}">{{ label }} (CSV)</a>
+      {% endfor %}
+    </details>
+{% endmacro %}
 <section id="view-evidence" data-view="evidence" hidden>
-  <div class="page-head"><h1>Benchmark evidence</h1></div>
-  <section class="research panel">
-    <h2>Within-person blend across 20 wearers</h2>
-    <p>Transformer + directional ridge reduced mean RMSE from {{ '%.4f'|format(paper.previous) }} to {{ '%.4f'|format(paper.blend) }}% MVC after pretraining the Transformer on the other 19 wearers. {{ paper.improved }} of {{ paper.participants }} participants improved. The paired 95% interval for the reduction was {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }} MVC points.</p>
-    <details><summary>Participant scores</summary><div class="table-scroll"><table>
-      <caption>Mean RMSE (% MVC) over ten held-out trials and five fingers per person</caption>
-      <thead><tr><th scope="col">Participant</th><th scope="col">Personal training</th><th scope="col">Pretraining + personal fine-tuning</th><th scope="col">Reduction</th></tr></thead>
-      <tbody>{% for previous, blend, reduction in paper.participant_scores %}<tr><th scope="row">{{ loop.index }}</th><td>{{ '%.2f'|format(previous) }}</td><td>{{ '%.2f'|format(blend) }}</td><td>{{ '%+.2f'|format(reduction) }}</td></tr>{% endfor %}</tbody>
-    </table></div></details>
-    <a class="source-link" download href="{{ url_for('study_scores', study='directional-transfer') }}">Download blend and branch scores (CSV)</a>
-    <h3>Fixed and learned blend weights</h3>
+  <div class="page-head"><h1>Evidence across wearers</h1></div>
+  <nav class="results-nav" aria-label="Evidence views">
+    <a href="#evidence" data-study="benchmark">Within-person benchmark <small>256 electrodes</small></a>
+    <a href="#evidence/dense-calibration" data-study="dense-calibration">Hybrid calibration <small>256 electrodes</small></a>
+    <a href="#evidence/replay" data-study="replay">Calibrated replay <small>16 electrodes</small></a>
+  </nav>
+  <div class="dense-controls" id="evidence-controls" hidden>
+    <label class="select-label" data-evidence="dense-calibration">Wearer and day
+      <select id="evidence-case">
+        <option value="returning_2">Returning · day 2</option>
+        <option value="first_time_1">First-time · day 1</option>
+        <option value="first_time_2">First-time · day 2</option>
+      </select>
+    </label>
+    <label class="select-label" data-evidence="replay">Evaluation day
+      <select id="evidence-day"><option value="1">Day 1</option><option value="2" selected>Day 2</option></select>
+    </label>
+    <label class="select-label">Calibration window
+      <select id="evidence-seconds"><option value="5">5 seconds</option><option value="25" selected>25 seconds</option></select>
+    </label>
+    <label class="select-label" data-evidence="dense-calibration">Method
+      <select id="evidence-method">{% for key, label in dense_methods.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+    </label>
+    <label class="select-label" data-evidence="replay">Comparison
+      <select id="cohort-method">
+        <option value="replay">Replay fit vs. population model</option>
+        <optgroup label="Advanced comparisons">
+          <option value="anatomical">Directional vs. signed fit</option>
+          <option value="equal">Equal blend vs. directional ridge</option>
+          <option value="update_finger">0.25 α grid vs. directional ridge</option>
+          <option value="rotated">Trial-rotation α vs. 0.25 grid</option>
+        </optgroup>
+      </select>
+    </label>
+  </div>
+  <div class="evidence-grid panel">
+    <section class="cohort-summary" aria-live="polite" aria-atomic="true">
+      <h2 id="cohort-title"></h2>
+      <div class="cohort-count"><strong id="cohort-count"></strong><span>of 20 wearers had lower mean error</span></div>
+      <dl class="profile-list">
+        <div><dt id="cohort-before-label"></dt><dd id="cohort-before"></dd></div>
+        <div><dt id="cohort-after-label"></dt><dd id="cohort-after"></dd></div>
+        <div><dt>Mean reduction</dt><dd id="cohort-change"></dd></div>
+        <div><dt>95% paired interval</dt><dd id="cohort-interval"></dd></div>
+      </dl>
+      <p class="fine" data-evidence="benchmark">Each wearer contributed ten held-out trials across both days, with five fingers per trial.</p>
+      <p class="fine" data-evidence="dense-calibration">Each wearer calibrated on trial 1. Scores average five fingers over trials 2–5.</p>
+      <p class="fine" data-evidence="replay">Five folds held out four wearers each. Scores average five fingers over trials 2–5. Some wearers helped develop the replay fit.</p>
+    </section>
+    <section class="cohort-figure">
+      <h2 id="cohort-plot-caption">RMSE reduction by wearer</h2>
+      <p class="fine">MVC points · Positive values mean lower error</p>
+      <div id="cohort-plot" role="img" aria-labelledby="cohort-plot-caption" aria-describedby="cohort-range"></div>
+      <p id="cohort-range"></p>
+    </section>
+  </div>
+  <details class="participant-scores">
+    <summary>Participant scores</summary>
+    <div class="table-scroll"><table>
+      <caption>Mean RMSE (% MVC) and reduction in MVC points. Paired 95% intervals use 20,000 bootstrap samples of whole wearers.</caption>
+      <thead><tr><th scope="col">Wearer</th><th scope="col" id="score-before"></th><th scope="col" id="score-after"></th><th scope="col">Reduction</th></tr></thead>
+      <tbody id="wearer-values"></tbody>
+    </table></div>
+  </details>
+  <section class="research panel" data-evidence="benchmark">
+    <h2>Fixed and learned blend weights</h2>
     <div class="table-scroll"><table>
       <caption>Positive reductions favor learned weights over the 50/50 blend.</caption>
       <thead><tr><th scope="col">Weight rule</th><th scope="col">RMSE (% MVC)</th><th scope="col">Reduction (95% interval)</th><th scope="col">Wearers improved</th></tr></thead>
@@ -21,8 +84,6 @@
       </tbody>
     </table></div>
     <p>For each test wearer, four other wearers supplied 40 held-out trials for fitting the weights. Their validation Transformer pretrained on the remaining 15 wearers. All three rules used identical branch predictions on the 200 test trials. Intervals resample participants.</p>
-    <a class="source-link" download href="{{ url_for('study_scores', study='blend-scores') }}">Blend scores by trial and finger (CSV)</a>
-    <a class="source-link" download href="{{ url_for('study_scores', study='blend-weights') }}">Fitted Transformer weights by wearer (CSV)</a>
     <details><summary>Training strategies on the same 200 trials</summary>
       <div class="table-scroll"><table>
         <caption>Mean trial–finger RMSE (% MVC). The directional ridge blend uses equal weights for every training strategy.</caption>
@@ -32,50 +93,40 @@
         {% endfor %}</tbody>
       </table></div>
       <p>The short balanced and staged runs used identical examples with identical frequencies. The staged run finished with updates from the target wearer. The full staged run covered all 201,400 source windows before personal fine-tuning.</p>
-      <a class="source-link" download href="{{ url_for('study_scores', study='training-strategies') }}">Training strategies by finger (CSV)</a>
     </details>
-    <a class="source-link" download href="{{ url_for('study_scores', study='within-person-mixers') }}">Personal-training architecture scores (CSV)</a>
+    {{ research_data([('directional-transfer', 'Blend and branch scores'), ('blend-scores', 'Blend scores by trial and finger'),
+                      ('blend-weights', 'Fitted Transformer weights by wearer'), ('training-strategies', 'Training strategies by finger'),
+                      ('within-person-mixers', 'Personal-training architecture scores')]) }}
   </section>
-  <section class="research panel">
-    <h2>256-electrode calibration</h2>
-    <table><caption>Mean RMSE (% MVC) with the method selected on validation wearers. Each row covers 80 held-out trials.</caption>
-      <thead><tr><th scope="col">Starting model</th><th scope="col">Frozen</th><th scope="col">5 seconds</th><th scope="col">25 seconds</th></tr></thead>
-      <tbody>{% for key,label in [('first_time_1','Population · day 1'), ('first_time_2','Population · day 2'), ('returning_2','Personalized on day 1 · day 2')] %}
-        <tr><th scope="row">{{ label }}</th>{% for s,m in [('0','frozen'),('5','selected'),('25','selected')] %}<td>{{ '%.2f'|format(dense_scores[key][s][m]) }}</td>{% endfor %}</tr>
-      {% endfor %}</tbody>
-    </table>
-    <a class="text-link" href="#results/dense-calibration">Replay the calibration methods</a>
-    <a class="source-link" download href="{{ url_for('study_scores', study='dense-paired') }}">Paired wearer effects (CSV)</a>
-    <a class="source-link" download href="{{ url_for('study_scores', study='dense-history') }}">Day-two starting-model comparisons (CSV)</a>
+  <section class="research panel" data-evidence="dense-calibration">
+    <h2>Hybrid calibration</h2>
+    <a class="text-link" href="#pipeline/calibration">How the method was selected →</a>
+    {{ research_data([('dense-calibration', 'Trial and finger scores'), ('dense-settings', 'Calibration settings by fold'),
+                      ('dense-paired', 'Paired wearer effects'), ('dense-history', 'Day-two starting models')]) }}
   </section>
-  <div class="page-head"><h2>16-electrode new-wearer calibration</h2><div class="segmented day-picker" aria-label="Evaluation day"><button type="button" data-day="1" aria-pressed="false">Day 1</button><button type="button" data-day="2" aria-pressed="true">Day 2</button></div></div>
-  <div class="evidence-grid">
-    <section class="panel cohort-summary"><h2>Paired results across 20 wearers</h2>
-      <label class="comparison-picker" for="cohort-method">Calibration comparison
-        <select id="cohort-method">
-          <option value="rotated_25">25 s · Trial-rotation α vs. 0.25 grid</option>
-          <option value="rotated_5">5 s · Trial-rotation α vs. 0.25 grid</option>
-          <option value="replay_25">25 s · Replay fit vs. population model</option>
-          <option value="replay_5">5 s · Replay fit vs. population model</option>
-          <option value="equal">25 s · Equal blend vs. original ridge</option>
-          <option value="update_finger">5 s · Original 0.25 α grid vs. directional ridge</option>
-          <option value="anatomical">25 s · Original directional vs. signed fit</option>
-        </select>
-      </label>
-      <div class="cohort-count" aria-live="polite" aria-atomic="true"><strong id="cohort-count"></strong><span>of 20 wearers had lower error with <span id="cohort-method-name"></span>.</span></div>
-      <dl class="profile-list"><div><dt id="cohort-before-label"></dt><dd id="cohort-before"></dd></div><div><dt id="cohort-after-label"></dt><dd id="cohort-after"></dd></div><div><dt>Mean reduction</dt><dd id="cohort-change"></dd></div></dl>
-      <p class="fine" id="cohort-interval"></p>
-    </section>
-    <section class="panel cohort-figure"><div class="panel-head"><h2>Change for each wearer</h2></div><p class="fine" id="cohort-plot-caption"></p><div id="cohort-plot" role="img" aria-labelledby="cohort-plot-caption"></div><details><summary>Participant values</summary><div class="wearer-values" id="wearer-values"></div></details></section>
-  </div>
-  <div class="method-note"><h2>Which recordings counted?</h2><p>Each bar averages five fingers on trials 2–5 for one wearer on the selected day. Trial 1 supplied the calibration readings. The five folds held out four people each, giving 160 test recordings across both days. Some wearers also contributed to development of the replay fit.</p></div>
-  <section class="research panel"><h2>Wearer calibration choices</h2>
+  <section class="research panel" data-evidence="replay">
+    <h2>Wearer calibration choices</h2>
     <details><summary>Why use 16 electrodes?</summary><p>Using four sites on each forearm array cut raw bandwidth sixteenfold. In the continuous-label comparison, day-two RMSE went from 10.90% MVC with 256 electrodes to 11.87% with 16.</p></details>
     <details><summary>Why spread the readings over 25 seconds?</summary><p>A longer recording captures more movements. With the same 125 readings, the signed decoder scored 11.97% MVC on day two when samples spanned 25 seconds and 14.99% when they spanned five.</p></details>
-    <details><summary>How reliable is a five-second fit?</summary><p>The 5-second replay fit lowered mean RMSE versus the population model for {{ cohort[0].comparisons.replay_5.improved }} of 20 wearers on day one and {{ cohort[1].comparisons.replay_5.improved }} on day two. A lower wearer average can include individual trials or fingers with higher error.</p></details>
-    <a class="text-link" download href="{{ url_for('study_scores', study='replay-calibration') }}">Download replay scores by trial and finger</a>
-    <a class="text-link" download href="{{ url_for('study_scores', study='new-wearers') }}">Download original wearable hybrid comparisons</a>
-    <a class="text-link" download href="{{ url_for('study_scores', study='update-weights') }}">Download α comparisons and paired intervals</a>
-    <a class="text-link" download href="{{ url_for('benchmark') }}">Download directional calibration comparisons</a>
+    <details>
+      <summary>Advanced comparisons · Hybrid updates</summary>
+      <p>Fitting flexion and extension separately reduced day-two error for {{ cohort[1].comparisons.anatomical_25.improved }} of 20 wearers compared with the signed fit. The hybrid blends the original directional fit with a Transformer. Its per-finger weight (α) sets how much of the personal update to apply.</p>
+      <table><caption>25-second calibration, mean RMSE (% MVC)</caption>
+        <thead><tr><th scope="col">Method</th><th scope="col">Day 1</th><th scope="col">Day 2</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Signed ridge · original fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.anatomical_25.before) }}</td>{% endfor %}</tr>
+          <tr><th scope="row">Directional ridge · original fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal_25.before) }}</td>{% endfor %}</tr>
+          <tr><th scope="row">Hybrid · equal blend</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal_25.after) }}</td>{% endfor %}</tr>
+          <tr><th scope="row">Hybrid · 0.25 α grid</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.update_finger_25.after) }}</td>{% endfor %}</tr>
+          {% for method, label in [('update_grid01','0.01 α grid'), ('update_continuous','Continuous α'), ('update_adaptive','Wearer-adapted α'), ('update_rotated','Continuous α with trial rotation')] %}
+          <tr><th scope="row">Hybrid · {{ label }}</th>{% for d in cohort %}<td>{{ '%.2f'|format(updates[d.session, '25', method].candidate_rmse_pct_mvc|float) }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p>Rotating the calibration trial on the validation wearers lowered day-two error versus the 0.25 grid for {{ updates['2','25','update_rotated'].improved }} of 20 wearers. Day-one mean error rose. The comparison uses the same exploratory cohort.</p>
+    </details>
+    {{ research_data([('replay-calibration', 'Replay scores by trial and finger'), ('new-wearers', 'Original wearable hybrid comparisons'),
+                      ('update-weights', 'α comparisons and paired intervals'), ('fitted-alphas', 'Fitted weights'),
+                      ('wearable-models', 'Wearable model comparison'), (none, 'Directional calibration comparisons')]) }}
   </section>
 </section>
