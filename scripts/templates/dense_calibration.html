@@ -39,14 +39,11 @@
             <caption>25-second calibration · Mean five-finger RMSE (% MVC)</caption>
             <thead><tr><th scope="col">Calibration</th><th scope="col">Day 1</th><th scope="col">Day 2</th></tr></thead>
             <tbody>
-              {% for budget, method, label in [('0', 'frozen', 'Before calibration'), ('25', 'selected', dense_methods.selected), ('25', 'rotated', dense_methods.rotated)] %}
-              <tr><th scope="row">{{ label }}</th>
+              <tr><th scope="row">{{ dense_methods.selected }}</th>
                 {% for group in ('first_time_1', 'first_time_2') %}
-                {% set score = '%.2f'|format(dense_scores[group][budget][method]) %}
-                <td>{% if method == 'selected' %}<strong>{{ score }}</strong>{% else %}{{ score }}{% endif %}</td>
+                <td><strong>{{ '%.2f'|format(dense_scores[group]['25'].selected) }}</strong></td>
                 {% endfor %}
               </tr>
-              {% endfor %}
             </tbody>
           </table>
         </article>
