@@ -1,0 +1,12 @@
+{% macro replay_controls(plot_id, plot_label, prefix='') -%}
+<div class="replay-chart">
+  <div id="{{ plot_id }}" role="img" aria-label="{{ plot_label }}"></div>
+  <div class="cursor-track" aria-hidden="true"><i class="time-cursor"></i></div>
+</div>
+<div class="transport">
+  <button type="button" id="{{ prefix }}play" aria-label="Play replay"><span aria-hidden="true" class="play-icon"></span><span>Play</span></button>
+  <output id="{{ prefix }}time" for="{{ prefix }}seek" aria-live="off"></output>
+  <input type="range" id="{{ prefix }}seek" aria-label="Replay time" min="0" value="0">
+  <span id="{{ prefix }}end-time"></span>
+</div>
+{%- endmacro %}

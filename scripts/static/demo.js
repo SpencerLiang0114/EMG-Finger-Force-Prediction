@@ -5,7 +5,6 @@ const byId = id => document.getElementById(id);
 const all = selector => [...document.querySelectorAll(selector)];
 const form = byId("cal-form");
 const csv = byId("readings");
-const seek = byId("seek");
 const plot = byId("force-plot");
 const rawCanvas = byId("raw-plot");
 const replayPanel = byId("calibrated-replay");
@@ -25,7 +24,6 @@ const recordings = boot.recordings;
 let profile = recordings[replayDay].result;
 let appliedCsv = profile ? csv.value : "";
 let forces = profile?.forces;
-let frame = profile ? nearestFrame(15) : 0;
 let finger = 0;
 let metric = "rmse";
 let rawSignal;
@@ -34,8 +32,6 @@ let gains = [1, 1];
 let draftRows = [];
 let csvEdited = false;
 let day = "2";
-let playing = false;
-let animation;
 let gainTimer;
 let gainRequest;
 let gainVersion = 0;
@@ -50,8 +46,7 @@ function mean(metricName, column) {
   const rows = profile.metrics[metricName];
   return rows.reduce((sum, row) => sum + row[column], 0) / rows.length;
 }
-function nearestFrame(time) {
-  const times = profile.time;
+function nearestFrame(times, time) {
   return Math.max(0, Math.min(times.length - 1, Math.round((time - times[0]) / (times[1] - times[0]))));
 }
 
@@ -79,14 +74,15 @@ function route(scroll = true) {
     else link.removeAttribute("aria-current");
   });
   const replayOpen = activeView === "results" && key === "replay";
-  if (!replayPanel.hidden && !replayOpen) pause();
+  if (!replayOpen) calibratedReplay.pause();
+  if (activeView !== "results" || replayOpen) benchmarkReplay.pause();
   replayPanel.hidden = !replayOpen;
   byId("benchmark-results").hidden = replayOpen;
   all(".results-nav a").forEach(link => {
     if (byId(link.getAttribute("aria-controls")).hidden) link.removeAttribute("aria-current");
     else link.setAttribute("aria-current", "location");
   });
-  if (replayOpen) { drawForce(); updateFrame(); }
+  if (replayOpen) { drawForce(); calibratedReplay.show(); }
   else if (activeView === "results") drawBenchmark();
   if (activeView === "evidence") drawCohort();
   const title = replayOpen ? "Calibrated replay · Results" : byId("view-" + activeView).querySelector("h1").textContent;
@@ -105,33 +101,47 @@ document.querySelector(".skip").onclick = event => {
 window.addEventListener("hashchange", () => route());
 
 const plotMargin = {l: 37, r: 8, t: 9, b: 24};
+const benchmarkMargin = {l: 53, r: 10, t: 8, b: 25};
 const benchmarkPlot = byId("benchmark-plot");
 const benchmarkFinger = byId("benchmark-finger");
+const benchmarkButtons = all("[data-benchmark-series]");
+const benchmarkReplay = createReplay(benchmarkPlot, benchmarkMargin, () => boot.paperTrace.time, frame => {
+  const finger = Number(benchmarkFinger.value);
+  benchmarkButtons.forEach(button => {
+    const value = boot.resultChart[button.dataset.benchmarkSeries][finger][frame];
+    button.querySelector("strong").textContent = button.getAttribute("aria-pressed") === "true" ? signed(value) : "—";
+  });
+});
+const calibratedReplay = createReplay(plot, plotMargin, () => profile.time, updateCalibratedValues,
+  profile ? nearestFrame(profile.time, 15) : 0);
+
 function drawBenchmark() {
   const index = Number(benchmarkFinger.value);
   const name = titleCase(boot.fingers[index]);
   const trace = boot.resultChart;
-  const series = all("[data-benchmark-series]").map((button, i) => ({
-    x: boot.paperTrace.time, y: trace[button.dataset.benchmarkSeries][index], name: button.textContent.trim(),
+  const series = benchmarkButtons.map((button, i) => ({
+    x: boot.paperTrace.time, y: trace[button.dataset.benchmarkSeries][index], name: button.querySelector("span").textContent.trim(),
     type: "scatter", mode: "lines", visible: button.getAttribute("aria-pressed") === "true",
     line: {color: traceColors[i], width: i === 0 || i === 3 ? 2.1 : 1.7, dash: ["solid", "dash", "dot", "solid"][i]},
     hovertemplate: "%{y:.1f}% MVC<extra>%{fullData.name}</extra>"
   }));
   const axis = {fixedrange: true, gridcolor: "#344963", zerolinecolor: "#8495a8", nticks: 6};
   Plotly.react(benchmarkPlot, series, {
-    width: benchmarkPlot.clientWidth, height: benchmarkPlot.clientHeight, margin: {l: 55, r: 12, t: 12, b: 44},
+    width: benchmarkPlot.clientWidth, height: benchmarkPlot.clientHeight, margin: benchmarkMargin,
     font: {...chartFont, color: "#d8e5ef"}, paper_bgcolor: "#172e4d", plot_bgcolor: "#172e4d",
-    xaxis: {...axis, title: {text: "Time in trial (s)"}, range: [boot.paperTrace.time[0], boot.paperTrace.time.at(-1)]},
-    yaxis: {...axis, title: {text: "Force (%MVC)"}}, showlegend: false, hovermode: "x unified", dragmode: false
+    xaxis: {...axis, ticksuffix: " s", range: [boot.paperTrace.time[0], boot.paperTrace.time.at(-1)]},
+    yaxis: {...axis, title: {text: "Force (% MVC)", standoff: 4}}, showlegend: false, hovermode: "x unified", dragmode: false,
+    hoverlabel: {bgcolor: "#213e60", bordercolor: "#64809a", font: {color: "#fff"}}
   }, plotConfig);
   const visibleNames = series.filter(s => s.visible).map(s => s.name);
   benchmarkPlot.setAttribute("aria-label", name + " force (%MVC). " +
     (visibleNames.length ? "Showing " + visibleNames.join(", ") + "." : "All traces hidden."));
-  byId("benchmark-errors").textContent = name + " RMSE (%MVC) · FIR " + trace.rmse.fir[index].toFixed(2) +
+  byId("benchmark-errors").textContent = name + " trial RMSE (% MVC) · FIR " + trace.rmse.fir[index].toFixed(2) +
     " · Transformer " + trace.rmse.transformer[index].toFixed(2) + " · Hybrid " + trace.rmse.hybrid[index].toFixed(2);
+  benchmarkReplay.show();
 }
 benchmarkFinger.onchange = drawBenchmark;
-all("[data-benchmark-series]").forEach(button => {
+benchmarkButtons.forEach(button => {
   button.onclick = () => {
     button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
     drawBenchmark();
@@ -192,11 +202,6 @@ gateFinger.onchange = showGateTable;
 gateFrame.oninput = showGatePrediction;
 showGateTable();
 
-const cursor = document.createElement("div");
-cursor.className = "time-cursor";
-cursor.setAttribute("aria-hidden", "true");
-plot.parentElement.insertBefore(cursor, plot.nextSibling);
-
 function drawForce() {
   const darkAxis = {fixedrange: true, gridcolor: "#344963", zerolinecolor: "#8495a8", tickfont: {color: "#c4d1df"}};
   const series = forces.map((values, i) => ({
@@ -235,14 +240,6 @@ all("[data-finger]").forEach(button => {
     drawForce();
   };
 });
-plot.addEventListener("click", event => {
-  const rect = plot.getBoundingClientRect();
-  const progress = (event.clientX - rect.left - plotMargin.l) / (rect.width - plotMargin.l - plotMargin.r);
-  if (progress < 0 || progress > 1) return;
-  pause();
-  frame = Math.round(progress * (profile.time.length - 1));
-  updateFrame();
-});
 
 function drawRaw() {
   if (replayPanel.hidden) return;
@@ -261,7 +258,7 @@ function drawRaw() {
     return;
   }
   const ch = Number(byId("electrode").value);
-  const end = Math.round(profile.time[frame] * boot.hz);
+  const end = Math.round(profile.time[calibratedReplay.frame] * boot.hz);
   const start = end - boot.historySamples;
   const channelCount = boot.electrodes.length;
   const gain = boot.electrodes[ch].startsWith("F") ? gains[0] : gains[1];
@@ -306,57 +303,82 @@ const chartResize = new ResizeObserver(entries => {
   for (const {target} of entries) {
     if (!target.clientWidth || !target.data) continue;
     Plotly.relayout(target, {width: target.clientWidth, height: target.clientHeight});
-    if (target === plot) { drawRaw(); moveCursor(); }
+    if (target === plot) drawRaw();
   }
 });
 chartResize.observe(plot);
 chartResize.observe(benchmarkPlot);
 chartResize.observe(byId("cohort-plot"));
 
-function moveCursor() {
-  const x = plot.offsetLeft + plotMargin.l + frame / (profile.time.length - 1) * (plot.clientWidth - plotMargin.l - plotMargin.r);
-  cursor.style.left = x + "px";
-  cursor.style.top = (plot.offsetTop + plotMargin.t) + "px";
-  cursor.style.height = (plot.clientHeight - plotMargin.t - plotMargin.b) + "px";
-}
-function updateFrame() {
-  const time = profile.time[frame].toFixed(2) + " s";
-  seek.max = profile.time.length - 1;
-  seek.value = frame;
-  seek.setAttribute("aria-valuetext", time);
-  byId("time").value = time;
-  byId("end-time").textContent = profile.time.at(-1).toFixed(2) + " s";
+function updateCalibratedValues(frame) {
   all("[data-finger]").forEach((button, i) => {
     button.querySelector(".measured-value").textContent = forces[0] ? signed(forces[0][i][frame]) : "—";
     button.querySelector(".fit-value").textContent = signed(forces[3][i][frame]);
   });
-  moveCursor();
   drawRaw();
 }
-function pause() {
-  playing = false;
-  cancelAnimationFrame(animation);
-  byId("play").classList.remove("playing");
-  byId("play").setAttribute("aria-label", "Play replay");
-}
-byId("play").onclick = () => {
-  if (playing) { pause(); return; }
-  if (frame === profile.time.length - 1) frame = 0;
-  const started = performance.now();
-  const first = profile.time[frame];
-  playing = true;
-  byId("play").classList.add("playing");
-  byId("play").setAttribute("aria-label", "Pause replay");
-  function tick(now) {
-    const next = nearestFrame(first + (now - started) / 1000);
-    if (next !== frame) { frame = next; updateFrame(); }
-    if (frame === profile.time.length - 1) pause();
-    else animation = requestAnimationFrame(tick);
+function createReplay(graph, margin, getTimes, onFrame, initialFrame = 0) {
+  const monitor = graph.closest(".monitor");
+  const play = monitor.querySelector(".transport button");
+  const seek = monitor.querySelector(".transport input");
+  const time = monitor.querySelector(".transport output");
+  const end = monitor.querySelector(".transport > span");
+  const track = monitor.querySelector(".cursor-track");
+  const cursor = track.firstElementChild;
+  track.style.inset = [margin.t, margin.r, margin.b, margin.l].map(v => v + "px").join(" ");
+  let frame = initialFrame;
+  let animation = null;
+
+  function show(index = frame) {
+    const times = getTimes();
+    const last = times.length - 1;
+    frame = Math.min(index, last);
+    seek.max = last;
+    seek.value = frame;
+    time.value = times[frame].toFixed(2) + " s";
+    seek.setAttribute("aria-valuetext", time.value);
+    end.textContent = times[last].toFixed(2) + " s";
+    cursor.style.left = (100 * frame / last) + "%";
+    onFrame(frame);
   }
-  animation = requestAnimationFrame(tick);
-};
-seek.oninput = () => { pause(); frame = Number(seek.value); updateFrame(); };
-document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  function setPlaying(playing) {
+    const label = playing ? "Pause" : "Play";
+    play.classList.toggle("playing", playing);
+    play.lastElementChild.textContent = label;
+    play.setAttribute("aria-label", label + " replay");
+  }
+  function pause() {
+    if (animation === null) return;
+    cancelAnimationFrame(animation);
+    animation = null;
+    setPlaying(false);
+  }
+  play.onclick = () => {
+    if (animation !== null) { pause(); return; }
+    const times = getTimes();
+    if (frame === times.length - 1) show(0);
+    const first = times[frame];
+    const started = performance.now();
+    setPlaying(true);
+    function tick(now) {
+      const next = nearestFrame(times, first + (now - started) / 1000);
+      if (next !== frame) show(next);
+      if (frame === times.length - 1) pause();
+      else animation = requestAnimationFrame(tick);
+    }
+    animation = requestAnimationFrame(tick);
+  };
+  seek.oninput = () => { pause(); show(seek.valueAsNumber); };
+  graph.addEventListener("click", event => {
+    const rect = track.getBoundingClientRect();
+    const progress = (event.clientX - rect.left) / rect.width;
+    if (progress < 0 || progress > 1 || event.clientY < rect.top || event.clientY > rect.bottom) return;
+    pause();
+    show(Math.round(progress * (getTimes().length - 1)));
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  return {show, pause, get frame() { return frame; }};
+}
 
 function renderMetrics() {
   byId("error-values").hidden = isAdjusted();
@@ -387,7 +409,7 @@ function displayInput(values, predicted) {
   byId("source-label").textContent = isAdjusted() ? "Adjusted EMG" : "Recorded EMG";
   plot.closest(".monitor").classList.toggle("adjusted", isAdjusted());
   renderMetrics();
-  if (!replayPanel.hidden) { drawForce(); updateFrame(); }
+  if (!replayPanel.hidden) { drawForce(); calibratedReplay.show(); }
 }
 
 let modelWorker;
@@ -585,7 +607,6 @@ form.onsubmit = async event => {
       ? mean("rmse", 2) : null;
     cancelGainRequest();
     profile = result; appliedCsv = body.get("readings"); draftRows = structuredClone(result.rows); csvEdited = false;
-    frame = Math.min(frame, profile.time.length - 1);
     byId("reset-input").click(); renderProfile();
     byId("fit-status").textContent = previousError === null ? result.seconds + "-second fit applied. Trial 5 RMSE is " + mean("rmse", 2).toFixed(2) + "% MVC."
       : "Trial 5 RMSE changed by " + signed(mean("rmse", 2) - previousError, 4) + " MVC points from the previous fit.";
@@ -600,8 +621,8 @@ form.onsubmit = async event => {
 
 function selectReplayDay(nextDay) {
   if (nextDay === replayDay) return;
-  pause();
-  const time = profile.time[frame];
+  calibratedReplay.pause();
+  const time = profile.time[calibratedReplay.frame];
   Object.assign(recordings[replayDay], {result: profile, appliedCsv, draft: csv.value, draftRows, csvEdited});
   replayDay = nextDay;
   const recording = recordings[replayDay];
@@ -612,7 +633,6 @@ function selectReplayDay(nextDay) {
   csv.value = recording.draft ?? appliedCsv;
   form.elements.day.value = replayDay;
   form.elements.seconds.value = String(profile.seconds);
-  frame = nearestFrame(time);
   all("[data-replay-day]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.replayDay === replayDay)));
   all("[data-session-label]").forEach(label => { label.textContent = replayDay; });
   all("[data-reference-selection]").forEach(note => { note.hidden = replayDay !== "1"; });
@@ -620,6 +640,7 @@ function selectReplayDay(nextDay) {
   byId("fit-error").textContent = "";
   loadRaw(replayDay);
   byId("reset-input").click();
+  calibratedReplay.show(nearestFrame(profile.time, time));
   renderProfile();
   renderEditor();
 }

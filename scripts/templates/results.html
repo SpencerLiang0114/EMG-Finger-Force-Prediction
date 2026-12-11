@@ -1,3 +1,4 @@
+{% from 'replay_controls.html' import replay_controls %}
 <section id="view-results" data-view="results" hidden>
   <div class="page-head"><h1>Force prediction results</h1></div>
   <nav class="results-nav" aria-label="Result views">
@@ -21,17 +22,20 @@
       </article>
       <figure class="monitor result-trace" id="benchmark-recording" tabindex="-1">
         <figcaption class="monitor-head">
-          <div><span class="monitor-kicker">Participant {{ paper.chart_record[0] }} · Day {{ paper.chart_record[1] }} · Held-out trial {{ paper.chart_record[2] }}</span><h2>Measured and predicted force</h2></div>
-          <label class="select-label"><span class="sr-only">Benchmark finger</span><select id="benchmark-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.chart_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
+          <span class="monitor-kicker">Participant {{ paper.chart_record[0] }} · Day {{ paper.chart_record[1] }} · Held-out trial {{ paper.chart_record[2] }}</span>
+          <h2>Finger force replay</h2>
+          <label class="select-label"><span>Finger</span><select id="benchmark-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.chart_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
         </figcaption>
-        <div class="trace-legend" aria-label="Benchmark traces">
+        <div class="trace-legend benchmark-readouts" role="group" aria-label="Force at the playhead in percent MVC">
           {% for key, label, style in [('measured','Measured','measured'), ('fir','FIR','before'), ('transformer','Transformer','signed'), ('hybrid','Hybrid','after')] %}
-          <button type="button" data-benchmark-series="{{ key }}" aria-pressed="true"><i class="line {{ style }}"></i>{{ label }}</button>
+          <button type="button" data-benchmark-series="{{ key }}" aria-label="{{ label }} trace" aria-describedby="benchmark-value-{{ key }}" aria-pressed="true"><span><i class="line {{ style }}"></i>{{ label }}</span><strong id="benchmark-value-{{ key }}"></strong></button>
           {% endfor %}
         </div>
-        <div id="benchmark-plot" role="img" aria-label="Measured {{ paper.chart_finger }} finger force and predictions from FIR, Transformer and hybrid"></div>
-        <p id="benchmark-errors" aria-live="polite"></p>
-        <p class="chart-selection">Participant {{ paper.chart_record[0] }} had the lowest average hybrid RMSE ({{ '%.4f'|format(paper.best_mean) }}% MVC). Of their traces where the hybrid beat both branches, this trial’s {{ paper.chart_finger }} finger had the lowest error.</p>
+        {{ replay_controls('benchmark-plot', 'Measured force and FIR, Transformer and hybrid predictions', 'benchmark-') }}
+        <div class="trial-scores">
+          <p id="benchmark-errors" aria-live="polite"></p>
+          <details><summary>Trial selection</summary><p>Participant {{ paper.chart_record[0] }} had the lowest average hybrid RMSE ({{ '%.4f'|format(paper.best_mean) }}% MVC). Of their traces where the hybrid beat both branches, this trial’s {{ paper.chart_finger }} finger had the lowest error.</p></details>
+        </div>
       </figure>
     </div>
 

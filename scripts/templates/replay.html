@@ -1,3 +1,4 @@
+{% from 'replay_controls.html' import replay_controls %}
 <section id="calibrated-replay" aria-labelledby="replay-link" hidden>
   <header class="replay-context">
     <div>
@@ -17,13 +18,7 @@
         <button type="button" data-series="3" aria-pressed="true"><i class="line after"></i>After calibration</button>
         <button type="button" data-series="2" aria-pressed="false"><i class="line signed"></i>Signed fit</button>
       </div>
-      <div id="force-plot" role="img" aria-label="Signed thumb force over the held-out trial"></div>
-      <div class="transport">
-        <button type="button" id="play" aria-label="Play replay"><span aria-hidden="true" class="play-icon"></span></button>
-        <output id="time" for="seek"></output>
-        <input type="range" id="seek" aria-label="Replay time" min="0" value="0">
-        <span id="end-time"></span>
-      </div>
+      {{ replay_controls('force-plot', 'Signed thumb force over the held-out trial') }}
     </section>
     <section class="finger-panel panel" aria-labelledby="output-title">
       <div class="panel-head"><h2 id="output-title">Five-finger output</h2><span class="unit">% MVC</span></div>
