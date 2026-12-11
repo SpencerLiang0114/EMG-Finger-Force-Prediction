@@ -7,6 +7,7 @@ import numpy as np
 
 from force_signal import EMG_HZ, FINGERS
 from replay_calibration import CALIBRATION, DIRECTIONAL, HYBRID, LABELS, RESULTS, app, cohort, example, fit_profiles, paper_results
+from replay_calibration import wearable_model_scores
 from reproduce_random import percent_mvc
 from wearable_decoder import ELECTRODES, EMGStream, read_emg
 
@@ -75,10 +76,20 @@ class ReplayAppTests(unittest.TestCase):
                 self.assertAlmostEqual(np.mean(result["wearers"]), result["before"] - result["after"])
                 self.assertEqual(result["improved"], int(expected["participants_improved"]))
 
-    def test_study_links_serve_the_corresponding_paired_results_offline(self):
+    def test_wearable_model_table_uses_fresh_calibration_on_each_day(self):
+        rows = dict(wearable_model_scores())
+        self.assertEqual(len(rows), 8)
+        for day, (alone, blend) in enumerate(rows["Directional ridge"]):
+            self.assertAlmostEqual(alone, (10.89, 11.23)[day], places=2)
+            self.assertIsNone(blend)
+        np.testing.assert_allclose(rows["Causal Transformer"], [(11.33, 10.52), (12.02, 10.99)], atol=0.005)
+        np.testing.assert_allclose(rows["Mamba-2"], [(11.90, 10.70), (12.91, 11.26)], atol=0.005)
+
+    def test_study_links_serve_the_corresponding_results_offline(self):
         page = self.client.get("/").get_data(as_text=True)
         for name, source in (("finger-hybrid", HYBRID / "paired.csv"), ("new-wearers", CALIBRATION / "paired.csv"),
-                             ("returning-wearers", CALIBRATION / "transfer_paired.csv")):
+                             ("returning-wearers", CALIBRATION / "transfer_paired.csv"),
+                             ("wearable-models", RESULTS / "spatiotemporal_force/summary.csv")):
             url = f"/studies/{name}.csv"
             self.assertIn(url, page)
             with self.client.get(url) as response:

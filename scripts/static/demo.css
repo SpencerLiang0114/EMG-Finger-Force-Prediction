@@ -170,6 +170,13 @@ td:first-child,th:first-child{text-align:left}
 .map-outputs polyline{fill:none;stroke:var(--signal);stroke-width:1.2;vector-effect:non-scaling-stroke}
 .decoder-map>p{margin-top:8px;font-size:11px;color:#bfd0df;text-align:center}
 .trial-grid{margin-top:18px}
+#wearable-comparison{margin-top:18px}
+#wearable-comparison p{max-width:80ch;margin-top:6px;color:var(--muted);font-size:14px}
+#wearable-comparison caption{text-align:left;margin:6px 0;color:var(--muted);font-size:13px}
+#wearable-comparison th[scope=colgroup]{text-align:center}
+#wearable-comparison thead tr:last-child th{text-align:right}
+#wearable-comparison colgroup+colgroup{border-left:1px solid var(--rule)}
+#wearable-comparison tbody th{font-weight:550}
 .finger-gains>p,.gate-lab p{max-width:64ch;color:var(--muted);font-size:14px;margin-top:8px}
 .gain-bars{list-style:none;padding:0;margin:18px 0}
 .gain-bars li{display:grid;grid-template-columns:50px minmax(0,1fr) 36px;align-items:center;gap:10px;font-size:14px;margin:8px 0}

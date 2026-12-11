@@ -78,6 +78,7 @@ function route(scroll = true) {
   });
   if (lastView !== activeView) pause();
   byId("benchmark-results").hidden = key === "recording";
+  byId("wearable-comparison").hidden = key === "recording";
   byId("back-to-benchmark").hidden = !key;
   if (activeView === "results") drawBenchmark();
   if (activeView === "replay" && profile) { drawForce(); updateFrame(); }

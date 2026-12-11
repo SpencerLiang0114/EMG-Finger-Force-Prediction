@@ -27,6 +27,7 @@ RESULTS = Path(__file__).resolve().parents[1] / "results"
 DIRECTIONAL = RESULTS / "directional_calibration"
 HYBRID = RESULTS / "within_subject_hybrid"
 CALIBRATION = RESULTS / "calibration_hybrid"
+SPATIOTEMPORAL = RESULTS / "spatiotemporal_force"
 LABELS = DIRECTIONAL / "subject20_s1_t1_5hz.csv"
 app = Flask(__name__)
 
@@ -176,6 +177,25 @@ def paper_results():
 
 
 @cache
+def wearable_model_scores():
+    with (SPATIOTEMPORAL / "summary.csv").open() as stream:
+        scores = {(row["model"], int(row["session"])): float(row["rmse_pct_mvc"])
+                  for row in csv.DictReader(stream) if row["calibration_s"] == "25"}
+    models = (("directional", "Directional ridge"), ("transformer", "Causal Transformer"),
+              ("mamba2", "Mamba-2"), ("multiscale_conv", "Multiscale convolution"),
+              ("temporal", "Diagonal SSM"), ("spatiotemporal", "Spatial + diagonal SSM"),
+              ("selective_ssd", "Selective SSD"), ("spatial_selective_ssd", "Spatial + selective SSD"))
+    rows = []
+    for model, label in models:
+        days = []
+        for day in (1, 2):
+            blend = None if model == "directional" else scores[model + "_blend", day]
+            days.append((scores[model, day], blend))
+        rows.append((label, days))
+    return rows
+
+
+@cache
 def cohort():
     with (DIRECTIONAL / "paired.csv").open() as stream:
         effects = {(r["session"], r["calibration_s"], r["reference"], r["candidate"]): r for r in csv.DictReader(stream)}
@@ -236,6 +256,7 @@ def index():
     data = example()[2]
     return render_template("calibration.html", readings=readings, default_readings=default, seconds=seconds,
                            result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
+                           wearable_scores=wearable_model_scores(),
                            transfer=returning_wearers(), electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
 
@@ -273,7 +294,8 @@ def benchmark():
 @app.get("/studies/<study>.csv")
 def study_scores(study):
     files = {"finger-hybrid": (HYBRID, "paired.csv"), "new-wearers": (CALIBRATION, "paired.csv"),
-             "returning-wearers": (CALIBRATION, "transfer_paired.csv")}
+             "returning-wearers": (CALIBRATION, "transfer_paired.csv"),
+             "wearable-models": (SPATIOTEMPORAL, "summary.csv")}
     if study not in files:
         abort(404)
     return send_from_directory(*files[study], as_attachment=True, download_name=study + ".csv")
