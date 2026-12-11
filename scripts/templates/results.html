@@ -3,6 +3,7 @@
   <div class="page-head"><h1>Force prediction results</h1></div>
   <nav class="results-nav" aria-label="Result views">
     <a id="benchmark-link" href="#results" aria-controls="benchmark-results"{% if not error %} aria-current="location"{% endif %}>Within-person benchmark <small>256 electrodes</small></a>
+    <a id="dense-link" href="#results/dense-calibration" aria-controls="dense-calibration">Hybrid calibration <small>256 electrodes</small></a>
     <a id="replay-link" href="#results/replay" aria-controls="calibrated-replay"{% if error %} aria-current="location"{% endif %}>Calibrated replay <small>16 electrodes</small></a>
   </nav>
 
@@ -11,12 +12,12 @@
       <article class="result-summary">
         <h2>Transformer + directional ridge</h2>
         <p class="hybrid-score"><strong>{{ '%.4f'|format(paper.blend) }}</strong> <span>% MVC RMSE</span></p>
-        <p>The 50/50 blend ranked first across {{ paper.trials }} held-out trials. Each fold trained on four recordings from the same wearer and day, then predicted the fifth.</p>
+        <p>The 50/50 blend ranked first across {{ paper.trials }} held-out trials. The Transformer pretrained on 19 other wearers and fine-tuned on four same-day trials. Directional ridge trained on those four trials. Both predicted the fifth.</p>
         <dl class="result-scores">
           <div><dt>Directional ridge</dt><dd>{{ '%.4f'|format(paper.directional) }} <small>%MVC</small></dd></div>
           <div><dt>Causal Transformer</dt><dd>{{ '%.4f'|format(paper.transformer) }} <small>%MVC</small></dd></div>
         </dl>
-        <p class="benchmark-finding"><strong>{{ '%.2f'|format(100 * paper.reduction / paper.previous) }}% lower mean error</strong> than the earlier FIR–Transformer hybrid ({{ '%.4f'|format(paper.previous) }}% MVC). The blend improved on it for {{ paper.improved }} of {{ paper.participants }} participants.</p>
+        <p class="benchmark-finding"><strong>{{ '%.2f'|format(100 * paper.reduction / paper.previous) }}% lower mean error</strong> than the same architecture trained only on the wearer ({{ '%.4f'|format(paper.previous) }}% MVC). The blend improved on it for {{ paper.improved }} of {{ paper.participants }} participants.</p>
         <p class="metric-unit">RMSE is root mean squared error, expressed as a percentage of each finger’s maximum voluntary contraction.</p>
       </article>
       <figure class="monitor result-trace" id="benchmark-recording" tabindex="-1">
@@ -48,8 +49,8 @@
             <tr><th scope="row">{{ label }}</th><td><strong>{{ '%.4f'|format(overall) }}</strong></td>{% for score in by_finger %}<td>{{ '%.2f'|format(score) }}</td>{% endfor %}</tr>
           {% endfor %}</tbody>
         </table></div>
-        <p>Directional ridge blends average the two models’ force predictions equally. The diagonal SSM and selective SSD variants use electrode RMS in physical grid order, as does directional ridge. Mamba-2, multiscale convolution and the Transformer use PCA features.</p>
-        <a class="source-link" download href="{{ url_for('study_scores', study='within-person-mixers') }}">Download blend and branch scores (CSV)</a>
+        <p>Learning a shared weight gave {{ '%.4f'|format(paper.weight_comparisons[0].learned_rmse|float) }}% MVC. Learning one per finger gave {{ '%.4f'|format(paper.weight_comparisons[1].learned_rmse|float) }}. The fixed 50/50 blend had the lowest mean error. The diagonal SSM and selective SSD variants use electrode RMS in physical grid order, as does directional ridge. Mamba-2, multiscale convolution and the Transformer use PCA features.</p>
+        <a class="source-link" download href="{{ url_for('study_scores', study='directional-transfer') }}">Download blend and branch scores (CSV)</a>
       </section>
       <section class="finger-gains" aria-labelledby="gain-title">
         <h2 id="gain-title">Error reduction by finger</h2>
@@ -59,10 +60,9 @@
           <li><span>{{ finger|title }}</span><i aria-hidden="true"><b style="width:{{ 100 * gain / (paper.gains|max) }}%"></b></i><strong>{{ '%.2f'|format(gain) }}</strong></li>
           {% endfor %}
         </ul>
-        <p>The middle finger gained the most. The little finger still had the highest error.</p>
+        <p>The little finger had the largest improvement and the highest remaining error.</p>
         <details><summary>Paired scores and uncertainty</summary>
-          <p>Compared with the earlier FIR–Transformer hybrid, the blend lowered mean RMSE by {{ '%.3f'|format(paper.reduction) }} MVC points (paired 95% participant-bootstrap interval {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }}). Each participant contributed ten trials per finger.</p>
-          <a class="source-link" download href="{{ url_for('study_scores', study='finger-hybrid') }}">Earlier FIR–Transformer comparisons (CSV)</a>
+          <p>Compared with training both branches only on the wearer, the blend lowered mean RMSE by {{ '%.3f'|format(paper.reduction) }} MVC points (paired 95% participant-bootstrap interval {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }}). Each participant contributed ten trials per finger.</p>
           <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Original FIR benchmark · Jiang et al., Table VII</a>
         </details>
       </section>
@@ -96,5 +96,6 @@
     </details>
   </section>
 
+  {% include 'dense_calibration.html' %}
   {% include 'replay.html' %}
 </section>

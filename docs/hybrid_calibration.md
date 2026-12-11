@@ -2,6 +2,8 @@
 
 **For the 16-electrode hybrid, the lowest day-two RMSE in the α comparison came from learning a continuous weight for each finger while rotating the calibration trial on day-one validation wearers.** Against the original 0.25 grid, RMSE fell from 13.42 to 13.16% MVC with five seconds of fresh calibration and from 11.09 to 10.94 with 25 seconds. Day-one means rose from 11.53 to 11.82 and from 10.03 to 10.13. Both days used the weights learned before evaluating each held-out wearer. [Paired α comparisons](../results/calibration_hybrid/update_paired.csv)
 
+The 256-electrode pretrained Transformer + directional ridge has its own sparse-calibration study. With 25 seconds on returning wearers, the validation-selected update lowered day-two RMSE from 23.18 to 9.94% MVC across 20 wearers. [Dense hybrid calibration and replay](dense_calibration.md)
+
 In a separate 256-electrode study, a 25-second recalibration lowered day-two RMSE from 19.41 to 15.63% MVC on six returning wearers. A common gain and offset per finger reached 15.91. Both studies sampled raw fingertip voltages at 5 Hz during calibration. [Returning-wearer scores](../results/calibration_hybrid/transfer_scores.csv)
 
 ![Compared with the 0.25 grid, continuous α with trial rotation raises day-one mean RMSE and lowers day-two RMSE at both budgets. The right panel shows the separate six-wearer transfer study.](../results/calibration_hybrid/calibration_results.png)

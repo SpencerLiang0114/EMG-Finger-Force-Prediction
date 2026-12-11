@@ -57,18 +57,22 @@ function route(scroll = true) {
     else link.removeAttribute("aria-current");
   });
   const replayOpen = activeView === "results" && key === "replay";
+  const denseOpen = activeView === "results" && key === "dense-calibration";
+  byId("dense-calibration").hidden = !denseOpen;
+  if (denseOpen) denseReplay.open(); else denseReplay.pause();
   if (!replayOpen) calibratedReplay.pause();
-  if (activeView !== "results" || replayOpen) benchmarkReplay.pause();
+  if (activeView !== "results" || replayOpen || denseOpen) benchmarkReplay.pause();
   replayPanel.hidden = !replayOpen;
-  byId("benchmark-results").hidden = replayOpen;
+  byId("benchmark-results").hidden = replayOpen || denseOpen;
   all(".results-nav a").forEach(link => {
     if (byId(link.getAttribute("aria-controls")).hidden) link.removeAttribute("aria-current");
     else link.setAttribute("aria-current", "location");
   });
   if (replayOpen) calibratedReplay.draw();
-  if (activeView === "results" && !replayOpen) drawBenchmark();
+  if (activeView === "results" && !replayOpen && !denseOpen) drawBenchmark();
   if (activeView === "evidence") drawCohort();
-  const title = replayOpen ? "Calibrated replay · Results" : byId("view-" + activeView).querySelector("h1").textContent;
+  const title = denseOpen ? "Hybrid calibration · Results" :
+    replayOpen ? "Calibrated replay · Results" : byId("view-" + activeView).querySelector("h1").textContent;
   document.title = title + " · EMGForce";
   let target;
   if (replayOpen) {
@@ -269,4 +273,5 @@ function drawCohort() {
 all("[data-day]").forEach(button => { button.onclick = () => { day = button.dataset.day; drawCohort(); }; });
 byId("cohort-method").onchange = drawCohort;
 
+const denseReplay = denseCalibrationReplay();
 route(false);

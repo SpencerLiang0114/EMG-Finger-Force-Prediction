@@ -16,9 +16,11 @@ def export_pages(output, app, html):
     (output / "index.html").write_text(html, encoding="utf-8")
     shutil.copytree(app.static_folder, output / "static", dirs_exist_ok=True)
 
-    routes = ["plotly.min.js", "recording/emg.f32", "recording/day2/emg.f32", "benchmark.csv"]
+    routes = ["dense-calibration.json", "plotly.min.js", "recording/emg.f32", "recording/day2/emg.f32", "benchmark.csv"]
     routes += [f"studies/{study}.csv" for study in
-               ("new-wearers", "returning-wearers", "wearable-models", "within-person-mixers", "finger-hybrid", "replay-calibration",
+               ("blend-scores", "blend-weights", "directional-transfer", "dense-calibration", "dense-settings",
+                "dense-paired", "dense-history", "training-strategies",
+                "new-wearers", "returning-wearers", "wearable-models", "within-person-mixers", "finger-hybrid", "replay-calibration",
                 "update-weights", "fitted-alphas")]
     client = app.test_client()
     for route in routes:

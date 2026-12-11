@@ -22,6 +22,11 @@ from replay_model import DIRECTIONAL, RESULTS, adjusted_predictions, example, re
 
 HYBRID = RESULTS / "within_subject_hybrid"
 CALIBRATION = RESULTS / "calibration_hybrid"
+DENSE = RESULTS / "directional_transfer"
+TRAINING = RESULTS / "within_person_transfer"
+DENSE_METHODS = {"selected": "Validation-selected method", "affine": "Shared branch gain and offset",
+                 "branch_affine": "Separate branch gains and offset", "readouts": "Full readout update",
+                 "grid": "Per-finger update · 0.25 grid", "rotated": "Per-finger update · trial rotation"}
 SPATIOTEMPORAL = RESULTS / "spatiotemporal_force"
 MIXER_LABELS = {"mamba2": "Mamba-2", "multiscale_conv": "Multiscale convolution",
                 "temporal": "Diagonal SSM", "spatiotemporal": "Spatial + diagonal SSM",
@@ -42,22 +47,33 @@ def paper_results():
                     continue  # The mixer study reuses the existing Transformer's predictions.
                 key = (int(row["subject"]), int(row["session"]), int(row["test_trial"]), row["finger"])
                 scores_by_model[row.get("model", "fir")][key] = float(row["rmse_pct_mvc"])
-    with (HYBRID / "scores.csv").open() as stream:
+    with (DENSE / "within_scores.csv").open() as stream:
         for row in csv.DictReader(stream):
-            if row["model"] == "adaptive_hybrid":
+            if row["model"] in ("transfer_transformer", "transfer_blend"):
                 key = (int(row["subject"]), int(row["session"]), int(row["test_trial"]), row["finger"])
-                scores_by_model["adaptive_hybrid"][key] = float(row["rmse_pct_mvc"])
+                scores_by_model[row["model"]][key] = float(row["rmse_pct_mvc"])
+    with (DENSE / "blend_scores.csv").open() as stream:
+        for row in csv.DictReader(stream):
+            if row["model"] in ("learned_shared", "learned_finger"):
+                key = (int(row["subject"]), int(row["session"]), int(row["test_trial"]), row["finger"])
+                scores_by_model[row["model"]][key] = float(row["rmse_pct_mvc"])
+    with (DENSE / "blend_paired.csv").open() as stream:
+        weight_comparisons = list(csv.DictReader(stream))
     models = {name: np.array([scores[k] for k in keys]).reshape(20, 10, len(FINGERS)).mean(axis=1)
               for name, scores in scores_by_model.items()}
-    blend = models["transformer_blend"]
-    delta = (models["adaptive_hybrid"] - blend).mean(axis=1)
+    blend = models["transfer_blend"]
+    delta = (models["transformer_blend"] - blend).mean(axis=1)
     draws = np.random.default_rng(17).choice(delta, size=(20_000, len(delta)))
     interval = np.percentile(draws.mean(axis=1), [2.5, 97.5])
     labels = {"fir": "FIR", "ridge": "Ridge FIR", "transformer": "Transformer", "mamba": "Mamba",
               "rnn": "RNN", "lstm": "LSTM", "cnn": "CNN", "cnn_lstm": "CNN–LSTM",
-              "directional": "Directional ridge", "adaptive_hybrid": "FIR–Transformer hybrid", **MIXER_LABELS}
+              "directional": "Directional ridge", **MIXER_LABELS}
     for name in ("transformer", *MIXER_LABELS):
         labels[name + "_blend"] = labels[name] + " + directional ridge"
+    labels.update(learned_shared="Pretrained Transformer + directional ridge · shared weight",
+                  learned_finger="Pretrained Transformer + directional ridge · per-finger weights",
+                  transfer_transformer="Pretrained + fine-tuned Transformer",
+                  transfer_blend="Pretrained Transformer + directional ridge · 50/50")
     comparison = [(label, models[name].mean(), models[name].mean(axis=0)) for name, label in labels.items()]
     comparison.sort(key=lambda row: row[1])
     with np.load(RESULTS / "within_subject_replay.npz") as data:
@@ -71,10 +87,11 @@ def paper_results():
         trace["rmse"] = {name: np.sqrt(np.mean((curves[name] - curves["measured"])**2, axis=0)).tolist()
                          for name in ("directional", "transformer", "hybrid")}
         frame = int(np.argmax(np.abs(curves["measured"][:, FINGERS.index(finger)])))
-    participant_scores = list(zip(models["adaptive_hybrid"].mean(axis=1), blend.mean(axis=1), delta, strict=True))
+    participant_scores = list(zip(models["transformer_blend"].mean(axis=1), blend.mean(axis=1), delta, strict=True))
     return dict(comparison=comparison, blend=blend.mean(), directional=models["directional"].mean(),
-                previous=models["adaptive_hybrid"].mean(), fir=models["fir"].mean(),
-                transformer=models["transformer"].mean(), gains=(models["transformer"] - blend).mean(axis=0),
+                previous=models["transformer_blend"].mean(), fir=models["fir"].mean(),
+                ridge=models["ridge"].mean(), weight_comparisons=weight_comparisons,
+                transformer=models["transfer_transformer"].mean(), gains=(models["transfer_transformer"] - blend).mean(axis=0),
                 trials=len(keys) // len(FINGERS), participants=len(delta), improved=int((delta > 0).sum()),
                 reduction=delta.mean(), interval=interval, participant_scores=participant_scores, trace=trace, recording=recording,
                 example_finger=finger, example_frame=frame, best_mean=blend[recording["subject"] - 1].mean())
@@ -180,10 +197,40 @@ def replay_update_weights():
 
 
 @cache
-def returning_wearers():
-    with (CALIBRATION / "transfer_paired.csv").open() as stream:
-        return {(int(r["calibration_s"]), r["reference"], r["candidate"]): r
-                for r in csv.DictReader(stream) if r["finger"] == "all"}
+def dense_results():
+    scores, effects = {}, {}
+    for name, data in (("summary", scores), ("paired", effects)):
+        with (DENSE / f"{name}.csv").open() as stream:
+            for row in csv.DictReader(stream):
+                if name == "paired" and row["reference"] != "frozen":
+                    continue
+                group = row["protocol"] + "_" + row["session"]
+                by_method = data.setdefault(group, {}).setdefault(row["calibration_s"], {})
+                by_method[row["method"]] = (float(row["rmse_pct_mvc"]) if name == "summary" else
+                    dict(delta=float(row["delta_points"]), low=float(row["ci_low"]), high=float(row["ci_high"]),
+                         improved=int(row["improved"])))
+    return scores, effects
+
+
+@cache
+def training_scores():
+    with (TRAINING / "summary.csv").open() as stream:
+        summary = {}
+        for row in csv.DictReader(stream):
+            if row["finger"] == "all":
+                summary.setdefault(row["strategy"], {})[row["model"]] = float(row["rmse_pct_mvc"])
+        return summary
+
+
+@app.get("/dense-calibration.json")
+def dense_trace():
+    with np.load(DENSE / "calibration_replay.npz") as archive:
+        payload = {"time": archive["time_s"].tolist()}
+        for key in archive.files:
+            if key.startswith(("first_time_", "returning_")) and not key.endswith("_selected"):
+                values = archive[key]
+                payload[key] = str(values) if key.endswith("_method") else values.T.round(5).tolist()
+    return payload
 
 
 @cache
@@ -216,11 +263,14 @@ def index(*, pages=False):
         path = url_for(endpoint, **values)
         return path.lstrip("/") if pages else path
 
+    dense_scores, dense_effects = dense_results()
     return render_template("calibration.html", url_for=asset_url, pages=pages, readings=readings,
+                           dense_methods=DENSE_METHODS, dense_scores=dense_scores, dense_effects=dense_effects,
+                           training_scores=training_scores(),
                            preprocessing=json.loads((RESULTS / "preprocessing_example.json").read_text()),
                            recordings=recordings, replay_day=day, seconds=seconds, result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
                            wearable_scores=wearable_model_scores(), updates=update_comparisons(), alphas=replay_update_weights(),
-                           transfer=returning_wearers(), electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
+                           electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
 
 
@@ -260,6 +310,11 @@ def benchmark():
 @app.get("/studies/<study>.csv")
 def study_scores(study):
     files = {"finger-hybrid": (HYBRID, "paired.csv"), "new-wearers": (CALIBRATION, "paired.csv"),
+             "blend-scores": (DENSE, "blend_scores.csv"), "blend-weights": (DENSE, "blend_weights.csv"),
+             "directional-transfer": (DENSE, "within_scores.csv"), "dense-calibration": (DENSE, "calibration_scores.csv"),
+             "dense-settings": (DENSE, "calibration_settings.csv"), "dense-paired": (DENSE, "paired.csv"),
+             "dense-history": (DENSE, "day_two_history.csv"),
+             "training-strategies": (TRAINING, "comparison.csv"),
              "within-person-mixers": (RESULTS, "within_subject_mixers.csv"),
              "update-weights": (CALIBRATION, "update_paired.csv"),
              "fitted-alphas": (CALIBRATION, "update_weights.csv"),

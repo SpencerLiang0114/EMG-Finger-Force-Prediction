@@ -1,0 +1,39 @@
+{% from 'replay_controls.html' import replay_controls %}
+<section id="dense-calibration" aria-labelledby="dense-link" hidden>
+  <header class="replay-context"><h2>Calibrating Transformer + directional ridge</h2></header>
+  <div class="panel">
+    <div class="dense-controls">
+      <label class="select-label">Wearer and day
+        <select id="dense-case"><option value="returning_2">Returning · day 2</option><option value="first_time_1">First-time model · day 1</option><option value="first_time_2">First-time model · day 2</option></select>
+      </label>
+      <label class="select-label">Calibration window
+        <select id="dense-seconds"><option value="5">5 seconds · 22 pairs</option><option value="25" selected>25 seconds · 122 pairs</option></select>
+      </label>
+      <label class="select-label">Method
+        <select id="dense-method">{% for key, label in dense_methods.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+      </label>
+      <label class="select-label">Finger
+        <select id="dense-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger=='index' %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <p id="dense-protocol"></p>
+    <div class="monitor dense-monitor">
+      <header class="monitor-head"><h3>Participant 20 · held-out trial 5</h3><span id="dense-rule"></span></header>
+      <div class="trace-legend day-readouts">{% for key, label, color in [('measured','Measured','measured'),('before','Before calibration','before'),('after','After calibration','after')] %}
+        <span><i class="line {{ color }}"></i>{{ label }} <b id="dense-value-{{ key }}"></b></span>{% endfor %}</div>
+      {{ replay_controls('dense-plot', 'Measured force and dense hybrid predictions before and after calibration', 'dense-') }}
+      <p class="trace-statistics" id="dense-error" aria-live="polite"></p>
+    </div>
+    <h3>All 20 wearers</h3>
+    <table><caption>Mean five-finger RMSE (% MVC) on trials 2–5. Bold marks the lowest held-out mean for each budget.</caption>
+      <thead><tr><th scope="col">Method</th><th scope="col">5 seconds</th><th scope="col">25 seconds</th></tr></thead>
+      <tbody id="dense-table"></tbody>
+    </table>
+    <p id="dense-effect"></p>
+    <details><summary>How the calibration method was chosen</summary>
+      <p>Each fold used 12 population-training wearers, four validation wearers and four held-out wearers. Validation chose the correction and its strength for each budget. The full update refits the directional ridge heads and the Transformer output layer. The grid and trial-rotation methods keep a learned fraction of each finger’s update. All methods use the same five-finger readings at 5 Hz.</p>
+    </details>
+    <a class="source-link" download href="{{ url_for('study_scores', study='dense-calibration') }}">Trial and finger scores (CSV)</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='dense-settings') }}">Calibration settings by fold (CSV)</a>
+  </div>
+</section>

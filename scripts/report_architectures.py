@@ -38,14 +38,14 @@ def within_subject():
         pd.read_csv(RESULTS / "random_fir_folds.csv").assign(model="fir"),
         pd.read_csv(RESULTS / "within_subject_ridge.csv"),
         pd.read_csv(RESULTS / "within_subject_models.csv"),
-        pd.read_csv(RESULTS / "within_subject_hybrid/scores.csv").query("model == 'adaptive_hybrid'"),
+        pd.read_csv(RESULTS / "directional_transfer/within_scores.csv"),
         pd.read_csv(RESULTS / "within_subject_architectures.csv"),
     ], ignore_index=True)
     scores = matched_rmse(rows, TRIAL, "model", "n_windows", 1000)
     people = scores.groupby(level="subject").mean()
     draws = np.random.default_rng(17).integers(len(people), size=(20_000, len(people)))
     summary = rows.groupby("model")[["rmse_pct_mvc", "mae_pct_mvc", "r2"]].mean()
-    vs_hybrid = paired_vs(people, "adaptive_hybrid", draws)
+    vs_hybrid = paired_vs(people, "transfer_blend", draws)
     print(summary.join(vs_hybrid.add_prefix("vs_hybrid_")).sort_values("rmse_pct_mvc").round(4).to_string())
     print(paired_vs(people, "cnn", draws).add_prefix("vs_cnn_").round(4).to_string())
     print(scores.groupby(level="finger").mean().T.round(3).to_string())
@@ -55,13 +55,13 @@ def within_subject():
     ax.axvline(0, color="#555555", linewidth=1, linestyle="--")
     order = summary.loc[list(NEW)].sort_values("rmse_pct_mvc").index
     for y, name in enumerate(order):
-        ax.scatter(people[name] - people["adaptive_hybrid"], y + jitter, color="#658399", alpha=.7, s=21,
+        ax.scatter(people[name] - people["transfer_blend"], y + jitter, color="#658399", alpha=.7, s=21,
                    label="Participant" if y == 0 else None)
         mean, lo, hi = vs_hybrid.loc[name, ["difference", "ci_low", "ci_high"]]
         ax.errorbar(mean, y, xerr=[[mean - lo], [hi - mean]], fmt="D", color="#8a294b",
                     capsize=4, label="Mean and paired 95% interval" if y == 0 else None)
     ax.set(yticks=range(len(order)), yticklabels=[NEW[name] for name in order],
-           xlabel="Difference from FIR–Transformer hybrid (RMSE in %MVC points)")
+           xlabel="Difference from 50/50 directional ridge + pretrained Transformer (RMSE in %MVC points)")
     ax.tick_params(axis="y", length=0)
     ax.invert_yaxis()
     ax.spines[["left", "right", "top"]].set_visible(False)

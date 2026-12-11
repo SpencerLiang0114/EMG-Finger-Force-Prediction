@@ -1,16 +1,16 @@
 # Recurrent and convolutional models for five-finger force prediction
 
-The causal CNN was the strongest of the four new models on the within-person HySER Random benchmark. It scored **7.6736% MVC RMSE**, a 10.5% reduction from the published FIR baseline. The 50/50 Transformer + directional ridge blend now leads the within-person benchmark at **6.6184% MVC RMSE**. The standalone Transformer scored **7.4065%** and the FIR–Transformer hybrid scored **7.0848%**. On three new wearers with 25 seconds of calibration, the CNN came within 0.03 points of the Transformer.
+The causal CNN was the strongest of the four new models on the within-person HySER Random benchmark. It scored **7.6736% MVC RMSE**, a 10.5% reduction from the published FIR baseline. The 50/50 pretrained Transformer + directional ridge blend scored **6.3577% MVC RMSE** on the same trials. On three new wearers with 25 seconds of calibration, the CNN came within 0.03 points of the Transformer.
 
 ## Held-out trials from the same person
 
-Each model trained on four trials from one participant and session, then predicted the fifth. Rotating the held-out trial across 20 people and two sessions gave 200 folds. Every fold used the same five targets and 1,060 timestamps. Neural models used seed 17 and the final checkpoint after 15 epochs, matching the original Transformer and Mamba runs. The earlier hybrid combined within-person FIR and Transformer predictions with a gate fitted on the other 19 participants. [Within-person split](reproduction.md#within-subject-neural-comparison) · [Earlier gate training](finger_hybrid.md#how-the-recordings-were-held-out) · [Winning blend and trial scores](within_subject_mixers.md)
+Each model used four trials from one participant and session to predict the fifth. The transfer model also pretrained the Transformer on the other 19 wearers. Rotating the held-out trial across 20 people and two sessions gave 200 folds. Every fold used the same five targets and 1,060 timestamps. Neural models used seed 17 and the final checkpoint after 15 epochs, matching the original Transformer and Mamba runs. [Within-person split](reproduction.md#within-subject-neural-comparison) · [Winning blend and trial scores](within_subject_mixers.md) · [Training on other wearers](training_strategies.md)
 
 | Model | RMSE (%MVC) | MAE (%MVC) | Mean trial–finger R² |
 | --- | ---: | ---: | ---: |
-| **Transformer + directional ridge** | **6.6184** | **5.020** | **0.500** |
+| **Pretrained Transformer + directional ridge (50/50)** | **6.3577** | **4.798** | **0.559** |
+| Personal Transformer + directional ridge (50/50) | 6.6184 | 5.020 | 0.500 |
 | Directional ridge | 6.8569 | 5.162 | 0.443 |
-| Earlier FIR–Transformer hybrid | 7.0848 | 5.408 | 0.465 |
 | Transformer | 7.4065 | 5.655 | 0.387 |
 | **CNN** | **7.6736** | **5.841** | **0.360** |
 | Ridge FIR | 8.1819 | 6.406 | 0.287 |
@@ -20,11 +20,11 @@ Each model trained on four trials from one participant and session, then predict
 | Mamba | 9.0993 | 6.815 | 0.225 |
 | RNN | 9.4868 | 7.208 | 0.140 |
 
-The CNN lowered RMSE by **0.901 MVC points** versus FIR (paired 95% interval 0.692–1.143) and by **0.508** versus ridge (0.287–0.764). It beat FIR for all 20 participants and ridge for 17. The Transformer beat the CNN for 18 participants, by 0.267 points on average (0.184–0.348). The FIR–Transformer hybrid beat the CNN for all 20, by 0.589 points (0.483–0.703). Intervals resample the 20 participants with their trials and fingers together, using 20,000 draws and seed 17. They describe participant variation conditional on these fits. [New trial–finger scores](../results/within_subject_architectures.csv) · [Paired analysis](../scripts/report_architectures.py)
+The CNN lowered RMSE by **0.901 MVC points** versus FIR (paired 95% interval 0.692–1.143) and by **0.508** versus ridge (0.287–0.764). It beat FIR for all 20 participants and ridge for 17. The Transformer beat the CNN for 18 participants, by 0.267 points on average (0.184–0.348). Intervals resample the 20 participants with their trials and fingers together, using 20,000 draws and seed 17. They describe participant variation conditional on these fits. [New trial–finger scores](../results/within_subject_architectures.csv) · [Paired analysis](../scripts/report_architectures.py)
 
-Replacing the CNN’s second convolution with an LSTM raised mean RMSE by **0.770 points** (0.633–0.923), with higher error for every participant. Among the four new designs, the CNN also had the lowest mean error on each finger. Its thumb, index, middle, ring and little finger scored 6.56, 7.73, 6.86, 6.91 and 10.30% MVC. The little finger was the hardest for every model. [Original neural scores](../results/within_subject_models.csv) · [Hybrid scores](../results/within_subject_hybrid/scores.csv)
+Replacing the CNN’s second convolution with an LSTM raised mean RMSE by **0.770 points** (0.633–0.923), with higher error for every participant. Among the four new designs, the CNN also had the lowest mean error on each finger. Its thumb, index, middle, ring and little finger scored 6.56, 7.73, 6.86, 6.91 and 10.30% MVC. The little finger was the hardest for every model. [Original neural scores](../results/within_subject_models.csv) · [Blend scores](../results/directional_transfer/within_scores.csv)
 
-![Participant differences in mean RMSE for each new model relative to the FIR–Transformer hybrid, with paired 95% intervals. All four models increased mean error.](../results/within_subject_architectures.png)
+![Participant differences in mean RMSE for each new model relative to the 50/50 pretrained Transformer + directional ridge blend, with paired 95% intervals. All four models increased mean error.](../results/within_subject_architectures.png)
 
 ## Architecture and training
 

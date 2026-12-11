@@ -10,6 +10,7 @@
           <tbody>
             <tr><th scope="row">Before calibration</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.before) }}</td>{% endfor %}</tr>
             <tr><th scope="row">Directional ridge · replay fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.after) }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Hybrid · continuous α with trial rotation</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.rotated_25.after) }}</td>{% endfor %}</tr>
           </tbody>
         </table>
         <details>
@@ -33,19 +34,12 @@
         <a class="text-link" href="#evidence">Compare individual wearers</a>
       </article>
       <article>
-        {% set full = transfer[25, 'frozen', 'branch_affine'] %}
+        {% set scores = dense_scores.returning_2 %}
+        {% set effect = dense_effects.returning_2['25'].selected %}
         <h3>Returning wearers <small>256 electrodes</small></h3>
-        <div class="metric-flow"><div><span>Frozen day-one FIR–Transformer</span><strong>{{ '%.2f'|format(full.reference_rmse|float) }}</strong></div><i aria-hidden="true">→</i><div><span>After a 25-second fit</span><strong>{{ '%.2f'|format(full.candidate_rmse|float) }}</strong></div></div>
-        <p>The day-two transfer study evaluated {{ full.participants }} wearers. Trial 1 set a gain for each branch and an offset per finger. Scores are mean RMSE (% MVC) on trials 2–5. All five finger means fell and <strong>{{ full.participants_improved }} of {{ full.participants }} people improved</strong>.</p>
-        <details><summary>Calibration duration and uncertainty</summary>
-        <table><caption>Day-two RMSE (% MVC)</caption>
-          <thead><tr><th scope="col">Gain per finger</th><th scope="col">5 seconds</th><th scope="col">25 seconds</th></tr></thead>
-          <tbody>{% for method, label in [('affine','One shared by both branches'),('branch_affine','One for each branch')] %}
-            <tr><th scope="row">{{ label }}</th>{% for s in [5,25] %}<td>{{ '%.2f'|format(transfer[s,'frozen',method].candidate_rmse|float) }}</td>{% endfor %}</tr>
-          {% endfor %}</tbody>
-        </table>
-        <p>The 25-second fit lowered the mean by {{ '%.2f'|format(-(full.delta_points|float)) }} MVC points (95% interval {{ '%.2f'|format(-(full.ci95_high|float)) }}–{{ '%.2f'|format(-(full.ci95_low|float)) }}). Wearer 15 contributed the largest reduction. The other five averaged 1.44 points.</p></details>
-        <a class="text-link" download href="{{ url_for('study_scores', study='returning-wearers') }}">Download returning-wearer comparisons</a>
+        <div class="metric-flow"><div><span>Day-one ridge + Transformer</span><strong>{{ '%.2f'|format(scores['0'].frozen) }}</strong></div><i aria-hidden="true">→</i><div><span>After a 25-second fit</span><strong>{{ '%.2f'|format(scores['25'].selected) }}</strong></div></div>
+        <p>For each of 20 wearers, the model trained on five day-one trials. On day two, trial 1 supplied the calibration readings and trials 2–5 supplied the scores. The method selected on validation wearers lowered mean error for {{ effect.improved }} of 20 people.</p>
+        <a class="text-link" href="#results/dense-calibration">Explore the returning-wearer results</a>
       </article>
     </div>
     <details id="wearable-comparison">

@@ -2,15 +2,53 @@
   <div class="page-head"><h1>Benchmark evidence</h1></div>
   <section class="research panel">
     <h2>Within-person blend across 20 wearers</h2>
-    <p>Transformer + directional ridge reduced mean RMSE from {{ '%.4f'|format(paper.previous) }} to {{ '%.4f'|format(paper.blend) }}% MVC versus the earlier FIR–Transformer hybrid. {{ paper.improved }} of {{ paper.participants }} participants improved. The paired 95% interval for the reduction was {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }} MVC points.</p>
+    <p>Transformer + directional ridge reduced mean RMSE from {{ '%.4f'|format(paper.previous) }} to {{ '%.4f'|format(paper.blend) }}% MVC after pretraining the Transformer on the other 19 wearers. {{ paper.improved }} of {{ paper.participants }} participants improved. The paired 95% interval for the reduction was {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }} MVC points.</p>
     <details><summary>Participant scores</summary><div class="table-scroll"><table>
       <caption>Mean RMSE (% MVC) over ten held-out trials and five fingers per person</caption>
-      <thead><tr><th scope="col">Participant</th><th scope="col">Earlier FIR–Transformer</th><th scope="col">Transformer + directional ridge</th><th scope="col">Reduction</th></tr></thead>
+      <thead><tr><th scope="col">Participant</th><th scope="col">Personal training</th><th scope="col">Pretraining + personal fine-tuning</th><th scope="col">Reduction</th></tr></thead>
       <tbody>{% for previous, blend, reduction in paper.participant_scores %}<tr><th scope="row">{{ loop.index }}</th><td>{{ '%.2f'|format(previous) }}</td><td>{{ '%.2f'|format(blend) }}</td><td>{{ '%+.2f'|format(reduction) }}</td></tr>{% endfor %}</tbody>
     </table></div></details>
-    <a class="source-link" download href="{{ url_for('study_scores', study='within-person-mixers') }}">Download blend and branch scores (CSV)</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='directional-transfer') }}">Download blend and branch scores (CSV)</a>
+    <h3>Fixed and learned blend weights</h3>
+    <div class="table-scroll"><table>
+      <caption>Positive reductions favor learned weights over the 50/50 blend.</caption>
+      <thead><tr><th scope="col">Weight rule</th><th scope="col">RMSE (% MVC)</th><th scope="col">Reduction (95% interval)</th><th scope="col">Wearers improved</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Fixed 50/50</th><td>{{ '%.4f'|format(paper.weight_comparisons[0].fixed_rmse|float) }}</td><td>Reference</td><td>—</td></tr>
+        {% for row in paper.weight_comparisons %}
+        <tr><th scope="row">{{ 'One shared weight' if row.model == 'learned_shared' else 'One weight per finger' }}</th><td>{{ '%.4f'|format(row.learned_rmse|float) }}</td><td>{{ '%+.4f'|format(row.reduction|float) }} ({{ '%+.4f'|format(row.ci_low|float) }} to {{ '%+.4f'|format(row.ci_high|float) }})</td><td>{{ row.improved }} / 20</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <p>For each test wearer, four other wearers supplied 40 held-out trials for fitting the weights. Their validation Transformer pretrained on the remaining 15 wearers. All three rules used identical branch predictions on the 200 test trials. Intervals resample participants.</p>
+    <a class="source-link" download href="{{ url_for('study_scores', study='blend-scores') }}">Blend scores by trial and finger (CSV)</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='blend-weights') }}">Fitted Transformer weights by wearer (CSV)</a>
+    <details><summary>Training strategies on the same 200 trials</summary>
+      <div class="table-scroll"><table>
+        <caption>Mean trial–finger RMSE (% MVC). The directional ridge blend uses equal weights for every training strategy.</caption>
+        <thead><tr><th scope="col">Transformer training</th><th scope="col">Transformer</th><th scope="col">With directional ridge</th></tr></thead>
+        <tbody>{% for key, label in [('personal','Four personal trials'), ('pooled','Pooled · short'), ('balanced_mix','Balanced mix · short'), ('pretrain_finetune','Pretrain then fine-tune · short'), ('pooled_full','Pooled · full coverage'), ('pretrain_finetune_full','Pretrain then fine-tune · full coverage')] %}
+          <tr><th scope="row">{{ label }}</th>{% for model in ['transformer','directional_blend'] %}<td>{{ '%.4f'|format(training_scores[key][model]) }}</td>{% endfor %}</tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <p>The short balanced and staged runs used identical examples with identical frequencies. The staged run finished with updates from the target wearer. The full staged run covered all 201,400 source windows before personal fine-tuning.</p>
+      <a class="source-link" download href="{{ url_for('study_scores', study='training-strategies') }}">Training strategies by finger (CSV)</a>
+    </details>
+    <a class="source-link" download href="{{ url_for('study_scores', study='within-person-mixers') }}">Personal-training architecture scores (CSV)</a>
   </section>
-  <div class="page-head"><h2>New-wearer calibration</h2><div class="segmented day-picker" aria-label="Evaluation day"><button type="button" data-day="1" aria-pressed="false">Day 1</button><button type="button" data-day="2" aria-pressed="true">Day 2</button></div></div>
+  <section class="research panel">
+    <h2>256-electrode calibration</h2>
+    <table><caption>Mean RMSE (% MVC) with the method selected on validation wearers. Each row covers 80 held-out trials.</caption>
+      <thead><tr><th scope="col">Starting model</th><th scope="col">Frozen</th><th scope="col">5 seconds</th><th scope="col">25 seconds</th></tr></thead>
+      <tbody>{% for key,label in [('first_time_1','Population · day 1'), ('first_time_2','Population · day 2'), ('returning_2','Personalized on day 1 · day 2')] %}
+        <tr><th scope="row">{{ label }}</th>{% for s,m in [('0','frozen'),('5','selected'),('25','selected')] %}<td>{{ '%.2f'|format(dense_scores[key][s][m]) }}</td>{% endfor %}</tr>
+      {% endfor %}</tbody>
+    </table>
+    <a class="text-link" href="#results/dense-calibration">Replay the calibration methods</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='dense-paired') }}">Paired wearer effects (CSV)</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='dense-history') }}">Day-two starting-model comparisons (CSV)</a>
+  </section>
+  <div class="page-head"><h2>16-electrode new-wearer calibration</h2><div class="segmented day-picker" aria-label="Evaluation day"><button type="button" data-day="1" aria-pressed="false">Day 1</button><button type="button" data-day="2" aria-pressed="true">Day 2</button></div></div>
   <div class="evidence-grid">
     <section class="panel cohort-summary"><h2>Paired results across 20 wearers</h2>
       <label class="comparison-picker" for="cohort-method">Calibration comparison

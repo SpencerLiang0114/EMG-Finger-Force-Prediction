@@ -2,6 +2,8 @@
 
 With the same 16 electrodes and the same 125 fingertip readings, the directional decoder lowered day-two RMSE from **11.97 to 11.23% MVC**. Nineteen of 20 wearers improved. The paired reduction was **0.74 percentage points** (95% interval 0.53–0.95), or 6.2% relative to the original sparse calibrator. Each wearer calibrated afresh on each day. [Paired effects](../results/directional_calibration/paired.csv)
 
+The 256-electrode pretrained Transformer + directional ridge has its own sparse-calibration study. With 25 seconds on returning wearers, the validation-selected update lowered day-two RMSE from 23.18 to 9.94% MVC across 20 wearers. [Dense hybrid calibration and replay](dense_calibration.md)
+
 The interactive replay also limits how much a wearer’s readings change each direction. Its five- and 25-second fits use the same population decoder and have their own paired evaluation. [Web replay](#web-replay)
 
 A separate 16-electrode hybrid combines the original directional fit with a causal Transformer. Its continuous per-finger α controls how much of the combined personal correction to retain. With α learned by rotating the validation trial, 25-second day-two RMSE was 10.94% MVC, compared with 11.09 for the original α grid. [Hybrid calibration study](hybrid_calibration.md)

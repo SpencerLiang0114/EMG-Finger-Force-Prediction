@@ -1,6 +1,6 @@
 # Predicting fingertip force from forearm EMG
 
-The featured model averages a causal Transformer and directional ridge to predict five signed finger forces from 256 forearm electrodes. On four-train, one-test same-day trial splits it scored **6.6184% MVC RMSE**. The separate 16-electrode replay studies calibration for a new wearer. [Run the app](../README.md#run-locally) · [Within-person scores](within_subject_mixers.md) · [Wearable calibration](directional_calibration.md#web-replay)
+The featured model averages a causal Transformer and directional ridge to predict five signed finger forces from 256 forearm electrodes. With pretraining on the other 19 wearers and fine-tuning on four same-day trials, it scored **6.3577% MVC RMSE** on the fifth. Separate studies evaluate sparse calibration with 256 electrodes and streaming replay with 16. [Run the app](../README.md#run-locally) · [Within-person scores](within_subject_mixers.md) · [Wearable calibration](directional_calibration.md#web-replay)
 
 ## Data collection
 
@@ -46,18 +46,26 @@ The model projects each 200-component token to width 64 and adds a learned posit
 ### Model training and evaluation
 
 1. **Split by complete trial.** Adjacent histories share 20 of 21 blocks (800 of 840 EMG samples). A random window split could place nearly identical histories in training and test. For each participant and day, train on four Random trials and hold out the fifth. Rotate across trials for 200 test folds.
-2. **Fit the branches.** Within the four training trials, hold out each trial once to choose the ridge penalty by mean trial–finger RMSE, then refit on all four. Fit the Transformer’s PCA and target scaling on the training trials, initialize at seed 17 and train for 15 epochs. The branch weights in the final average are fixed at ½.
+2. **Fit the branches.** Within the four training trials, hold out each trial once to choose the ridge penalty by mean trial–finger RMSE, then refit on all four. Fit the Transformer’s PCA and target scaling on the 19 source wearers. At seed 17, pretrain on every source window once, then fine-tune on the four personal trials, visiting each window three times. The branch weights in the final average are fixed at ½.
 3. **Score identical timestamps.** Trim 100 blocks from both ends and construct complete histories within the retained segment. Each fold has 4,240 training histories and 1,060 test timestamps. Compute RMSE per trial and finger, then average over the 1,000 scores. [Benchmark and reproduction](within_subject_mixers.md)
 
 | Model | Mean RMSE (% MVC) |
 | --- | ---: |
-| **Transformer + directional ridge** | **6.6184** |
+| **Pretrained + fine-tuned Transformer with directional ridge** | **6.3577** |
+| One learned weight | 6.3702 |
+| One learned weight per finger | 6.3836 |
+| Personal-only Transformer with directional ridge | 6.6184 |
 | Directional ridge | 6.8569 |
-| Earlier FIR–Transformer hybrid | 7.0848 |
-| Causal Transformer | 7.4065 |
+| Pretrained and fine-tuned Transformer | 6.9528 |
+| Personal-only Transformer | 7.4065 |
+| Direct ridge FIR | 8.1819 |
 | Reproduced FIR | 8.5745 |
 
-The winning blend reduced error by 0.4664 MVC points versus the earlier hybrid (paired 95% participant-bootstrap interval 0.339–0.590). Eighteen of 20 participants improved. The original FIR uses a zero-intercept map over 21 lags of 200 PCA features. Its reproduction and the earlier learned gate remain useful comparators. [Original FIR](reproduction.md) · [Earlier hybrid](finger_hybrid.md) · [Trial and finger scores](../results/within_subject_mixers.csv)
+The pretrained blend reduced error by 0.2606 MVC points versus the personal-only directional blend (paired 95% participant-bootstrap interval 0.1930–0.3307). All 20 participants improved. [Training schedules](training_strategies.md) · [Trial and finger scores](../results/directional_transfer/within_scores.csv)
+
+## Sparse calibration of the 256-electrode blend
+
+For first-time wearers, train the two branches on 12 other wearers. For returning wearers, also fine-tune the Transformer and fit directional ridge on the wearer’s five day-one trials. On the evaluation day, use 22 or 122 sparse trial-1 EMG–force pairs to fit the output correction in volts. Freeze that fit before predicting trials 2–5. Four separate validation wearers select settings. The validation-selected 25-second method reached 10.14% MVC on first-time day one, 10.44 on first-time day two and 9.94 on returning day two. [Protocol, controls and uncertainty](dense_calibration.md)
 
 ## Experiment B · Cross-subject generalization and calibration
 

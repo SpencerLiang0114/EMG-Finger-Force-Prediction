@@ -117,9 +117,8 @@
       </div>
       <ol class="model-roadmap" role="list">
         {% for name, score, reason in [
-          ('Linear FIR', paper.fir, 'The published linear baseline uses 21 weighted time lags.'),
-          ('Transformer', paper.transformer, 'Masked attention combines the 21 blocks of EMG.'),
-          ('FIR–Transformer', paper.previous, 'The earlier hybrid learned how much FIR to use for each finger and force magnitude.'),
+          ('Paper FIR baseline', paper.fir, 'The published linear baseline uses 21 weighted time lags.'),
+          ('Fine-tuned Transformer', paper.transformer, 'Masked attention combines the 21 blocks of EMG.'),
           ('Directional ridge', paper.directional, 'Ten ridge outputs estimate extension and flexion separately.'),
           ('Transformer + directional ridge', paper.blend, 'Average both signed predictions with equal weights.')
         ] %}
@@ -184,15 +183,16 @@
 
   <article class="stage-panel" data-stage="design" hidden>
     <div class="stage-copy"><h2>Which recordings trained the hybrid?</h2>
-      <h3>The branches learn one wearer</h3>
-      <p>Four same-day trials supply the ridge heads, feature scaling, PCA and Transformer weights. Adjacent histories share 20 of 21 blocks, so a whole recording stays together.</p>
+      <h3>Pretrain across wearers, then personalize</h3>
+      <p>The other 19 wearers supply the scaling, PCA and initial Transformer weights. Four trials from the target wearer and day fine-tune the Transformer and train the ridge heads. Adjacent histories share 20 of 21 blocks, so a whole recording stays together.</p>
       <h3>Choose the ridge penalty within training</h3>
-      <p>Each training trial takes a turn as validation for ridge. Refit with the selected penalty on all four. The Transformer uses its final epoch-15 weights, and the blend gives each branch a fixed half share.</p>
+      <p>Each training trial takes a turn as validation for ridge. Refit with the selected penalty on all four. The Transformer sees each personal training window three times, and the blend gives each branch a fixed half share.</p>
       <p>Rotating the held-out trial across 20 people and two days produced 200 trials, with 1,060 scored timestamps each.</p>
       <a class="text-link" href="#pipeline/wearable">See the wearable decoder <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure split-diagram">
       <figcaption>One fold for participant {{ paper.recording.subject }}, day {{ paper.recording.session }}</figcaption>
+      <div class="split-lane"><div><b>19 other wearers</b><small>190 recordings · both days</small></div><span class="lane-arrow" aria-hidden="true">→</span><strong>Pretrain Transformer</strong></div>
       <div class="split-lane">
         <div><b>Same wearer</b><div class="trial-strip">{% for i in range(1,6) %}<span{% if i == paper.recording.trial %} class="held-trial"{% endif %}>T{{ i }}</span>{% endfor %}</div><small>Trial {{ paper.recording.trial }} held out</small></div>
         <span class="lane-arrow" aria-hidden="true">→</span><strong>Fit both branches</strong>
@@ -234,7 +234,10 @@
   </article>
 
   <article class="panel architecture-panel" data-stage="calibration" hidden>
-    <h2>Calibrate the replay decoder</h2>
+    <h2>Calibrate the 256-electrode hybrid</h2>
+    <p>The population model learns from 12 other wearers. For a returning wearer, the Transformer first fine-tunes on five day-one trials and the ridge heads fit those same trials. On the evaluation day, 22 or 122 force readings from trial 1 can update the two readouts while the Transformer encoder stays fixed. Trials 2–5 measure the effect.</p>
+    <a class="text-link" href="#results/dense-calibration">Compare the 256-electrode calibration methods</a>
+    <h3>Calibrate the 16-electrode replay decoder</h3>
     <dl class="stage-facts replay-fit-steps">
       <dt>5-second example</dt><dd>22 usable EMG–force pairs set a gain per finger and small offsets for flexion and extension. The whole hand’s gain stabilizes estimates for fingers with little signal.</dd>
       <dt>25-second example</dt><dd>122 pairs also let the fit adjust each direction’s 48 EMG weights. Strong, repeated movements get larger updates. Rare movements keep more of the population response.</dd>
@@ -243,7 +246,7 @@
       <p>Participant 20 showed little extension of this finger in the bundled trial-1 readings. On trial 5, the original fit predicted a peak extension of 6.3% MVC. The replay fit reached 33.4% MVC and the sensor reached 49.1% MVC. Over the whole trial, RMSE was 26.84 before calibration, 15.26 with the original fit and 13.04 with the replay fit.</p>
     </details>
     <div class="result-links"><a class="text-link" href="#results/replay/measurements">Fit the directional decoder <span aria-hidden="true">→</span></a></div>
-    <h3>Ridge–Transformer calibration experiment</h3>
+    <h3>16-electrode ridge–Transformer calibration</h3>
     <div class="calibration-benchmark">
       <p>25-second RMSE (% MVC) · 0.25 grid → continuous α with trial rotation</p>
       {% for d in ['1', '2'] %}{% set row = updates[d, '25', 'update_rotated'] %}

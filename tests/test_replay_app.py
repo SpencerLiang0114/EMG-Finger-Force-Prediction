@@ -8,7 +8,7 @@ from unittest.mock import patch
 import numpy as np
 
 from force_signal import EMG_HZ, FINGERS
-from replay_calibration import CALIBRATION, DIRECTIONAL, HYBRID, RESULTS, app, cohort, example, paper_results
+from replay_calibration import CALIBRATION, DIRECTIONAL, RESULTS, app, cohort, example, paper_results
 from replay_calibration import wearable_model_scores
 from replay_model import fit_profiles
 from reproduce_random import percent_mvc
@@ -49,25 +49,40 @@ class ReplayAppTests(unittest.TestCase):
     def test_featured_replay_matches_all_three_scored_models(self):
         paper = paper_results()
         trace = paper["trace"]
-        self.assertEqual(paper["recording"], {"subject": 2, "session": 2, "trial": 5})
-        self.assertEqual(paper["example_finger"], "middle")
+        self.assertEqual(paper["recording"], {"subject": 2, "session": 1, "trial": 4})
+        self.assertEqual(paper["example_finger"], "index")
         measured = np.array(trace["measured"]).T
         with np.load(RESULTS / "within_subject_replay.npz") as data:
             np.testing.assert_array_equal(trace["time"], data["time_s"])
             np.testing.assert_allclose(measured, data["measured"], rtol=0, atol=5.1e-6)
-        with (RESULTS / "within_subject_mixers.csv").open() as stream:
+        with (RESULTS / "directional_transfer/within_scores.csv").open() as stream:
             scores = {(r["model"], r["finger"]): float(r["rmse_pct_mvc"]) for r in csv.DictReader(stream)
-                      if (r["subject"], r["session"], r["test_trial"]) == ("2", "2", "5")}
-        for key, name in (("directional", "directional"), ("transformer", "transformer"), ("hybrid", "transformer_blend")):
+                      if (r["subject"], r["session"], r["test_trial"]) == ("2", "1", "4")}
+        for key, name in (("directional", "directional"), ("transformer", "transfer_transformer"), ("hybrid", "transfer_blend")):
             expected = [scores[name, f] for f in FINGERS]
             actual = np.sqrt(np.mean((np.array(trace[key]).T - measured)**2, axis=0))
             np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-5)
             np.testing.assert_allclose(trace["rmse"][key], expected, rtol=0, atol=1e-5)
-        self.assertEqual(paper["comparison"][0][0], "Transformer + directional ridge")
-        self.assertEqual(round(paper["blend"], 4), 6.6184)
-        self.assertEqual(round(paper["previous"], 4), 7.0848)
-        self.assertEqual((paper["improved"], paper["participants"], paper["trials"]), (18, 20, 200))
-        np.testing.assert_allclose(paper["interval"], [0.3388, 0.5903], atol=1e-4)
+        self.assertEqual(paper["comparison"][0][0], "Pretrained Transformer + directional ridge · 50/50")
+        self.assertEqual(round(paper["blend"], 4), 6.3577)
+        self.assertEqual(round(paper["previous"], 4), 6.6184)
+        self.assertEqual((paper["improved"], paper["participants"], paper["trials"]), (20, 20, 200))
+        np.testing.assert_allclose(paper["interval"], [0.1930, 0.3307], atol=1e-4)
+
+    def test_dense_replay_matches_each_held_out_trial_finger_score_and_selected_method(self):
+        trace = self.client.get("/dense-calibration.json").get_json()
+        self.assertEqual(len(trace["time"]), 1060)
+        with (RESULTS / "directional_transfer/calibration_scores.csv").open() as stream:
+            rows = [r for r in csv.DictReader(stream) if r["subject"] == "20" and r["test_trial"] == "5"]
+        self.assertEqual(len(rows), 3 * 11 * 5)
+        for r in rows:
+            prefix = r["protocol"] + "_" + r["session"]
+            key = prefix + "_" + r["calibration_s"] + "_"
+            f = FINGERS.index(r["finger"])
+            error = np.array(trace[key + r["method"]][f]) - trace[prefix + "_measured"][f]
+            self.assertAlmostEqual(np.sqrt(np.mean(error**2)), float(r["rmse_pct_mvc"]), places=5)
+            if r["calibration_s"] != "0" and r["selected"] == "1":
+                self.assertEqual(trace[key + "method"], r["method"])
 
     def test_inspector_uses_rectified_heads_and_equal_branch_weights_at_every_frame(self):
         paper = paper_results()
@@ -79,14 +94,18 @@ class ReplayAppTests(unittest.TestCase):
 
     def test_model_comparison_ranks_original_and_dense_mixer_scores_together(self):
         rows = paper_results()["comparison"]
-        expected = [("FIR–Transformer hybrid", 7.0848), ("Transformer", 7.4065), ("CNN", 7.6736),
+        expected = [("Transformer", 7.4065), ("CNN", 7.6736),
                     ("Ridge FIR", 8.1819), ("CNN–LSTM", 8.4440), ("FIR", 8.5745),
                     ("LSTM", 8.7801), ("Mamba", 9.0993), ("RNN", 9.4868)]
         original = {name for name, _ in expected}
         self.assertEqual([(name, round(overall, 4)) for name, overall, _ in rows if name in original], expected)
         self.assertEqual([r[1] for r in rows], sorted(r[1] for r in rows))
         by_name = {name: fingers for name, _, fingers in rows}
-        self.assertEqual(len(by_name), 23)
+        self.assertNotIn("FIR–Transformer hybrid", by_name)
+        self.assertNotIn("Pretrained Transformer + FIR (learned gate)", by_name)
+        self.assertEqual(len(by_name), 26)
+        for name, rmse in (("shared weight", 6.3702), ("per-finger weights", 6.3836)):
+            self.assertAlmostEqual(np.mean(by_name["Pretrained Transformer + directional ridge · " + name]), rmse, places=4)
         with (RESULTS / "within_subject_mixers.csv").open() as stream:
             source = list(csv.DictReader(stream))
         labels = {"directional": "Directional ridge", "transformer": "Transformer", "mamba2": "Mamba-2",
@@ -156,9 +175,16 @@ class ReplayAppTests(unittest.TestCase):
 
     def test_study_links_serve_the_corresponding_results_offline(self):
         page = self.client.get("/").get_data(as_text=True)
-        for name, source in (("finger-hybrid", HYBRID / "paired.csv"), ("new-wearers", CALIBRATION / "paired.csv"),
+        for name, source in (("blend-scores", RESULTS / "directional_transfer/blend_scores.csv"),
+                             ("blend-weights", RESULTS / "directional_transfer/blend_weights.csv"),
+                             ("new-wearers", CALIBRATION / "paired.csv"),
                              ("within-person-mixers", RESULTS / "within_subject_mixers.csv"),
-                             ("returning-wearers", CALIBRATION / "transfer_paired.csv"),
+                             ("directional-transfer", RESULTS / "directional_transfer/within_scores.csv"),
+                             ("dense-calibration", RESULTS / "directional_transfer/calibration_scores.csv"),
+                             ("dense-settings", RESULTS / "directional_transfer/calibration_settings.csv"),
+                             ("dense-paired", RESULTS / "directional_transfer/paired.csv"),
+                             ("dense-history", RESULTS / "directional_transfer/day_two_history.csv"),
+                             ("training-strategies", RESULTS / "within_person_transfer/comparison.csv"),
                              ("replay-calibration", DIRECTIONAL / "replay_scores.csv"),
                              ("update-weights", CALIBRATION / "update_paired.csv"),
                              ("fitted-alphas", CALIBRATION / "update_weights.csv"),

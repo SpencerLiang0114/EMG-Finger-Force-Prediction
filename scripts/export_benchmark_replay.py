@@ -21,17 +21,17 @@ def main():
     root = Path(__file__).resolve().parents[1]
     results = root / "results"
     cells, wearer_errors = defaultdict(dict), defaultdict(list)
-    with (results / "within_subject_mixers.csv").open() as stream:
+    with (results / "directional_transfer/within_scores.csv").open() as stream:
         for row in csv.DictReader(stream):
             person = int(row["subject"])
             key = person, int(row["session"]), int(row["test_trial"]), row["finger"]
             error = float(row["rmse_pct_mvc"])
             cells[key][row["model"]] = error
-            if row["model"] == "transformer_blend":
+            if row["model"] == "transfer_blend":
                 wearer_errors[person].append(error)
     best = min(wearer_errors, key=lambda p: np.mean(wearer_errors[p]))
-    _, selected = min((v["transformer_blend"], k) for k, v in cells.items()
-                      if k[0] == best and v["transformer_blend"] < min(v["directional"], v["transformer"]))
+    _, selected = min((v["transfer_blend"], k) for k, v in cells.items()
+                      if k[0] == best and v["transfer_blend"] < min(v["directional"], v["transfer_transformer"]))
     subject, session, trial, finger = selected
     x, y = session_trials(root / "data/hyser/2.0.0", subject, session, electrodes=DENSE_ELECTRODES)
     test = trial - 1
@@ -43,10 +43,12 @@ def main():
         index = list(map(tuple, archive["keys"])).index(selected[:3])
         np.testing.assert_array_equal(archive["measured"][index], y[test].astype(np.float32))
         np.testing.assert_array_equal(archive["fingers"], FINGERS)
-        transformer = archive["transformer"][index]
         fir = archive["fir"][index]
-    for model, pred in (("directional", directional), ("transformer", transformer),
-                        ("transformer_blend", (directional + transformer) / 2)):
+    with np.load(results / "within_person_transfer/full_predictions.npz") as archive:
+        np.testing.assert_array_equal(archive["keys"][index], selected[:3])
+        transformer = archive["pretrain_finetune_full"][index]
+    for model, pred in (("directional", directional), ("transfer_transformer", transformer),
+                        ("transfer_blend", (directional + transformer) / 2)):
         expected = [cells[subject, session, trial, f][model] for f in FINGERS]
         np.testing.assert_allclose(metrics(pred, y[test])[0], expected, rtol=0, atol=1e-6)
     ends = (TRIM + HISTORY + np.arange(len(y[test]))) * WINDOW
