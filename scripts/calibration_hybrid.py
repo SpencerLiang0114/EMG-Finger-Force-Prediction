@@ -19,7 +19,7 @@ from finger_hybrid import fir_fraction
 from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
 from result_io import save_npz
 from sequence_models import ForceRegressor, fit_sequence
-from sparse_calibration import CalibrationModel, match_windows
+from sparse_calibration import CalibrationModel, guarded_blocks, match_windows
 from wearable_decoder import ELECTRODES, ForceDecoder, pool_histories
 
 OUTPUT = Path("results/calibration_hybrid")
@@ -128,16 +128,6 @@ class PersonalBranches:
 
     def predict(self, features):
         return self.directional.predict(features.pooled), neural_force(features, self.delta)
-
-
-def guarded_blocks(ends):
-    """The withheld block shares no EMG history with any retained calibration reading."""
-    for holdout in np.array_split(np.arange(len(ends)), 3):
-        if len(holdout):
-            train = np.flatnonzero((ends <= ends[holdout[0]] - HISTORY * WINDOW) |
-                                   (ends >= ends[holdout[-1]] + HISTORY * WINDOW))
-            if len(train):
-                yield train, holdout
 
 
 def personal_fractions(model, support, target_sd, penalty, prior):

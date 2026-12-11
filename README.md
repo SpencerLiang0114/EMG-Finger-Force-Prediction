@@ -34,10 +34,18 @@ The bundled population model trained on participants 1–14, with settings selec
 
 Values are mean per-finger root mean squared error in % MVC. The demo recording had the largest improvement among the reference model’s 24 held-out trials. The two cohort rows use participant-grouped folds and a fresh calibration each day. [Trial scores](results/directional_calibration/scores.csv) · [Paired cohort results](results/directional_calibration/paired.csv)
 
+For free movement, use one 25-second calibration with varied finger combinations and measure all five fingertip forces together. A separate comparison found that five independent neural networks gave similar errors to one shared network, and the replay's directional decoder outperformed both. Single-finger calibration worked best when scoring only the cued finger on a new isolated contraction. [Model and calibration experiments](docs/finger_protocols.md)
+
 ## Trade-offs
 
 - The browser uses recorded EMG with adjustable muscle-group gains. This keeps the entire flow testable on a laptop. The Python decoder also accepts packets of raw EMG. [Streaming API and raw-record example](docs/directional_calibration.md#fit-a-personal-model)
 - The 16-electrode model can adapt from a few paired readings. A five-second fit gives only 22 usable pairs and can increase held-out error. The **Results** tab reports a separate 256-electrode FIR–Transformer benchmark trained on four same-day trials per wearer. [Calibration study](docs/directional_calibration.md) · [Within-person benchmark](docs/finger_hybrid.md)
+
+Masking one array at a time shows which forearm regions each finger prediction relies on. A matched experiment tests whether learning additional array weights improves 16- and 256-electrode predictions. [Array attention results](docs/array_attention.md)
+
+On the same 16 electrodes, after 25 seconds of fresh day-two calibration, the Transformer–ridge blend scored 10.99% MVC RMSE and Mamba-2–ridge scored 11.26%. The experiment also compares multiscale causal convolution, two compact state-space models, and carrying a profile over from day one. [Temporal model comparison](docs/temporal_mixers.md)
+
+Adding a local electrode-array block to a selective temporal encoder reduced day-one error for 17 of 20 wearers. After fresh day-two calibration, 10 of 20 improved. [FacePhys-inspired architectures and paired ablations](docs/spatiotemporal_force.md)
 
 ## Dataset
 

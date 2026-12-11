@@ -9,12 +9,14 @@ from mambapy.mamba import Mamba, MambaConfig
 from torch import nn
 
 from reproduce_random import FINGERS, HISTORY
+from temporal_mixers import MultiscaleConv, SelectiveStateSpace, WindowMamba2
 
 
 BATCH = 128
 EPOCHS = 15
 STRIDE = 5
 SEQUENCE_MODELS = ("mamba", "transformer", "rnn", "lstm", "cnn", "cnn_lstm")
+ENDPOINT_MODELS = ("multiscale_conv", "ssd", "rotating_ssm")
 
 
 class CausalConvBlock(nn.Module):
@@ -40,6 +42,8 @@ class ForceRegressor(nn.Module):
         if name == "mamba":
             self.encoder = Mamba(MambaConfig(d_model=64, n_layers=2, d_state=16,
                                              d_conv=4, expand_factor=2))
+        elif name == "mamba2":
+            self.encoder = WindowMamba2(64, context)
         elif name == "transformer":
             self.positions = nn.Parameter(torch.empty(context, 64))
             nn.init.normal_(self.positions, std=0.02)
@@ -56,12 +60,20 @@ class ForceRegressor(nn.Module):
         elif name == "cnn":
             # The last output covers 1 + 4 + 4*4 = 21 consecutive blocks.
             self.encoder = nn.Sequential(CausalConvBlock(dilation=1), CausalConvBlock(dilation=4))
+        elif name == "multiscale_conv":
+            if context < 21:
+                raise ValueError("Multiscale endpoint convolution needs at least 21 blocks")
+            self.encoder = MultiscaleConv(64)
+        elif name in ("ssd", "rotating_ssm"):
+            self.encoder = SelectiveStateSpace(64, rotating=name == "rotating_ssm")
         else:
             raise ValueError(f"Unknown sequence model: {name}")
         self.head = nn.Sequential(nn.LayerNorm(64), nn.Linear(64, len(FINGERS)))
 
     def encode(self, history):
         tokens = self.input_projection(history)
+        if self.name in ENDPOINT_MODELS:
+            return self.head[0](self.encoder(tokens))
         if self.name == "transformer":
             tokens = tokens + self.positions
             for layer in self.encoder:
@@ -92,12 +104,12 @@ def predict_force(model, mean, sd, windows):
 predict_volts = predict_force  # Cross-user models predict transducer voltages.
 
 
-def fit_sequence(name, train, validate, mean, sd, seed, device):
+def fit_sequence(name, train, validate, mean, sd, seed, device, *, model_factory=ForceRegressor):
     """Use the final epoch for a fixed schedule, or select a checkpoint with validate."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     context, components = train[0][0].shape[1:]
-    model = ForceRegressor(name, components, context).to(device)
+    model = model_factory(name, components, context).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
     predict = partial(predict_force, model, mean, sd)
     best_score = np.inf

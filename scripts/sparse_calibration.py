@@ -6,7 +6,7 @@ from operator import index
 import numpy as np
 from scipy import linalg
 
-from force_signal import FINGERS, WINDOW, validate_measurements
+from force_signal import FINGERS, HISTORY, WINDOW, validate_measurements
 from result_io import save_npz
 from wearable_decoder import EMGStream, ForceDecoder
 
@@ -18,6 +18,16 @@ def match_windows(ends, features, samples, volts):
     positions = np.searchsorted(ends, samples, side="right") - 1
     valid = (positions >= 0) & (samples - ends[positions] < WINDOW)
     return features[positions[valid]], volts[valid]
+
+
+def guarded_blocks(ends):
+    """The withheld block shares no EMG history with any retained calibration reading."""
+    for holdout in np.array_split(np.arange(len(ends)), 3):
+        if len(holdout):
+            train = np.flatnonzero((ends <= ends[holdout[0]] - HISTORY * WINDOW) |
+                                   (ends >= ends[holdout[-1]] + HISTORY * WINDOW))
+            if len(train):
+                yield train, holdout
 
 
 @dataclass(frozen=True)
