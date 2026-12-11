@@ -79,6 +79,35 @@
   </article>
 
   <article class="panel architecture-panel" data-stage="model" hidden>
+    <section class="model-rationale" aria-labelledby="model-rationale-title">
+      <div class="panel-head">
+        <h2 id="model-rationale-title">How I chose the hybrid</h2>
+        <span class="record-id">Mean RMSE (% MVC) · {{ paper.hybrid.trials }} held-out trials</span>
+      </div>
+      <ol class="model-roadmap" role="list">
+        {% for name, score, reason in [
+          ('Linear FIR', paper.fir, 'Reproduce the published 410 ms baseline.'),
+          ('Ridge FIR', paper.ridge, 'Shrink 4,200 weights per finger with only four training trials.'),
+          ('Causal CNN', paper.cnn, 'Capture nonlinear patterns across neighboring EMG blocks.'),
+          ('Transformer', paper.transformer, 'Let each window determine which earlier blocks matter most.'),
+          ('Adaptive hybrid', paper.hybrid.hybrid_rmse, 'FIR beat the Transformer on 280 of 1,000 trial–finger pairs. A 50/50 mix raised thumb error.')
+        ] %}
+        <li>
+          <span class="roadmap-step">Step {{ loop.index }}</span>
+          <h3>{{ name }}</h3>
+          <strong class="roadmap-score">{{ '%.2f'|format(score|float) }}</strong>
+          <p>{{ reason }}</p>
+        </li>
+        {% endfor %}
+      </ol>
+      <figure class="hybrid-flow" aria-label="FIR and Transformer estimates feed a per-finger gate. The two predicted magnitudes determine the mix for each signed force.">
+        <div class="hybrid-inputs"><span>FIR</span><span>Transformer</span></div>
+        <svg viewBox="0 0 48 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12 H17 Q22 12 22 17 V37 Q22 42 17 42 H0 M22 27 H46 M40 23 L46 27 L40 31"/></svg>
+        <div class="hybrid-gate"><b>Per-finger gate</b><small>Mix by predicted magnitude</small></div>
+        <span class="hybrid-arrow" aria-hidden="true">→</span>
+        <b>5 signed forces</b>
+      </figure>
+    </section>
     <div class="panel-head"><h2>Inside one hybrid prediction</h2><span class="record-id">Participant {{ paper.recording.subject }} · Day {{ paper.recording.session }} · Trial {{ paper.recording.trial }}</span></div>
     <div class="gate-controls">
       <label for="gate-finger">Finger<select id="gate-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == 'little' %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
