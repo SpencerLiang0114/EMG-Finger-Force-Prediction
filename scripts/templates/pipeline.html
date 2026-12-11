@@ -76,7 +76,7 @@
       <ol class="preprocessing-steps">
         <li><div><b>Validate the recordings</b><span>Check for 256 EMG channels, five force channels and finite voltages.</span></div></li>
         <li><div><b>Use HySER’s filtered EMG</b><span>HySER’s zero-phase filters retain 10–500 Hz and suppress 50 Hz mains harmonics through 400 Hz.</span></div></li>
-        <li><div><b>Build force targets</b><span>Scale each finger’s force to % MVC using its matching flexion or extension reference. Apply a zero-phase 10 Hz low-pass filter, resample to the EMG grid with a polyphase filter, then average each finger’s force over 40-sample blocks.</span></div></li>
+        <li><div><b>Build force targets</b><span>Scale each finger’s force to % MVC using its matching flexion or extension reference. Apply a zero-phase 10 Hz low-pass filter. Upsample force from 100 Hz to the 2,048 Hz EMG grid using polyphase resampling, then average each finger’s force within each 40-sample EMG block.</span></div></li>
         <li><div><b>Extract EMG features</b><span>For each electrode and 40-sample block, compute root mean square (RMS), waveform length, zero crossings and slope sign changes. Both counts use a 0.4 mV threshold.</span></div></li>
         <li><div><b>Prepare model inputs</b><span>Keep 200 PCA components per block for the Transformer, using PCA fitted on the training data. Keep the 256 RMS values in electrode order for directional ridge.</span></div></li>
         <li><div><b>Build 410 ms histories</b><span>Trim 100 blocks at each end, then stack 21 blocks per history and slide by one block (19.53 ms). Ridge pools the history into three time bands. The Transformer keeps all 21 tokens.</span></div></li>

@@ -14,7 +14,7 @@ A hardware trigger marked task onset in both acquisition systems. The WFDB heade
 
 | Target | Construction | Reason |
 | --- | --- | --- |
-| Dense benchmark target | Divide each signed force by the matching flexion or extension MVC and express it as a percentage. Apply an eighth-order zero-phase 10 Hz low-pass filter, resample to the 2,048 Hz EMG clock and average each successive 40 samples. | One five-finger target covers the same 19.53 ms as its EMG feature block. Sign and finger-specific strength are preserved. |
+| Dense benchmark target | Divide each signed force by the matching flexion or extension MVC and express it as a percentage. Apply an eighth-order zero-phase 10 Hz low-pass filter. Upsample force from 100 Hz to the 2,048 Hz EMG grid using polyphase resampling, then average force within each 40-sample EMG block. | One five-finger target covers the same 19.53 ms as its EMG feature block. Sign and finger-specific strength are preserved. |
 | Sparse personal calibration target | Take every twentieth raw 100 Hz force reading for the 5 Hz schedule. Convert its time to an integer EMG sample index and use the latest complete history ending at or before that index, less than 40 samples earlier. | Each pair uses an observed force vector and EMG already available at that time. The fit uses only the scheduled readings. |
 
 For example, the trial-1 reading at 0.60 s maps to EMG sample 1,228. The last complete window ends at sample 1,200, 28 samples earlier. The earlier three readings precede the first 840-sample history. [Dense label filter and resampler](../scripts/force_signal.py) · [Sparse matching rule](../scripts/sparse_calibration.py) · [Recorded readings](../results/sparse_calibration/subject18_s1_t1_5hz.csv)
