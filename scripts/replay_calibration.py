@@ -65,7 +65,9 @@ def paper_results():
                          for name, values in curves.items()}
         trace["fir_share"] = fir_fraction(curves["fir"], curves["transformer"], table).T.round(6).tolist()
         trace["gate_tables"] = table.tolist()
-        example_frame = int(np.argmin(np.abs(data["time_s"] - 15)))
+        # At 6.62 s the ring-finger blend is within 0.011 %MVC while both branches miss by over 4.
+        example_finger = "ring"
+        example_frame = int(np.argmin(np.abs(data["time_s"] - 6.62)))
         knots = gates["knots"].astype(int).tolist()
     # Rank wearers first, then select the lowest-error finger trace that beats both branches.
     scores = defaultdict(dict)
@@ -99,7 +101,7 @@ def paper_results():
                 ridge_reduction=(ridge - transformer).mean(),
                 percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
                 comparison=comparison,
-                hybrid=hybrid["all"], gains=gains, knots=knots, example_frame=example_frame,
+                hybrid=hybrid["all"], gains=gains, knots=knots, example_finger=example_finger, example_frame=example_frame,
                 trace=trace, recording=recording, chart=chart, chart_record=selected, chart_finger=chart_finger, best_mean=wearer_means[best])
 
 

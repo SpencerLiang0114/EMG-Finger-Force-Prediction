@@ -84,10 +84,12 @@ class ReplayAppTests(unittest.TestCase):
         share = np.asarray(trace["fir_share"])
         reconstructed = share * trace["fir"] + (1 - share) * trace["transformer"]
         np.testing.assert_allclose(reconstructed, trace["hybrid"], rtol=0, atol=5e-5)
-        finger, frame = FINGERS.index("little"), paper["example_frame"]
-        self.assertAlmostEqual(trace["time"][frame], 15, places=2)
-        self.assertGreater(trace["fir"][finger][frame], 0)
-        self.assertLess(trace["transformer"][finger][frame], 0)
+        finger, frame = FINGERS.index(paper["example_finger"]), paper["example_frame"]
+        self.assertEqual((FINGERS[finger], round(trace["time"][frame], 2)), ("ring", 6.62))
+        measured = trace["measured"][finger][frame]
+        self.assertAlmostEqual(trace["hybrid"][finger][frame], measured, delta=0.011)
+        self.assertGreater(measured - trace["fir"][finger][frame], 4)
+        self.assertGreater(trace["transformer"][finger][frame] - measured, 4)
 
     def test_model_comparison_ranks_all_nine_within_person_models(self):
         rows = paper_results()["comparison"]

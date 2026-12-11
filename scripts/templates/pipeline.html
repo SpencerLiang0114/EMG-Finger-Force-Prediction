@@ -141,7 +141,7 @@
     </section>
     <div class="panel-head"><h2>Inside one hybrid prediction</h2><span class="record-id">Participant {{ paper.recording.subject }} · Day {{ paper.recording.session }} · Trial {{ paper.recording.trial }}</span></div>
     <div class="gate-controls">
-      <label for="gate-finger">Finger<select id="gate-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == 'little' %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
+      <label for="gate-finger">Finger<select id="gate-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.example_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
       <label for="gate-frame">Time in recording<input type="range" id="gate-frame" min="0" max="{{ paper.trace.time|length - 1 }}" value="{{ paper.example_frame }}"><output for="gate-frame" id="gate-time"></output></label>
     </div>
     <div class="gate-lab">
