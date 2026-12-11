@@ -60,6 +60,17 @@ class ReplayAppTests(unittest.TestCase):
         self.assertGreater(trace["fir"][finger][frame], 0)
         self.assertLess(trace["transformer"][finger][frame], 0)
 
+    def test_model_comparison_ranks_all_nine_within_person_models(self):
+        rows = paper_results()["comparison"]
+        expected = [("FIR–Transformer hybrid", 7.0848), ("Transformer", 7.4065), ("CNN", 7.6736),
+                    ("Ridge FIR", 8.1819), ("CNN–LSTM", 8.4440), ("FIR", 8.5745),
+                    ("LSTM", 8.7801), ("Mamba", 9.0993), ("RNN", 9.4868)]
+        self.assertEqual([(name, round(overall, 4)) for name, overall, _ in rows], expected)
+        for _, overall, fingers in rows:
+            self.assertEqual(len(fingers), len(FINGERS))
+            self.assertAlmostEqual(overall, np.mean(fingers))
+        np.testing.assert_allclose(rows[2][2], [6.56, 7.73, 6.86, 6.91, 10.30], atol=0.005)
+
     def test_website_pairs_each_day_budget_and_wearer_with_the_published_comparison(self):
         with (CALIBRATION / "paired.csv").open() as stream:
             pairs = {(r["session"], r["calibration_s"], r["candidate"]): r for r in csv.DictReader(stream)

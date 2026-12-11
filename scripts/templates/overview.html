@@ -29,7 +29,7 @@
   <section class="overview-result" aria-labelledby="overview-result-title">
     <div>
       <h2 id="overview-result-title">Within-person benchmark</h2>
-      <p>A separate 256-electrode benchmark compares three models across {{ paper.hybrid.trials }} held-out trials. Errors are mean RMSE as a percentage of maximum voluntary contraction (MVC).</p>
+      <p>The 256-electrode benchmark compares {{ paper.comparison|length }} models across {{ paper.hybrid.trials }} held-out trials. Errors are mean RMSE as a percentage of maximum voluntary contraction (MVC).</p>
     </div>
     <dl class="overview-scores">
       <div><dt>Linear FIR</dt><dd>{{ '%.2f'|format(paper.fir) }}</dd></div>

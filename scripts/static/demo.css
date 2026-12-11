@@ -170,7 +170,10 @@ td:first-child,th:first-child{text-align:left}
 .map-outputs polyline{fill:none;stroke:var(--signal);stroke-width:1.2;vector-effect:non-scaling-stroke}
 .decoder-map>p{margin-top:8px;font-size:11px;color:#bfd0df;text-align:center}
 .trial-grid{margin-top:18px}
-#wearable-comparison{margin-top:18px}
+#model-comparison,#wearable-comparison{margin-top:18px}
+#model-comparison caption{text-align:left;margin:6px 0 12px;color:var(--muted);font-size:14px}
+#model-comparison tbody th{font-weight:550}
+#model-comparison tbody tr:first-child{color:var(--green);background:#edf7f4}
 #wearable-comparison p{max-width:80ch;margin-top:6px;color:var(--muted);font-size:14px}
 #wearable-comparison caption{text-align:left;margin:6px 0;color:var(--muted);font-size:13px}
 #wearable-comparison th[scope=colgroup]{text-align:center}
@@ -183,7 +186,6 @@ td:first-child,th:first-child{text-align:left}
 .gain-bars i{height:7px;background:#e9f0f1;border-radius:2px;overflow:hidden}
 .gain-bars b{display:block;height:100%;background:#258677}
 .gain-bars strong{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.finger-gains caption{text-align:left;color:var(--muted);font-size:12px}
 .result-links{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:14px}
 #back-to-benchmark{margin-top:18px}
 .source-link{width:fit-content;display:block;margin-top:12px;font-size:12px}

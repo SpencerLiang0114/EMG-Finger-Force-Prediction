@@ -77,8 +77,9 @@ function route(scroll = true) {
     else link.removeAttribute("aria-current");
   });
   if (lastView !== activeView) pause();
-  byId("benchmark-results").hidden = key === "recording";
-  byId("wearable-comparison").hidden = key === "recording";
+  all("#benchmark-results, #model-comparison, #wearable-comparison").forEach(section => {
+    section.hidden = key === "recording";
+  });
   byId("back-to-benchmark").hidden = !key;
   if (activeView === "results") drawBenchmark();
   if (activeView === "replay" && profile) { drawForce(); updateFrame(); }

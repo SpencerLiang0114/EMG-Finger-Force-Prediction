@@ -36,6 +36,17 @@
     </figure>
   </div>
 
+  <section id="model-comparison" class="panel" aria-labelledby="model-comparison-title">
+    <h2 id="model-comparison-title">Within-person model comparison</h2>
+    <div class="table-scroll"><table>
+      <caption>Mean RMSE (% MVC) across {{ hybrid.trials }} held-out trials from {{ hybrid.participants }} participants. Lower is better.</caption>
+      <thead><tr><th scope="col">Model</th><th scope="col">Overall</th>{% for finger in fingers %}<th scope="col">{{ finger|title }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for label, overall, by_finger in paper.comparison %}
+        <tr><th scope="row">{{ label }}</th><td><strong>{{ '%.4f'|format(overall) }}</strong></td>{% for score in by_finger %}<td>{{ '%.2f'|format(score) }}</td>{% endfor %}</tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </section>
+
   <div class="results-grid trial-grid" id="benchmark-recording">
     <section class="panel finger-gains" aria-labelledby="gain-title">
       <h2 id="gain-title">Where did the hybrid help?</h2>
@@ -46,11 +57,7 @@
         {% endfor %}
       </ul>
       <p>The little finger gained the most and still had the highest error.</p>
-      <details open><summary>Exact scores and uncertainty</summary>
-        <div class="table-scroll"><table><caption>Mean RMSE (% MVC) across the held-out trials</caption>
-          <thead><tr><th scope="col">Finger</th><th scope="col">FIR</th><th scope="col">Ridge FIR</th><th scope="col">Transformer</th><th scope="col">Hybrid</th></tr></thead>
-          <tbody>{% for name, fir, ridge, transformer, blend in paper.fingers %}<tr><th scope="row">{{ name|title }}</th><td>{{ '%.2f'|format(fir) }}</td><td>{{ '%.2f'|format(ridge) }}</td><td>{{ '%.2f'|format(transformer) }}</td><td><strong>{{ '%.2f'|format(blend) }}</strong></td></tr>{% endfor %}</tbody>
-        </table></div>
+      <details open><summary>Paired scores and uncertainty</summary>
         <p>The hybrid lowered mean RMSE by {{ '%.3f'|format(-(hybrid.delta_points|float)) }} MVC points (paired 95% participant-bootstrap interval {{ '%.3f'|format(-(hybrid.ci95_high|float)) }}–{{ '%.3f'|format(-(hybrid.ci95_low|float)) }}). Each wearer contributed ten trials per finger.</p>
         <p>FIR reproduced the published 8.57% MVC. Of the four recurrent and convolutional alternatives, the causal CNN came closest to the hybrid at {{ '%.4f'|format(paper.cnn) }}% MVC on the same trials.</p>
         <a class="source-link" href="{{ url_for('study_scores', study='finger-hybrid') }}">Download paired scores</a>

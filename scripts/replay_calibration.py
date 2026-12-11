@@ -110,21 +110,28 @@ def replay(readings, seconds):
 def paper_results():
     # Pair methods by participant, session, trial and finger, independently of CSV row order.
     keys = list(product(range(1, 21), (1, 2), range(1, 6), FINGERS))
-    models = []
-    for filename, model in (("random_fir_folds.csv", None), ("within_subject_ridge.csv", "ridge"),
-                            ("within_subject_models.csv", "transformer"), ("within_subject_architectures.csv", "cnn")):
+    scores_by_model = defaultdict(dict)
+    for filename in ("random_fir_folds.csv", "within_subject_ridge.csv",
+                     "within_subject_models.csv", "within_subject_architectures.csv"):
         with (RESULTS / filename).open() as stream:
-            scores = {(int(r["subject"]), int(r["session"]), int(r["test_trial"]), r["finger"]): float(r["rmse_pct_mvc"])
-                      for r in csv.DictReader(stream) if model is None or r["model"] == model}
-        trial_scores = np.array([scores[key] for key in keys]).reshape(20, 10, len(FINGERS))
-        models.append(trial_scores.mean(axis=1))
-    fir, ridge, transformer, cnn = models
+            for row in csv.DictReader(stream):
+                key = (int(row["subject"]), int(row["session"]), int(row["test_trial"]), row["finger"])
+                scores_by_model[row.get("model", "fir")][key] = float(row["rmse_pct_mvc"])
+    models = {name: np.array([scores[k] for k in keys]).reshape(20, 10, len(FINGERS)).mean(axis=1)
+              for name, scores in scores_by_model.items()}
+    fir, ridge, transformer = models["fir"], models["ridge"], models["transformer"]
     reduction = (fir - transformer).mean(axis=1)
     draws = np.random.default_rng(17).choice(reduction, size=(20_000, len(reduction)))
     ci = np.percentile(draws.mean(axis=1), [2.5, 97.5])
     with (HYBRID / "paired.csv").open() as stream:
         hybrid = {r["finger"]: r for r in csv.DictReader(stream)
                   if (r["protocol"], r["reference"]) == ("leave_one_wearer_out", "transformer")}
+    labels = {"fir": "FIR", "ridge": "Ridge FIR", "transformer": "Transformer", "mamba": "Mamba",
+              "rnn": "RNN", "lstm": "LSTM", "cnn": "CNN", "cnn_lstm": "CNN–LSTM"}
+    comparison = [(label, models[name].mean(), models[name].mean(axis=0)) for name, label in labels.items()]
+    comparison.append(("FIR–Transformer hybrid", float(hybrid["all"]["hybrid_rmse"]),
+                       [float(hybrid[f]["hybrid_rmse"]) for f in FINGERS]))
+    comparison.sort(key=lambda row: row[1])
     with np.load(RESULTS / "within_subject_replay.npz") as data, np.load(HYBRID / "gates.npz") as gates:
         recording = {key: int(data[key]) for key in ("subject", "session", "trial")}
         table = gates["held_out_tables"][list(gates["held_out_subjects"]).index(recording["subject"])]
@@ -167,11 +174,10 @@ def paper_results():
     chart["rmse"] = {name: np.sqrt(np.mean((signals[name] - signals["measured"])**2, axis=0)).tolist()
                      for name in ("fir", "transformer", "hybrid")}
     gains = [-float(hybrid[f]["delta_points"]) for f in FINGERS]
-    return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), cnn=cnn.mean(), points=reduction.mean(),
+    return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), cnn=models["cnn"].mean(), points=reduction.mean(),
                 ridge_reduction=(ridge - transformer).mean(),
                 percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
-                fingers=list(zip(FINGERS, fir.mean(axis=0), ridge.mean(axis=0), transformer.mean(axis=0),
-                                 [float(hybrid[f]["hybrid_rmse"]) for f in FINGERS], strict=True)),
+                comparison=comparison,
                 hybrid=hybrid["all"], gains=gains, knots=knots, example_frame=example_frame,
                 trace=trace, recording=recording, chart=chart, chart_record=selected, chart_finger=chart_finger, best_mean=wearer_means[best])
 
