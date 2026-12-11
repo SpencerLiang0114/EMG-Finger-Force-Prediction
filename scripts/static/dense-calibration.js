@@ -33,23 +33,6 @@ function denseCalibrationReplay() {
       yaxis:{...axis,title:{text:"Force (% MVC)"}}
     }, plotConfig);
     transport.show();
-    const scores = boot.denseScores[prefix], tbody = byId("dense-table");
-    const best = {};
-    for (const b of [5,25]) best[b] = Math.min(scores["0"].frozen, ...Object.values(scores[b]));
-    tbody.replaceChildren();
-    for (const [key,label] of Object.entries({frozen:"Before calibration", ...labels})) {
-      const row = tbody.insertRow(), header = document.createElement("th");
-      header.scope="row"; header.textContent=label; row.append(header);
-      for (const b of [5,25]) {
-        const value = scores[key==="frozen"?"0":b][key];
-        const cell = row.insertCell();
-        if (value === best[b]) {
-          const strong = document.createElement("strong");
-          strong.textContent = value.toFixed(2);
-          cell.append(strong);
-        } else cell.textContent = value.toFixed(2);
-      }
-    }
     const effect = boot.denseEffects[prefix][budget][method.value];
     byId("dense-effect").textContent = "Calibration changed mean RMSE by " + signed(effect.delta,2) +
       " MVC points (95% interval " + signed(effect.low,2) + " to " + signed(effect.high,2) + "). " +

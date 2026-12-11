@@ -24,16 +24,65 @@
       {{ replay_controls('dense-plot', 'Measured force and dense hybrid predictions before and after calibration', 'dense-') }}
       <p class="trace-statistics" id="dense-error" aria-live="polite"></p>
     </div>
-    <h3>All 20 wearers</h3>
-    <table><caption>Mean five-finger RMSE (% MVC) on trials 2–5. Bold marks the lowest held-out mean for each budget.</caption>
-      <thead><tr><th scope="col">Method</th><th scope="col">5 seconds</th><th scope="col">25 seconds</th></tr></thead>
-      <tbody id="dense-table"></tbody>
-    </table>
     <p id="dense-effect"></p>
-    <details><summary>How the calibration method was chosen</summary>
-      <p>Each fold used 12 population-training wearers, four validation wearers and four held-out wearers. Validation chose the correction and its strength for each budget. The full update refits the directional ridge heads and the Transformer output layer. The grid and trial-rotation methods keep a learned fraction of each finger’s update. All methods use the same five-finger readings at 5 Hz.</p>
-    </details>
-    <a class="source-link" download href="{{ url_for('study_scores', study='dense-calibration') }}">Trial and finger scores (CSV)</a>
-    <a class="source-link" download href="{{ url_for('study_scores', study='dense-settings') }}">Calibration settings by fold (CSV)</a>
   </div>
+  <section class="calibration-studies" aria-labelledby="dense-study-heading">
+    <h2 id="dense-study-heading">Calibration across wearers</h2>
+    <div class="panel">
+      <div class="study-columns">
+        <article>
+          <h3>First-time wearers <small>256 electrodes</small></h3>
+          <table>
+            <caption>25-second calibration · Mean five-finger RMSE (% MVC)</caption>
+            <thead><tr><th scope="col">Calibration</th><th scope="col">Day 1</th><th scope="col">Day 2</th></tr></thead>
+            <tbody>
+              {% for budget, method, label in [('0', 'frozen', 'Before calibration'), ('25', 'selected', dense_methods.selected), ('25', 'rotated', dense_methods.rotated)] %}
+              <tr><th scope="row">{{ label }}</th>
+                {% for group in ('first_time_1', 'first_time_2') %}
+                {% set score = '%.2f'|format(dense_scores[group][budget][method]) %}
+                <td>{% if method == 'selected' %}<strong>{{ score }}</strong>{% else %}{{ score }}{% endif %}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </article>
+        <article>
+          {% set scores = dense_scores.returning_2 %}
+          {% set effect = dense_effects.returning_2['25'].selected %}
+          <h3>Returning wearers <small>256 electrodes</small></h3>
+          <div class="metric-flow"><div><span>Before calibration</span><strong>{{ '%.2f'|format(scores['0'].frozen) }}</strong></div><i aria-hidden="true">→</i><div><span>After a 25-second fit</span><strong>{{ '%.2f'|format(scores['25'].selected) }}</strong></div></div>
+          <p>Day-two mean five-finger RMSE (% MVC) across 20 wearers. The validation-selected method lowered error for {{ effect.improved }} of 20.</p>
+        </article>
+      </div>
+      <details>
+        <summary>5-second results and all methods</summary>
+        {% set groups = [('first_time_1', 'First-time · day 1'), ('first_time_2', 'First-time · day 2'), ('returning_2', 'Returning · day 2')] %}
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="dense-methods-caption">
+          <table>
+            <caption id="dense-methods-caption">Mean five-finger RMSE (% MVC) on trials 2–5</caption>
+            <colgroup span="1"></colgroup>{% for group, label in groups %}<colgroup span="2"></colgroup>{% endfor %}
+            <thead>
+              <tr><th scope="col" rowspan="2">Method</th>{% for group, label in groups %}<th scope="colgroup" colspan="2">{{ label }}</th>{% endfor %}</tr>
+              <tr>{% for group, label in groups %}<th scope="col">5 seconds</th><th scope="col">25 seconds</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+              {% for method, label in [('frozen', 'Before calibration')] + (dense_methods.items()|list) %}
+              <tr><th scope="row">{{ label }}</th>
+                {% for group, group_label in groups %}{% for budget in ('5', '25') %}
+                <td>{{ '%.2f'|format(dense_scores[group]['0' if method == 'frozen' else budget][method]) }}</td>
+                {% endfor %}{% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details><summary>How the calibration method was chosen</summary>
+        <p>Each fold used 12 population-training wearers, four validation wearers and four held-out wearers. Validation chose the correction and its strength for each budget. The full update refits the directional ridge heads and the Transformer output layer. The grid and trial-rotation methods keep a learned fraction of each finger’s update. All methods use the same five-finger readings at 5 Hz.</p>
+      </details>
+      <a class="source-link" download href="{{ url_for('study_scores', study='dense-calibration') }}">Trial and finger scores (CSV)</a>
+      <a class="source-link" download href="{{ url_for('study_scores', study='dense-settings') }}">Calibration settings by fold (CSV)</a>
+    </div>
+  </section>
 </section>
