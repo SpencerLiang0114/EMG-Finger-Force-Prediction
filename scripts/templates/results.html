@@ -7,34 +7,33 @@
   </nav>
 
   <section id="benchmark-results" aria-labelledby="benchmark-link"{% if error %} hidden{% endif %}>
-    {% set hybrid = paper.hybrid %}
     <div class="results-grid">
       <article class="result-summary">
-        <h2>FIR–Transformer hybrid</h2>
-        <p class="hybrid-score"><strong>{{ '%.4f'|format(hybrid.hybrid_rmse|float) }}</strong> <span>% MVC RMSE</span></p>
-        <p>Lowest mean error across {{ hybrid.trials }} held-out trials. Each decoder trained on four recordings from the same wearer and day, then predicted the fifth.</p>
+        <h2>Transformer + directional ridge</h2>
+        <p class="hybrid-score"><strong>{{ '%.4f'|format(paper.blend) }}</strong> <span>% MVC RMSE</span></p>
+        <p>The 50/50 blend ranked first across {{ paper.trials }} held-out trials. Each fold trained on four recordings from the same wearer and day, then predicted the fifth.</p>
         <dl class="result-scores">
-          <div><dt>Reproduced FIR</dt><dd>{{ '%.4f'|format(paper.fir) }} <small>%MVC</small></dd></div>
+          <div><dt>Directional ridge</dt><dd>{{ '%.4f'|format(paper.directional) }} <small>%MVC</small></dd></div>
           <div><dt>Causal Transformer</dt><dd>{{ '%.4f'|format(paper.transformer) }} <small>%MVC</small></dd></div>
         </dl>
-        <p class="benchmark-finding"><strong>{{ '%.2f'|format(-100 * hybrid.delta_points|float / paper.transformer) }}% lower mean error</strong> than the Transformer. The hybrid improved predictions for {{ hybrid.participants_improved }} of {{ hybrid.participants }} participants.</p>
+        <p class="benchmark-finding"><strong>{{ '%.2f'|format(100 * paper.reduction / paper.previous) }}% lower mean error</strong> than the earlier FIR–Transformer hybrid ({{ '%.4f'|format(paper.previous) }}% MVC). The blend improved on it for {{ paper.improved }} of {{ paper.participants }} participants.</p>
         <p class="metric-unit">RMSE is root mean squared error, expressed as a percentage of each finger’s maximum voluntary contraction.</p>
       </article>
       <figure class="monitor result-trace" id="benchmark-recording" tabindex="-1">
         <figcaption class="monitor-head">
-          <span class="monitor-kicker">Participant {{ paper.chart_record[0] }} · Day {{ paper.chart_record[1] }} · Held-out trial {{ paper.chart_record[2] }}</span>
-          <h2>Finger force replay</h2>
-          <label class="select-label"><span>Finger</span><select id="benchmark-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.chart_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
+          <span class="monitor-kicker">Participant {{ paper.recording.subject }} · Day {{ paper.recording.session }} · Held-out trial {{ paper.recording.trial }}</span>
+          <h2>Transformer + directional ridge replay</h2>
+          <label class="select-label"><span>Finger</span><select id="benchmark-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.example_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
         </figcaption>
         <div class="trace-legend benchmark-readouts" role="group" aria-label="Force at the playhead in percent MVC">
-          {% for key, label, style in [('measured','Measured','measured'), ('fir','FIR','before'), ('transformer','Transformer','signed'), ('hybrid','Hybrid','after')] %}
+          {% for key, label, style in [('measured','Measured','measured'), ('directional','Directional ridge','before'), ('transformer','Transformer','signed'), ('hybrid','50/50 blend','after')] %}
           <button type="button" data-benchmark-series="{{ key }}" aria-label="{{ label }} trace" aria-describedby="benchmark-value-{{ key }}" aria-pressed="true"><span><i class="line {{ style }}"></i>{{ label }}</span><strong id="benchmark-value-{{ key }}"></strong></button>
           {% endfor %}
         </div>
-        {{ replay_controls('benchmark-plot', 'Measured force and FIR, Transformer and hybrid predictions', 'benchmark-') }}
+        {{ replay_controls('benchmark-plot', 'Measured force, directional ridge, Transformer and 50/50 blend', 'benchmark-') }}
         <div class="trial-scores">
           <p id="benchmark-errors" aria-live="polite"></p>
-          <details><summary>Trial selection</summary><p>Participant {{ paper.chart_record[0] }} had the lowest average hybrid RMSE ({{ '%.4f'|format(paper.best_mean) }}% MVC). Of their traces where the hybrid beat both branches, this trial’s {{ paper.chart_finger }} finger had the lowest error.</p></details>
+          <details><summary>Trial selection</summary><p>Participant {{ paper.recording.subject }} had the lowest average hybrid RMSE ({{ '%.4f'|format(paper.best_mean) }}% MVC). Of their traces where the hybrid beat both branches, this trial’s {{ paper.example_finger }} finger had the lowest error.</p></details>
         </div>
       </figure>
     </div>
@@ -43,26 +42,27 @@
       <section id="model-comparison" aria-labelledby="model-comparison-title">
         <h2 id="model-comparison-title">Model rankings</h2>
         <div class="table-scroll"><table>
-          <caption>Mean RMSE (% MVC) across {{ hybrid.trials }} held-out trials from {{ hybrid.participants }} participants. Lower is better.</caption>
+          <caption>Mean RMSE (% MVC) across {{ paper.trials }} held-out trials from {{ paper.participants }} participants. Lower is better.</caption>
           <thead><tr><th scope="col">Model</th><th scope="col">Overall</th>{% for finger in fingers %}<th scope="col">{{ finger|title }}</th>{% endfor %}</tr></thead>
           <tbody>{% for label, overall, by_finger in paper.comparison %}
             <tr><th scope="row">{{ label }}</th><td><strong>{{ '%.4f'|format(overall) }}</strong></td>{% for score in by_finger %}<td>{{ '%.2f'|format(score) }}</td>{% endfor %}</tr>
           {% endfor %}</tbody>
         </table></div>
+        <p>Directional ridge blends average the two models’ force predictions equally. The diagonal SSM and selective SSD variants use electrode RMS in physical grid order, as does directional ridge. Mamba-2, multiscale convolution and the Transformer use PCA features.</p>
+        <a class="source-link" download href="{{ url_for('study_scores', study='within-person-mixers') }}">Download blend and branch scores (CSV)</a>
       </section>
       <section class="finger-gains" aria-labelledby="gain-title">
         <h2 id="gain-title">Error reduction by finger</h2>
-        <p>Mean RMSE reduction versus the Transformer, in MVC points.</p>
+        <p>50/50 blend versus the standalone Transformer, in MVC points.</p>
         <ul class="gain-bars">
           {% for finger in fingers %}{% set gain = paper.gains[loop.index0] %}
           <li><span>{{ finger|title }}</span><i aria-hidden="true"><b style="width:{{ 100 * gain / (paper.gains|max) }}%"></b></i><strong>{{ '%.2f'|format(gain) }}</strong></li>
           {% endfor %}
         </ul>
-        <p>The little finger gained the most and still had the highest error.</p>
+        <p>The middle finger gained the most. The little finger still had the highest error.</p>
         <details><summary>Paired scores and uncertainty</summary>
-          <p>The hybrid lowered mean RMSE by {{ '%.3f'|format(-(hybrid.delta_points|float)) }} MVC points (paired 95% participant-bootstrap interval {{ '%.3f'|format(-(hybrid.ci95_high|float)) }}–{{ '%.3f'|format(-(hybrid.ci95_low|float)) }}). Each wearer contributed ten trials per finger.</p>
-          <p>FIR reproduced the published 8.57% MVC. Of the four recurrent and convolutional alternatives, the causal CNN came closest to the hybrid at {{ '%.4f'|format(paper.cnn) }}% MVC on the same trials.</p>
-          <a class="source-link" download href="{{ url_for('study_scores', study='finger-hybrid') }}">Download paired scores</a>
+          <p>Compared with the earlier FIR–Transformer hybrid, the blend lowered mean RMSE by {{ '%.3f'|format(paper.reduction) }} MVC points (paired 95% participant-bootstrap interval {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }}). Each participant contributed ten trials per finger.</p>
+          <a class="source-link" download href="{{ url_for('study_scores', study='finger-hybrid') }}">Earlier FIR–Transformer comparisons (CSV)</a>
           <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Original FIR benchmark · Jiang et al., Table VII</a>
         </details>
       </section>
@@ -73,17 +73,17 @@
       <figure class="decoder-map" aria-labelledby="decoder-map-title">
         <div class="map-source">
           <div class="array-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-          <div><b>256 forearm electrodes</b><small>Four features per channel</small></div>
+          <div><b>256 forearm electrodes</b><small>Four forearm arrays</small></div>
           <span class="source-arrow" aria-hidden="true">→</span>
-          <div><b>410 ms of EMG</b><small>21 blocks × 200 PCA features</small></div>
+          <div><b>410 ms of EMG</b><small>21 consecutive 40-sample blocks</small></div>
         </div>
         <div class="map-fork" aria-hidden="true"></div>
         <div class="map-branches">
-          <div class="fir-branch"><b>Linear FIR</b><small>Fixed weights for each time lag</small></div>
-          <div class="transformer-branch"><b>Causal Transformer</b><small>Two layers of masked attention</small></div>
+          <div class="ridge-branch"><b>Directional ridge</b><small>3 RMS bands × 256 electrodes → 10 heads → 5 signed forces</small></div>
+          <div class="transformer-branch"><b>Causal Transformer</b><small>21 PCA tokens → 2 masked attention layers → 5 signed forces</small></div>
         </div>
         <div class="map-join" aria-hidden="true"></div>
-        <div class="map-gate"><b>Per-finger gate</b><span>Mix the two signed estimates</span></div>
+        <div class="map-gate"><b>50/50 average</b><span>(Directional ridge + Transformer) / 2 for each finger</span></div>
         <div class="map-outputs">
           {% for finger in fingers %}<div><svg data-output-trace="{{ loop.index0 }}" aria-hidden="true" preserveAspectRatio="none"><line/><polyline/></svg><span>{{ finger|title }}</span></div>{% endfor %}
         </div>

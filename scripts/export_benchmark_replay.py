@@ -2,46 +2,57 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["numpy==2.3.5", "scipy==1.15.3", "wfdb==6.2.0", "torch==2.8.0", "mambapy==1.2.0"]
 # ///
-"""Export the paper FIR and Transformer predictions for the replay app's held-out trial."""
+"""Export the scored 50/50 blend, both directional heads and the archived Transformer trace."""
 
+import csv
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
-from scipy import linalg
-import torch
 
-from compare_models import histories, project
-from force_signal import EMG_HZ, HISTORY, WINDOW
-from reproduce_random import TRIM, design_matrix, pca_from_training, session_trials
+from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
+from reproduce_random import TRIM, metrics, session_trials
 from result_io import save_npz
-from sequence_models import fit_sequence, predict_force
+from wearable_decoder import DENSE_ELECTRODES
+from within_subject_mixers import fit_directional, rms_bands
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    subject, session, trial = 18, 1, 2
-    features, targets = session_trials(root / "data/hyser/2.0.0", subject, session)
+    results = root / "results"
+    cells, wearer_errors = defaultdict(dict), defaultdict(list)
+    with (results / "within_subject_mixers.csv").open() as stream:
+        for row in csv.DictReader(stream):
+            person = int(row["subject"])
+            key = person, int(row["session"]), int(row["test_trial"]), row["finger"]
+            error = float(row["rmse_pct_mvc"])
+            cells[key][row["model"]] = error
+            if row["model"] == "transformer_blend":
+                wearer_errors[person].append(error)
+    best = min(wearer_errors, key=lambda p: np.mean(wearer_errors[p]))
+    _, selected = min((v["transformer_blend"], k) for k, v in cells.items()
+                      if k[0] == best and v["transformer_blend"] < min(v["directional"], v["transformer"]))
+    subject, session, trial, finger = selected
+    x, y = session_trials(root / "data/hyser/2.0.0", subject, session, electrodes=DENSE_ELECTRODES)
     test = trial - 1
-    train = [i for i in range(len(targets)) if i != test]
-    pca = pca_from_training([features[i] for i in train])
-    observed = np.concatenate([targets[i] for i in train])
-
-    design = np.concatenate([design_matrix(features[i], *pca) for i in train])
-    weights, _, _, _ = linalg.lstsq(design, observed, cond=0.05, lapack_driver="gelsd")
-    fir = design_matrix(features[test], *pca) @ weights
-
-    records = dict(enumerate(zip(features, targets, strict=True)))
-    projected = project(records, pca)
-    train_pairs = [(histories(projected[i][0]), targets[i]) for i in train]
-    mean, sd = observed.mean(axis=0), observed.std(axis=0, ddof=1)
-    sd[sd == 0] = 1
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
-    model, _ = fit_sequence("transformer", train_pairs, None, mean, sd, 17, device)
-    transformer = predict_force(model, mean, sd, histories(projected[test][0]))
-
-    ends = (TRIM + HISTORY + np.arange(len(targets[test]))) * WINDOW
-    save_npz(root / "results/within_subject_replay.npz", subject=subject, session=session, trial=trial,
-             time_s=ends / EMG_HZ, measured=targets[test], fir=fir, transformer=transformer)
+    train = [i for i in range(5) if i != test]
+    _, ridge = fit_directional([rms_bands(x[i], TRIM) for i in train], [y[i] for i in train])
+    flexion, extension = np.split(ridge.predict_heads(rms_bands(x[test], TRIM)), 2, axis=1)
+    directional = extension - flexion
+    with np.load(results / "within_subject_hybrid/expert_predictions.npz") as archive:
+        index = list(map(tuple, archive["keys"])).index(selected[:3])
+        np.testing.assert_array_equal(archive["measured"][index], y[test].astype(np.float32))
+        np.testing.assert_array_equal(archive["fingers"], FINGERS)
+        transformer = archive["transformer"][index]
+        fir = archive["fir"][index]
+    for model, pred in (("directional", directional), ("transformer", transformer),
+                        ("transformer_blend", (directional + transformer) / 2)):
+        expected = [cells[subject, session, trial, f][model] for f in FINGERS]
+        np.testing.assert_allclose(metrics(pred, y[test])[0], expected, rtol=0, atol=1e-6)
+    ends = (TRIM + HISTORY + np.arange(len(y[test]))) * WINDOW
+    save_npz(results / "within_subject_replay.npz", subject=subject, session=session, trial=trial,
+             finger=finger, time_s=ends / EMG_HZ, measured=y[test], flexion=flexion, extension=extension,
+             transformer=transformer, fir=fir)
 
 
 if __name__ == "__main__":

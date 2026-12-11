@@ -16,7 +16,7 @@
       </section>
       <section>
         <h2>Model</h2>
-        <p>The 256-electrode benchmark’s hybrid blends predictions from a linear FIR model and a causal Transformer, weighting the two by finger and predicted force magnitude. The 16-electrode replay uses the wearer’s measured fingertip forces to calibrate separate ridge estimates for flexion and extension.</p>
+        <p>The 256-electrode benchmark’s hybrid averages two signed estimates for each finger. Directional ridge predicts extension and flexion from electrode amplitudes. A causal Transformer follows patterns across the same 410 ms of EMG. The 16-electrode replay uses the wearer’s measured fingertip forces to calibrate separate ridge estimates for flexion and extension.</p>
       </section>
     </div>
     <figure class="overview-setup">
@@ -29,13 +29,13 @@
   <section class="overview-result" aria-labelledby="overview-result-title">
     <div>
       <h2 id="overview-result-title">Within-person benchmark</h2>
-      <p>The 256-electrode benchmark compares {{ paper.comparison|length }} models across {{ paper.hybrid.trials }} held-out trials. Errors are mean RMSE as a percentage of maximum voluntary contraction (MVC).</p>
+      <p>The 256-electrode benchmark compares {{ paper.comparison|length }} models across {{ paper.trials }} held-out trials. Errors are mean RMSE as a percentage of maximum voluntary contraction (MVC).</p>
     </div>
     <dl class="overview-scores">
-      <div><dt>Linear FIR</dt><dd>{{ '%.2f'|format(paper.fir) }}</dd></div>
+      <div><dt>Directional ridge</dt><dd>{{ '%.2f'|format(paper.directional) }}</dd></div>
       <div><dt>Transformer</dt><dd>{{ '%.2f'|format(paper.transformer) }}</dd></div>
-      <div><dt>Hybrid</dt><dd>{{ '%.2f'|format(paper.hybrid.hybrid_rmse|float) }}</dd></div>
+      <div><dt>50/50 blend</dt><dd>{{ '%.2f'|format(paper.blend) }}</dd></div>
     </dl>
   </section>
-  <div class="overview-actions"><a class="primary" href="#results/replay">Open calibrated replay <span aria-hidden="true">→</span></a></div>
+  <div class="overview-actions"><a class="primary" href="#results">Replay the best model <span aria-hidden="true">→</span></a></div>
 </section>

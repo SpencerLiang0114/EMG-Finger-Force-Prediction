@@ -1,5 +1,7 @@
 # A per-finger FIR–Transformer hybrid
 
+This study documents the earlier learned FIR–Transformer blend. The featured 256-electrode model now averages the Transformer with directional ridge and scored **6.6184% MVC RMSE** on the same 200 held-out trials. [Current model](within_subject_mixers.md)
+
 The hybrid achieved **7.0848% MVC RMSE** across 200 held-out HySER Random trials. Relative to the Transformer, error fell **4.34%** overall and the mean improved for each finger. The paired reduction was **0.322 MVC points** with a 95% participant-bootstrap interval of **0.238–0.412**. The little finger had the largest absolute reduction and remained the hardest to predict. [Paired comparisons](../results/within_subject_hybrid/paired.csv)
 
 | Mean held-out RMSE (%MVC) | Thumb | Index | Middle | Ring | Little | All |

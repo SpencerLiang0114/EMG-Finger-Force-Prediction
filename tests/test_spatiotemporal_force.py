@@ -4,10 +4,23 @@ import numpy as np
 import torch
 
 from spatiotemporal_force import GridForceRegressor, SpatialBlock, SpatialSelectiveRegressor, TemporalBlock
-from wearable_decoder import ELECTRODES, pool_histories
+from wearable_decoder import DENSE_ELECTRODES, ELECTRODES, pool_histories
 
 
 class GridBlockTests(unittest.TestCase):
+    def test_dense_patches_cover_every_electrode_in_physical_two_by_two_groups(self):
+        block = SpatialBlock(False, len(DENSE_ELECTRODES))
+        order = block.order.tolist()
+        self.assertEqual(sorted(order), list(range(256)))
+        for start in range(0, len(order), 4):
+            names = [DENSE_ELECTRODES[i].split("-") for i in order[start:start + 4]]
+            grids, rows, columns = zip(*names, strict=True)
+            self.assertEqual(len(set(grids)), 1)
+            r, c = min(map(int, rows)), min(map(int, columns))
+            self.assertEqual(list(zip(map(int, rows), map(int, columns))),
+                             [(r + 1, c + 1), (r + 1, c), (r, c + 1), (r, c)])
+        torch.testing.assert_close(block.order[block.restore], torch.arange(256))
+
     def test_closed_form_matches_causal_recurrence(self):
         layer = TemporalBlock(16, 21).double()
         with torch.no_grad():

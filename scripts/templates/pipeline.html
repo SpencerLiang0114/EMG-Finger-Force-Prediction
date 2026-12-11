@@ -80,8 +80,8 @@
         <li><b>Filter the EMG offline</b><small>HySER’s zero-phase filters retain 10–500 Hz and suppress 50 Hz mains harmonics through 400 Hz.</small></li>
         <li><b>Normalize and resample force</b><small>Scale by each finger’s flexion or extension MVC. Low-pass at 10 Hz (zero phase), then resample from 100 to 2,048 Hz with a polyphase filter.</small></li>
         <li><b>Summarize each 40-sample block</b><small>Per electrode, compute root mean square (RMS), waveform length, zero crossings and slope sign changes. Both counts use a 0.4 mV threshold.</small></li>
-        <li><b>Reduce 1,024 features to 200 components</b><small>Fit standardization and PCA on the four training trials. Apply the same transform to the held-out trial.</small></li>
-        <li><b>Stack 21 × 200 values</b><small>Trim 100 blocks from each end. Slide a 21-block history forward one block (19.53 ms) at a time within each trial.</small></li>
+        <li><b>Prepare the two inputs</b><small>The Transformer reads 200 train-fitted PCA components per block. Directional ridge keeps the 256 RMS values in physical electrode order.</small></li>
+        <li><b>Build 21-block histories</b><small>After trimming 100 blocks at each end, slide forward by one block (19.53 ms). Ridge pools each history into three time bands. The Transformer keeps all 21 tokens.</small></li>
       </ol>
     </figure>
     <section class="preprocessing-comparison" aria-labelledby="preprocessing-title">
@@ -112,16 +112,16 @@
   <article class="panel architecture-panel" data-stage="model" hidden>
     <section class="model-rationale" aria-labelledby="model-rationale-title">
       <div class="panel-head">
-        <h2 id="model-rationale-title">How I chose the hybrid</h2>
-        <span class="record-id">Mean RMSE (% MVC) · {{ paper.hybrid.trials }} held-out trials</span>
+        <h2 id="model-rationale-title">Within-person model comparison</h2>
+        <span class="record-id">Mean RMSE (% MVC) · {{ paper.trials }} held-out trials</span>
       </div>
       <ol class="model-roadmap" role="list">
         {% for name, score, reason in [
-          ('Linear FIR', paper.fir, 'Reproduce the published 410 ms baseline.'),
-          ('Ridge FIR', paper.ridge, 'Shrink 4,200 weights per finger with only four training trials.'),
-          ('Causal CNN', paper.cnn, 'Capture nonlinear patterns across neighboring EMG blocks.'),
-          ('Transformer', paper.transformer, 'Let each window determine which earlier blocks matter most.'),
-          ('Adaptive hybrid', paper.hybrid.hybrid_rmse, 'FIR beat the Transformer on 280 of 1,000 trial–finger pairs. A 50/50 mix raised thumb error.')
+          ('Linear FIR', paper.fir, 'The published linear baseline uses 21 weighted time lags.'),
+          ('Transformer', paper.transformer, 'Masked attention combines the 21 blocks of EMG.'),
+          ('FIR–Transformer', paper.previous, 'The earlier hybrid learned how much FIR to use for each finger and force magnitude.'),
+          ('Directional ridge', paper.directional, 'Ten ridge outputs estimate extension and flexion separately.'),
+          ('Transformer + directional ridge', paper.blend, 'Average both signed predictions with equal weights.')
         ] %}
         <li>
           <span class="roadmap-step">Step {{ loop.index }}</span>
@@ -131,69 +131,46 @@
         </li>
         {% endfor %}
       </ol>
-      <figure class="hybrid-flow" aria-label="FIR and Transformer estimates feed a per-finger gate. The two predicted magnitudes determine the mix for each signed force.">
-        <div class="hybrid-inputs"><span>FIR</span><span>Transformer</span></div>
+      <figure class="hybrid-flow" aria-label="Directional ridge and Transformer predict signed forces. Their arithmetic mean gives the five outputs.">
+        <div class="hybrid-inputs"><span>Directional ridge</span><span>Transformer</span></div>
         <svg viewBox="0 0 48 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12 H17 Q22 12 22 17 V37 Q22 42 17 42 H0 M22 27 H46 M40 23 L46 27 L40 31"/></svg>
-        <div class="hybrid-gate"><b>Per-finger gate</b><small>Mix by predicted magnitude</small></div>
+        <div class="hybrid-gate"><b>50/50 blend</b><small>Average signed forces</small></div>
         <span class="hybrid-arrow" aria-hidden="true">→</span>
         <b>5 signed forces</b>
       </figure>
     </section>
     <div class="panel-head"><h2>Inside one hybrid prediction</h2><span class="record-id">Participant {{ paper.recording.subject }} · Day {{ paper.recording.session }} · Trial {{ paper.recording.trial }}</span></div>
-    <div class="gate-controls">
-      <label for="gate-finger">Finger<select id="gate-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.example_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
-      <label for="gate-frame">Time in recording<input type="range" id="gate-frame" min="0" max="{{ paper.trace.time|length - 1 }}" value="{{ paper.example_frame }}"><output for="gate-frame" id="gate-time"></output></label>
+    <div class="blend-controls">
+      <label for="blend-finger">Finger<select id="blend-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == paper.example_finger %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select></label>
+      <label for="blend-frame">Time in recording<input type="range" id="blend-frame" min="0" max="{{ paper.trace.time|length - 1 }}" value="{{ paper.example_frame }}"><output for="blend-frame" id="blend-time"></output></label>
     </div>
-    <div class="gate-lab">
-      <figure class="gate-lookup">
-        <figcaption>Find the FIR share</figcaption>
-        <svg viewBox="0 0 360 208" role="img" aria-labelledby="lookup-title lookup-desc">
-          <title id="lookup-title">FIR share by predicted force magnitude</title>
-          <desc id="lookup-desc">Each finger has nine learned weights. The ring marks the two current magnitudes. Values between the grid points use bilinear interpolation.</desc>
-          <text x="43" y="16">FIR magnitude (% MVC)</text>
-          <svg x="48" y="48" width="272" height="110" overflow="visible">
-            {% for knot in paper.knots %}{% set pos = 100 * knot / paper.knots[-1] %}
-            <line x1="{{ pos }}%" x2="{{ pos }}%" y1="0%" y2="100%" />
-            <line x1="0%" x2="100%" y1="{{ 100-pos }}%" y2="{{ 100-pos }}%" />
-            <text x="{{ pos }}%" y="100%" dy="20" text-anchor="middle">{{ knot }}</text>
-            <text x="0%" dx="-14" y="{{ 100-pos }}%" dy="4" text-anchor="end">{{ knot }}</text>
-            {% endfor %}
-            <line class="lookup-guide" id="gate-horizontal" x1="0%"/>
-            <line class="lookup-guide" id="gate-vertical" y1="100%"/>
-            {% for row in paper.knots %}{% set r = loop.index0 %}
-              {% for col in paper.knots %}
-              <circle class="lookup-knot" cx="{{ 100 * col / paper.knots[-1] }}%" cy="{{ 100 - 100 * row / paper.knots[-1] }}%" r="3"/>
-              <text class="knot-share" data-row="{{ r }}" data-col="{{ loop.index0 }}" x="{{ 100 * col / paper.knots[-1] }}%" y="{{ 100 - 100 * row / paper.knots[-1] }}%" dy="-9" text-anchor="middle"></text>
-              {% endfor %}
-            {% endfor %}
-            <circle id="gate-position" data-limit="{{ paper.knots[-1] }}" r="6" />
-          </svg>
-          <text x="184" y="202" text-anchor="middle">Transformer magnitude (% MVC)</text>
-        </svg>
-        <p>The ring locates the two predicted magnitudes. The gate interpolates between the surrounding weights and uses the edge weight beyond {{ paper.knots[-1] }}% MVC.</p>
-      </figure>
-      <figure class="gate-mix">
-        <figcaption>Blend the signed forces</figcaption>
-        <p>Hybrid force = <var>w</var> × FIR + (1 − <var>w</var>) × Transformer, where <var>w</var> is the FIR share.</p>
+    <div class="blend-lab">
+      <figure><figcaption>Directional ridge</figcaption>
+        <p>Subtract the estimated flexion magnitude from extension. Positive force means extension.</p>
         <dl class="branch-readings">
-          <div><dt>FIR</dt><dd id="gate-fir"></dd></div>
-          <div><dt>Transformer</dt><dd id="gate-transformer"></dd></div>
+          <div><dt>Extension</dt><dd id="blend-extension"></dd></div>
+          <div><dt>Flexion</dt><dd id="blend-flexion"></dd></div>
         </dl>
-        <div class="mix-bar" aria-hidden="true"><i id="gate-fraction"></i></div>
-        <div class="mix-labels"><span id="gate-fir-percent"></span><span id="gate-transformer-percent"></span></div>
+        <div class="mix-result"><div><span>Signed ridge force</span><strong id="blend-directional"></strong></div></div>
+      </figure>
+      <figure><figcaption>Blend the signed forces</figcaption>
+        <p>Each branch contributes half its force estimate, in % MVC.</p>
+        <dl class="branch-readings">
+          <div><dt>½ × directional ridge</dt><dd id="blend-half-ridge"></dd></div>
+          <div><dt>½ × Transformer</dt><dd id="blend-half-transformer"></dd></div>
+        </dl>
         <div class="mix-result">
-          <div><span>Hybrid prediction</span><strong id="gate-hybrid"></strong></div>
-          <div><span>Measured force</span><b id="gate-measured"></b></div>
+          <div><span>50/50 prediction</span><strong id="blend-hybrid"></strong></div>
+          <div><span>Measured force</span><b id="blend-measured"></b></div>
         </div>
-        <p>Force in % MVC. Negative values indicate flexion, positive values extension.</p>
       </figure>
     </div>
-    <details open><summary>Inside the FIR and Transformer branches</summary><div class="model-figures">
+    <details open><summary>Inside the directional ridge and Transformer branches</summary><div class="model-figures">
       <figure>
-        <h3>Linear FIR</h3>
-        <img src="{{ url_for('static', filename='linear-fir.svg') }}" width="384" height="438"
-             alt="Each of 21 EMG blocks multiplies its own 200-by-5 weight matrix. Summing the contributions gives five finger forces with zero intercept.">
-        <figcaption>The paper’s finite impulse response model learns a fixed weight for each feature, lag and finger. Its 21 lag matrices form one 4,200 × 5 linear map.</figcaption>
+        <h3>Directional ridge</h3>
+        <img src="{{ url_for('static', filename='directional-ridge.svg') }}" width="384" height="480"
+             alt="Pool 256 electrode amplitudes across three time bands into 768 features. Ten linear heads estimate nonnegative flexion and extension. Subtract flexion from extension to predict five signed forces.">
+        <figcaption>Each head uses all electrodes. Its squared-weight penalty is four times larger on electrodes over the opposing muscle group.</figcaption>
       </figure>
       <figure>
         <h3>Causal Transformer</h3>
@@ -208,9 +185,9 @@
   <article class="stage-panel" data-stage="design" hidden>
     <div class="stage-copy"><h2>Which recordings trained the hybrid?</h2>
       <h3>The branches learn one wearer</h3>
-      <p>Four same-day trials fit scaling, PCA, FIR and Transformer weights. Adjacent histories share 20 of 21 blocks, so a whole recording stays together.</p>
-      <h3>The gate learns from other wearers</h3>
-      <p>Each of the other 19 people supplied branch predictions on trials their branches had never seen. Their measured forces taught the gate how much to trust each branch.</p>
+      <p>Four same-day trials supply the ridge heads, feature scaling, PCA and Transformer weights. Adjacent histories share 20 of 21 blocks, so a whole recording stays together.</p>
+      <h3>Choose the ridge penalty within training</h3>
+      <p>Each training trial takes a turn as validation for ridge. Refit with the selected penalty on all four. The Transformer uses its final epoch-15 weights, and the blend gives each branch a fixed half share.</p>
       <p>Rotating the held-out trial across 20 people and two days produced 200 trials, with 1,060 scored timestamps each.</p>
       <a class="text-link" href="#pipeline/wearable">See the wearable decoder <span aria-hidden="true">→</span></a>
     </div>
@@ -221,8 +198,8 @@
         <span class="lane-arrow" aria-hidden="true">→</span><strong>Fit both branches</strong>
       </div>
       <div class="split-lane">
-        <div><b>19 other wearers</b><small>Held-out estimates + measured force</small></div>
-        <span class="lane-arrow" aria-hidden="true">→</span><strong>Fit the gate</strong>
+        <div><b>Inside the four training trials</b><small>Fit on three, validate on one, rotate four times</small></div>
+        <span class="lane-arrow" aria-hidden="true">→</span><strong>Select ridge penalty</strong>
       </div>
       <div class="split-inference"><b>Trial {{ paper.recording.trial }} EMG</b><span aria-hidden="true">→</span><b>Frozen hybrid</b><span aria-hidden="true">→</span><b>Five forces</b></div>
       <p>The withheld trial’s force sensors supply the reference for scoring.</p>

@@ -18,7 +18,7 @@ def export_pages(output, app, html):
 
     routes = ["plotly.min.js", "recording/emg.f32", "recording/day2/emg.f32", "benchmark.csv"]
     routes += [f"studies/{study}.csv" for study in
-               ("new-wearers", "returning-wearers", "wearable-models", "finger-hybrid", "replay-calibration",
+               ("new-wearers", "returning-wearers", "wearable-models", "within-person-mixers", "finger-hybrid", "replay-calibration",
                 "update-weights", "fitted-alphas")]
     client = app.test_client()
     for route in routes:

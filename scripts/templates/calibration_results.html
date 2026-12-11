@@ -35,7 +35,7 @@
       <article>
         {% set full = transfer[25, 'frozen', 'branch_affine'] %}
         <h3>Returning wearers <small>256 electrodes</small></h3>
-        <div class="metric-flow"><div><span>Frozen day-one hybrid</span><strong>{{ '%.2f'|format(full.reference_rmse|float) }}</strong></div><i aria-hidden="true">→</i><div><span>After a 25-second fit</span><strong>{{ '%.2f'|format(full.candidate_rmse|float) }}</strong></div></div>
+        <div class="metric-flow"><div><span>Frozen day-one FIR–Transformer</span><strong>{{ '%.2f'|format(full.reference_rmse|float) }}</strong></div><i aria-hidden="true">→</i><div><span>After a 25-second fit</span><strong>{{ '%.2f'|format(full.candidate_rmse|float) }}</strong></div></div>
         <p>The day-two transfer study evaluated {{ full.participants }} wearers. Trial 1 set a gain for each branch and an offset per finger. Scores are mean RMSE (% MVC) on trials 2–5. All five finger means fell and <strong>{{ full.participants_improved }} of {{ full.participants }} people improved</strong>.</p>
         <details><summary>Calibration duration and uncertainty</summary>
         <table><caption>Day-two RMSE (% MVC)</caption>

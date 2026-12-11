@@ -14,13 +14,6 @@ from reproduce_random import TRIM, pca_from_training
 KNOTS = (0., 10., 30.)  # Absolute predicted force in %MVC on each expert's axis.
 
 
-def _histories(features, pca, trim):
-    from compare_models import histories
-
-    mean, sd, axes = pca
-    return histories(((features - mean) / sd) @ axes, trim=trim)
-
-
 @dataclass
 class FIRTransformer:
     pca: tuple
@@ -30,13 +23,13 @@ class FIRTransformer:
     @classmethod
     def fit(cls, trials, *, device="cpu", seed=17):
         """Fit both branches on (full trial EMG features, benchmark-aligned %MVC targets) pairs."""
-        from compare_models import fit_linear
+        from compare_models import fit_linear, pca_histories
         from sequence_models import fit_sequence, predict_force
 
         trials = list(trials)
         mean, sd, axes = pca_from_training([features for features, _ in trials])
         pca = (mean, sd, np.ascontiguousarray(axes))
-        train = [(_histories(features, pca, TRIM), y) for features, y in trials]
+        train = [(pca_histories(features, pca, TRIM), y) for features, y in trials]
         observed = np.concatenate([y for _, y in train])
         target_mean, target_sd = observed.mean(axis=0), observed.std(axis=0, ddof=1)
         target_sd[target_sd == 0] = 1
@@ -46,7 +39,9 @@ class FIRTransformer:
 
     def predict_experts(self, features):
         """Predict from 21 or more consecutive EMG feature blocks of one trial."""
-        x = _histories(features, self.pca, trim=0)
+        from compare_models import pca_histories
+
+        x = pca_histories(features, self.pca, trim=0)
         return self.fir(x), self.transformer(x)
 
     def predict(self, features, table):

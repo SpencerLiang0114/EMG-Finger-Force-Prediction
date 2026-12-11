@@ -6,7 +6,7 @@ In a separate 256-electrode study, a 25-second recalibration lowered day-two RMS
 
 ![Compared with the 0.25 grid, continuous α with trial rotation raises day-one mean RMSE and lowers day-two RMSE at both budgets. The right panel shows the separate six-wearer transfer study.](../results/calibration_hybrid/calibration_results.png)
 
-## Returning wearers with the committed hybrid
+## Returning wearers with the earlier FIR–Transformer hybrid
 
 For each participant, fit the original FIR and causal Transformer on all five day-one trials. Freeze both branches and the previously published gate trained on participants 01–14. On day two, the wearer supplies either 25 readings over five seconds or 125 readings over 25 seconds from trial 1. Trials 2–5 supply the scores. Participants 01–14 select each ridge penalty. Participants 15–20 provide the final 24 test trials. This measures overnight transfer with the original offline-preprocessed 256-electrode signals. [Original hybrid](finger_hybrid.md) · [Transfer experiment](../scripts/evaluate_hybrid_day_transfer.py)
 

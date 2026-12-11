@@ -1,6 +1,6 @@
 # Predicting fingertip force from forearm EMG
 
-The web replay starts with a 16-electrode decoder trained on other wearers. Trial 1 supplies the readings used to personalize finger gains and, when enough movement is observed, the electrode weights for each direction. The demo scores trial 5 on either recording day. A separate 256-electrode experiment compares models trained on four same-day trials from the wearer being tested. [Run the app](../README.md#run-locally) · [Replay calibration](directional_calibration.md#web-replay) · [Within-person benchmark](finger_hybrid.md)
+The featured model averages a causal Transformer and directional ridge to predict five signed finger forces from 256 forearm electrodes. On four-train, one-test same-day trial splits it scored **6.6184% MVC RMSE**. The separate 16-electrode replay studies calibration for a new wearer. [Run the app](../README.md#run-locally) · [Within-person scores](within_subject_mixers.md) · [Wearable calibration](directional_calibration.md#web-replay)
 
 ## Data collection
 
@@ -29,13 +29,13 @@ Each training fold supplies its own feature means, standard deviations and 200 p
 
 ### Model architectures
 
-Both models read 21 blocks of 200 PCA features and predict five signed fingertip forces in %MVC.
+The two branches read the same 410 ms EMG history. Each produces five signed estimates in % MVC. For every finger and timestamp, the final force is **(Transformer + directional ridge) / 2**.
 
-#### Linear FIR
+#### Directional ridge
 
-![Each lag contributes its 200 PCA features multiplied by a learned 200 × 5 weight matrix. Summing across all 21 lags gives five forces.](../scripts/static/linear-fir.svg)
+![Three electrode RMS bands feed ten directional ridge heads. After clipping both magnitudes at zero, extension minus flexion gives each finger’s signed force.](../scripts/static/directional-ridge.svg)
 
-The 21 lag matrices form a single 4,200 × 5 linear map with zero intercept. [Published architecture, Eq. 1](https://doi.org/10.1109/TNSRE.2021.3082551) · [FIR implementation](../scripts/reproduce_random.py)
+Pool the 21 RMS blocks into the oldest 12, middle 6 and newest 3, retaining the physical electrode order. Standardize the resulting 768 features using the training trials. Fit a linear head with an intercept for each finger and direction. Flexor-site coefficients incur four times the usual squared-weight penalty in the extension heads, and extensor sites incur the corresponding penalty in the flexion heads. Clip both outputs at zero and subtract flexion from extension. [Fit and prediction code](../scripts/within_subject_mixers.py)
 
 #### Causal Transformer
 
@@ -46,17 +46,18 @@ The model projects each 200-component token to width 64 and adds a learned posit
 ### Model training and evaluation
 
 1. **Split by complete trial.** Adjacent histories share 20 of 21 blocks (800 of 840 EMG samples). A random window split could place nearly identical histories in training and test. For each participant and day, train on four Random trials and hold out the fifth. Rotate across trials for 200 test folds.
-2. **Fit the original and refined models.** Fit the FIR by least squares, discarding singular values below 5% of the largest to limit noise amplification. Initialize the Transformer afresh in each fold with seed 17. Standardize force targets on the training trials and minimize mean squared error with AdamW for 15 fixed epochs (learning rate 0.001, weight decay 0.01, batch size 128). Use the final checkpoint.
-3. **Score identical timestamps.** Trim 100 blocks at each end for filter transients and construct complete histories within the retained segment. Each fold contains 4,240 training histories and 1,060 test timestamps. Compute RMSE by trial and finger, average ten trials per participant–finger cell, then average the 100 cells. The FIR reproduces all 100 published cells at their printed precision. [FIR protocol and results](reproduction.md) · [Neural fold runner](../scripts/within_subject_models.py)
+2. **Fit the branches.** Within the four training trials, hold out each trial once to choose the ridge penalty by mean trial–finger RMSE, then refit on all four. Fit the Transformer’s PCA and target scaling on the training trials, initialize at seed 17 and train for 15 epochs. The branch weights in the final average are fixed at ½.
+3. **Score identical timestamps.** Trim 100 blocks from both ends and construct complete histories within the retained segment. Each fold has 4,240 training histories and 1,060 test timestamps. Compute RMSE per trial and finger, then average over the 1,000 scores. [Benchmark and reproduction](within_subject_mixers.md)
 
-| Model | Mean RMSE (%MVC) | Participants with lower mean RMSE than FIR |
-| --- | ---: | ---: |
-| Reproduced FIR | 8.5745 | Reference |
-| Ridge FIR | 8.1819 | 19/20 |
-| Mamba | 9.0993 | 3/20 |
-| Causal Transformer | **7.4065** | **20/20** |
+| Model | Mean RMSE (% MVC) |
+| --- | ---: |
+| **Transformer + directional ridge** | **6.6184** |
+| Directional ridge | 6.8569 |
+| Earlier FIR–Transformer hybrid | 7.0848 |
+| Causal Transformer | 7.4065 |
+| Reproduced FIR | 8.5745 |
 
-With 4,240 overlapping training histories and 4,200 predictors, regularization is a serious alternative explanation for a gain over FIR. The published singular-value cutoff retained a median of 159 directions across folds. In each outer fold, four inner trial splits chose the ridge penalty. The Transformer still beat tuned ridge by **0.7754 MVC points** (paired participant-bootstrap 95% interval **0.55–1.05**) and beat the paper FIR by **1.1680 points** (**0.94–1.43**). Both comparisons favored the Transformer for all 20 participant means. The comparison tests the whole architecture. Isolating attention’s contribution would require a matched model with attention removed. [Paired estimates and per-finger results](reproduction.md#within-subject-neural-comparison) · [Fold ranks](../results/random_fir_folds.csv) · [Nested ridge fit](../scripts/within_subject_ridge.py)
+The winning blend reduced error by 0.4664 MVC points versus the earlier hybrid (paired 95% participant-bootstrap interval 0.339–0.590). Eighteen of 20 participants improved. The original FIR uses a zero-intercept map over 21 lags of 200 PCA features. Its reproduction and the earlier learned gate remain useful comparators. [Original FIR](reproduction.md) · [Earlier hybrid](finger_hybrid.md) · [Trial and finger scores](../results/within_subject_mixers.csv)
 
 ## Experiment B · Cross-subject generalization and calibration
 

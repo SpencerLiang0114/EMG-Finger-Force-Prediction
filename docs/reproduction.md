@@ -1,5 +1,7 @@
 # Reproducing the HySER Random-task FIR benchmark
 
+The paper FIR reproduction below provides the baseline for the current **Transformer + directional ridge** model, which scored **6.6184% MVC RMSE** on these 200 within-person folds. [Fit the winning model and regenerate its replay](within_subject_mixers.md#reproduce)
+
 Jiang et al. report a mean finger-force prediction error of **8.57% MVC** for the Random task in Table VII. Each fold predicts a new 25 s trial from the same participant and recording session. The reference implementation is the authors' MATLAB toolbox at commit `ec26459026bef12246dfb1658d05298ee5442457`. [Paper, Table VII](https://doi.org/10.1109/TNSRE.2021.3082551) · [Authors' Random-task script](https://github.com/Open-EXG/Toolbox-Hyser/blob/ec26459026bef12246dfb1658d05298ee5442457/main_random.m)
 
 ## Results
@@ -73,7 +75,6 @@ uv run --python 3.12 scripts/within_subject_ridge.py
 bash scripts/download_hyser.sh --paper
 uv run --python 3.12 scripts/reproduce_random.py --output results/random_fir_folds.csv
 uv run --python 3.12 scripts/within_subject_models.py --output results/within_subject_models.csv
-uv run --python 3.12 scripts/export_benchmark_replay.py
 ```
 
 ## Data

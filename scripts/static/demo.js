@@ -94,14 +94,14 @@ const benchmarkButtons = all("[data-benchmark-series]");
 const benchmarkReplay = createReplay(benchmarkPlot.closest(".monitor"), benchmarkMargin, () => boot.paperTrace.time, frame => {
   const finger = Number(benchmarkFinger.value);
   benchmarkButtons.forEach(button => {
-    const value = boot.resultChart[button.dataset.benchmarkSeries][finger][frame];
+    const value = boot.paperTrace[button.dataset.benchmarkSeries][finger][frame];
     button.querySelector("strong").textContent = button.getAttribute("aria-pressed") === "true" ? signed(value) : "—";
   });
 });
 function drawBenchmark() {
   const index = Number(benchmarkFinger.value);
   const name = titleCase(boot.fingers[index]);
-  const trace = boot.resultChart;
+  const trace = boot.paperTrace;
   const series = benchmarkButtons.map((button, i) => ({
     x: boot.paperTrace.time, y: trace[button.dataset.benchmarkSeries][index], name: button.querySelector("span").textContent.trim(),
     type: "scatter", mode: "lines", visible: button.getAttribute("aria-pressed") === "true",
@@ -119,8 +119,8 @@ function drawBenchmark() {
   const visibleNames = series.filter(s => s.visible).map(s => s.name);
   benchmarkPlot.setAttribute("aria-label", name + " force (%MVC). " +
     (visibleNames.length ? "Showing " + visibleNames.join(", ") + "." : "All traces hidden."));
-  byId("benchmark-errors").textContent = name + " trial RMSE (% MVC) · FIR " + trace.rmse.fir[index].toFixed(2) +
-    " · Transformer " + trace.rmse.transformer[index].toFixed(2) + " · Hybrid " + trace.rmse.hybrid[index].toFixed(2);
+  byId("benchmark-errors").textContent = name + " trial RMSE (% MVC) · Directional ridge " + trace.rmse.directional[index].toFixed(2) +
+    " · Transformer " + trace.rmse.transformer[index].toFixed(2) + " · 50/50 blend " + trace.rmse.hybrid[index].toFixed(2);
   benchmarkReplay.show();
 }
 benchmarkFinger.onchange = drawBenchmark;
@@ -141,49 +141,24 @@ all("[data-output-trace]").forEach(svg => {
   svg.querySelector("polyline").setAttribute("points", values.map((v, i) => i + "," + -v).join(" "));
 });
 
-const gateFinger = byId("gate-finger");
-const gateFrame = byId("gate-frame");
-const gatePosition = byId("gate-position");
-function showGatePrediction() {
+const blendFinger = byId("blend-finger");
+const blendFrame = byId("blend-frame");
+function showBlendPrediction() {
   const trace = boot.paperTrace;
-  const f = Number(gateFinger.value);
-  const t = Number(gateFrame.value);
-  const share = trace.fir_share[f][t];
+  const f = Number(blendFinger.value);
+  const t = Number(blendFrame.value);
   const time = trace.time[t].toFixed(2) + " s";
-  byId("gate-time").textContent = time;
-  gateFrame.setAttribute("aria-valuetext", time);
-  for (const name of ["fir", "transformer", "hybrid", "measured"]) {
-    byId("gate-" + name).textContent = signed(trace[name][f][t], 2);
+  byId("blend-time").textContent = time;
+  blendFrame.setAttribute("aria-valuetext", time);
+  for (const name of ["flexion", "extension", "directional", "hybrid", "measured"]) {
+    byId("blend-" + name).textContent = signed(trace[name][f][t], 2);
   }
-  const percent = Math.round(share * 100);
-  byId("gate-fraction").style.width = (100 * share) + "%";
-  byId("gate-fir-percent").textContent = percent + "% FIR";
-  byId("gate-transformer-percent").textContent = (100 - percent) + "% Transformer";
-  const limit = Number(gatePosition.dataset.limit);
-  const position = force => 100 * Math.min(Math.abs(force), limit) / limit;
-  const x = position(trace.transformer[f][t]) + "%";
-  const y = (100 - position(trace.fir[f][t])) + "%";
-  gatePosition.setAttribute("cx", x);
-  gatePosition.setAttribute("cy", y);
-  const horizontal = byId("gate-horizontal");
-  horizontal.setAttribute("x2", x);
-  horizontal.setAttribute("y1", y);
-  horizontal.setAttribute("y2", y);
-  const vertical = byId("gate-vertical");
-  vertical.setAttribute("x1", x);
-  vertical.setAttribute("x2", x);
-  vertical.setAttribute("y2", y);
+  byId("blend-half-ridge").textContent = signed(trace.directional[f][t] / 2, 2);
+  byId("blend-half-transformer").textContent = signed(trace.transformer[f][t] / 2, 2);
 }
-function showGateTable() {
-  const table = boot.paperTrace.gate_tables[Number(gateFinger.value)];
-  all(".knot-share").forEach(label => {
-    label.textContent = Math.round(100 * table[label.dataset.row][label.dataset.col]) + "%";
-  });
-  showGatePrediction();
-}
-gateFinger.onchange = showGateTable;
-gateFrame.oninput = showGatePrediction;
-showGateTable();
+blendFinger.onchange = showBlendPrediction;
+blendFrame.oninput = showBlendPrediction;
+showBlendPrediction();
 
 function createReplay(monitor, margin, getTimes, onFrame, initialFrame = 0) {
   const play = monitor.querySelector(".transport button");

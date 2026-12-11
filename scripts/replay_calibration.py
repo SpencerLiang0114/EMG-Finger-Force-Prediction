@@ -16,7 +16,6 @@ from flask import Flask, Response, abort, render_template, request, send_from_di
 import numpy as np
 import plotly
 
-from finger_hybrid import fir_fraction, predict_hybrid
 from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
 from replay_model import DIRECTIONAL, RESULTS, adjusted_predictions, example, replay
 
@@ -24,6 +23,9 @@ from replay_model import DIRECTIONAL, RESULTS, adjusted_predictions, example, re
 HYBRID = RESULTS / "within_subject_hybrid"
 CALIBRATION = RESULTS / "calibration_hybrid"
 SPATIOTEMPORAL = RESULTS / "spatiotemporal_force"
+MIXER_LABELS = {"mamba2": "Mamba-2", "multiscale_conv": "Multiscale convolution",
+                "temporal": "Diagonal SSM", "spatiotemporal": "Spatial + diagonal SSM",
+                "selective_ssd": "Selective SSD", "spatial_selective_ssd": "Spatial + selective SSD"}
 app = Flask(__name__)
 
 
@@ -33,76 +35,49 @@ def paper_results():
     keys = list(product(range(1, 21), (1, 2), range(1, 6), FINGERS))
     scores_by_model = defaultdict(dict)
     for filename in ("random_fir_folds.csv", "within_subject_ridge.csv",
-                     "within_subject_models.csv", "within_subject_architectures.csv"):
+                     "within_subject_models.csv", "within_subject_architectures.csv", "within_subject_mixers.csv"):
         with (RESULTS / filename).open() as stream:
             for row in csv.DictReader(stream):
+                if filename == "within_subject_mixers.csv" and row["model"] == "transformer":
+                    continue  # The mixer study reuses the existing Transformer's predictions.
                 key = (int(row["subject"]), int(row["session"]), int(row["test_trial"]), row["finger"])
                 scores_by_model[row.get("model", "fir")][key] = float(row["rmse_pct_mvc"])
-    models = {name: np.array([scores[k] for k in keys]).reshape(20, 10, len(FINGERS)).mean(axis=1)
-              for name, scores in scores_by_model.items()}
-    fir, ridge, transformer = models["fir"], models["ridge"], models["transformer"]
-    reduction = (fir - transformer).mean(axis=1)
-    draws = np.random.default_rng(17).choice(reduction, size=(20_000, len(reduction)))
-    ci = np.percentile(draws.mean(axis=1), [2.5, 97.5])
-    with (HYBRID / "paired.csv").open() as stream:
-        hybrid = {r["finger"]: r for r in csv.DictReader(stream)
-                  if (r["protocol"], r["reference"]) == ("leave_one_wearer_out", "transformer")}
-    labels = {"fir": "FIR", "ridge": "Ridge FIR", "transformer": "Transformer", "mamba": "Mamba",
-              "rnn": "RNN", "lstm": "LSTM", "cnn": "CNN", "cnn_lstm": "CNN–LSTM"}
-    comparison = [(label, models[name].mean(), models[name].mean(axis=0)) for name, label in labels.items()]
-    comparison.append(("FIR–Transformer hybrid", float(hybrid["all"]["hybrid_rmse"]),
-                       [float(hybrid[f]["hybrid_rmse"]) for f in FINGERS]))
-    comparison.sort(key=lambda row: row[1])
-    with np.load(RESULTS / "within_subject_replay.npz") as data, np.load(HYBRID / "gates.npz") as gates:
-        recording = {key: int(data[key]) for key in ("subject", "session", "trial")}
-        table = gates["held_out_tables"][list(gates["held_out_subjects"]).index(recording["subject"])]
-        measured = data["measured"]
-        curves = {name: data[name] for name in ("fir", "transformer")}
-        curves["hybrid"] = predict_hybrid(curves["fir"], curves["transformer"], table)
-        trace = {name: values.T.round(5).tolist() for name, values in {"measured": measured, **curves}.items()}
-        trace["time"] = data["time_s"].tolist()
-        trace["rmse"] = {name: np.sqrt(np.mean((values - measured)**2, axis=0)).tolist()
-                         for name, values in curves.items()}
-        trace["fir_share"] = fir_fraction(curves["fir"], curves["transformer"], table).T.round(6).tolist()
-        trace["gate_tables"] = table.tolist()
-        # At 6.62 s the ring-finger blend is within 0.011 %MVC while both branches miss by over 4.
-        example_finger = "ring"
-        example_frame = int(np.argmin(np.abs(data["time_s"] - 6.62)))
-        knots = gates["knots"].astype(int).tolist()
-    # Rank wearers first, then select the lowest-error finger trace that beats both branches.
-    scores = defaultdict(dict)
-    wearer_errors = defaultdict(list)
     with (HYBRID / "scores.csv").open() as stream:
         for row in csv.DictReader(stream):
-            model = row["model"]
-            if model in ("adaptive_hybrid", "fir", "transformer"):
-                subject = int(row["subject"])
-                key = (subject, int(row["session"]), int(row["test_trial"]), row["finger"])
-                error = float(row["rmse_pct_mvc"])
-                scores[key][model] = error
-                if model == "adaptive_hybrid":
-                    wearer_errors[subject].append(error)
-    wearer_means = {subject: np.mean(errors) for subject, errors in wearer_errors.items()}
-    best = min(wearer_means, key=wearer_means.get)
-    winners = [(v["adaptive_hybrid"], key) for key, v in scores.items()
-               if key[0] == best and v["adaptive_hybrid"] < min(v["fir"], v["transformer"])]
-    _, (subject, session, trial, chart_finger) = min(winners)
-    selected = (subject, session, trial)
-    with np.load(HYBRID / "expert_predictions.npz") as archive, np.load(HYBRID / "gates.npz") as gates:
-        index = list(map(tuple, archive["keys"])).index(selected)
-        signals = {name: archive[name][index].astype(float) for name in ("fir", "transformer", "measured")}
-        table = gates["held_out_tables"][list(gates["held_out_subjects"]).index(best)]
-        signals["hybrid"] = predict_hybrid(signals["fir"], signals["transformer"], table)
-    chart = {name: values.T.round(5).tolist() for name, values in signals.items()}
-    chart["rmse"] = {name: np.sqrt(np.mean((signals[name] - signals["measured"])**2, axis=0)).tolist()
-                     for name in ("fir", "transformer", "hybrid")}
-    gains = [-float(hybrid[f]["delta_points"]) for f in FINGERS]
-    return dict(fir=fir.mean(), ridge=ridge.mean(), transformer=transformer.mean(), cnn=models["cnn"].mean(), points=reduction.mean(),
-                ridge_reduction=(ridge - transformer).mean(),
-                percent=100 * reduction.mean() / fir.mean(), improved=int((reduction > 0).sum()), ci=ci,
-                comparison=comparison,
-                hybrid=hybrid["all"], gains=gains, knots=knots, example_finger=example_finger, example_frame=example_frame,
-                trace=trace, recording=recording, chart=chart, chart_record=selected, chart_finger=chart_finger, best_mean=wearer_means[best])
+            if row["model"] == "adaptive_hybrid":
+                key = (int(row["subject"]), int(row["session"]), int(row["test_trial"]), row["finger"])
+                scores_by_model["adaptive_hybrid"][key] = float(row["rmse_pct_mvc"])
+    models = {name: np.array([scores[k] for k in keys]).reshape(20, 10, len(FINGERS)).mean(axis=1)
+              for name, scores in scores_by_model.items()}
+    blend = models["transformer_blend"]
+    delta = (models["adaptive_hybrid"] - blend).mean(axis=1)
+    draws = np.random.default_rng(17).choice(delta, size=(20_000, len(delta)))
+    interval = np.percentile(draws.mean(axis=1), [2.5, 97.5])
+    labels = {"fir": "FIR", "ridge": "Ridge FIR", "transformer": "Transformer", "mamba": "Mamba",
+              "rnn": "RNN", "lstm": "LSTM", "cnn": "CNN", "cnn_lstm": "CNN–LSTM",
+              "directional": "Directional ridge", "adaptive_hybrid": "FIR–Transformer hybrid", **MIXER_LABELS}
+    for name in ("transformer", *MIXER_LABELS):
+        labels[name + "_blend"] = labels[name] + " + directional ridge"
+    comparison = [(label, models[name].mean(), models[name].mean(axis=0)) for name, label in labels.items()]
+    comparison.sort(key=lambda row: row[1])
+    with np.load(RESULTS / "within_subject_replay.npz") as data:
+        recording = {key: int(data[key]) for key in ("subject", "session", "trial")}
+        finger = str(data["finger"])
+        curves = {key: data[key].astype(float) for key in ("measured", "transformer", "flexion", "extension")}
+        curves["directional"] = curves["extension"] - curves["flexion"]
+        curves["hybrid"] = (curves["directional"] + curves["transformer"]) / 2
+        trace = {name: values.T.round(5).tolist() for name, values in curves.items()}
+        trace["time"] = data["time_s"].tolist()
+        trace["rmse"] = {name: np.sqrt(np.mean((curves[name] - curves["measured"])**2, axis=0)).tolist()
+                         for name in ("directional", "transformer", "hybrid")}
+        frame = int(np.argmax(np.abs(curves["measured"][:, FINGERS.index(finger)])))
+    participant_scores = list(zip(models["adaptive_hybrid"].mean(axis=1), blend.mean(axis=1), delta, strict=True))
+    return dict(comparison=comparison, blend=blend.mean(), directional=models["directional"].mean(),
+                previous=models["adaptive_hybrid"].mean(), fir=models["fir"].mean(),
+                transformer=models["transformer"].mean(), gains=(models["transformer"] - blend).mean(axis=0),
+                trials=len(keys) // len(FINGERS), participants=len(delta), improved=int((delta > 0).sum()),
+                reduction=delta.mean(), interval=interval, participant_scores=participant_scores, trace=trace, recording=recording,
+                example_finger=finger, example_frame=frame, best_mean=blend[recording["subject"] - 1].mean())
 
 
 @cache
@@ -111,9 +86,7 @@ def wearable_model_scores():
         scores = {(row["model"], int(row["session"])): float(row["rmse_pct_mvc"])
                   for row in csv.DictReader(stream) if row["calibration_s"] == "25"}
     models = (("directional", "Directional ridge (original fit)"), ("transformer", "Causal Transformer"),
-              ("mamba2", "Mamba-2"), ("multiscale_conv", "Multiscale convolution"),
-              ("temporal", "Diagonal SSM"), ("spatiotemporal", "Spatial + diagonal SSM"),
-              ("selective_ssd", "Selective SSD"), ("spatial_selective_ssd", "Spatial + selective SSD"))
+              *MIXER_LABELS.items())
     rows = [("Directional ridge (replay fit)", [(day["comparisons"]["replay_25"]["after"], None) for day in cohort()])]
     for model, label in models:
         days = []
@@ -287,6 +260,7 @@ def benchmark():
 @app.get("/studies/<study>.csv")
 def study_scores(study):
     files = {"finger-hybrid": (HYBRID, "paired.csv"), "new-wearers": (CALIBRATION, "paired.csv"),
+             "within-person-mixers": (RESULTS, "within_subject_mixers.csv"),
              "update-weights": (CALIBRATION, "update_paired.csv"),
              "fitted-alphas": (CALIBRATION, "update_weights.csv"),
              "returning-wearers": (CALIBRATION, "transfer_paired.csv"),

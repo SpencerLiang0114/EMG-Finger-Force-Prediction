@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="480" viewBox="0 0 384 480" role="img" aria-labelledby="title desc">
+  <title id="title">Directional ridge for five signed finger forces</title>
+  <desc id="desc">Each 410 ms history has 21 RMS blocks from 256 electrodes. Average the oldest 12, middle 6 and newest 3 blocks per electrode. Standardize the resulting 768 features. Five extension and five flexion ridge heads read all features. Rectify both outputs and subtract flexion from extension for each finger.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#526779"/></marker>
+    <style>
+      text{font:14px Arial,sans-serif;text-anchor:middle;fill:#182d49}.heading{font-weight:bold}.note{font-size:12px;fill:#4b6171}
+      .edge{fill:none;stroke:#526779;stroke-width:1.6;marker-end:url(#arrow)}.box{stroke:#92a9b5;fill:#edf3f7}
+      .ext{fill:#dceee7;stroke:#75a894}.flex{fill:#f7e6d9;stroke:#c49978}
+    </style>
+  </defs>
+  <rect width="384" height="480" fill="white"/>
+  <text class="heading" x="192" y="25">256 ordered forearm electrodes</text>
+  <text class="note" x="192" y="47">21 chronological RMS blocks per electrode · 410 ms</text>
+  <path class="edge" d="M192 56v19"/>
+  <rect class="box" x="16" y="80" width="352" height="63" rx="5"/>
+  <text class="heading" x="192" y="104">Mean RMS in three time bands</text>
+  <text class="note" x="192" y="128">Oldest 12 blocks  ·  Middle 6  ·  Newest 3</text>
+  <path class="edge" d="M192 143v24"/>
+  <rect class="box" x="52" y="171" width="280" height="50" rx="5"/>
+  <text x="192" y="193">768 standardized features</text>
+  <text class="note" x="192" y="211">Training-trial means and scales</text>
+  <path class="edge" d="M192 221v18H98v18"/><path class="edge" d="M192 221v18h94v18"/>
+  <rect class="ext" x="12" y="262" width="172" height="83" rx="5"/>
+  <text class="heading" x="98" y="283">5 extension heads</text>
+  <text class="note" x="98" y="305">4× penalty on flexor sites</text>
+  <text x="98" y="329">max(0, extension score)</text>
+  <rect class="flex" x="200" y="262" width="172" height="83" rx="5"/>
+  <text class="heading" x="286" y="283">5 flexion heads</text>
+  <text class="note" x="286" y="305">4× penalty on extensor sites</text>
+  <text x="286" y="329">max(0, flexion score)</text>
+  <path class="edge" d="M98 345v26h65v16"/><path class="edge" d="M286 345v26h-65v16"/>
+  <rect class="box" x="57" y="392" width="270" height="53" rx="5"/>
+  <text class="heading" x="192" y="414">Extension − flexion</text>
+  <text class="note" x="192" y="435">Five signed forces in % MVC</text>
+  <text class="note" x="192" y="468">Each force contributes 50% of its finger’s final estimate.</text>
+</svg>

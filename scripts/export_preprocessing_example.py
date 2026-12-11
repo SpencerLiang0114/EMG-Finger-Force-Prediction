@@ -7,6 +7,8 @@
 import json
 from pathlib import Path
 
+import numpy as np
+
 from force_signal import EMG_HZ, FINGERS, FORCE_HZ, HISTORY, WINDOW, force_on_emg_grid
 from recording_io import read_volts
 from reproduce_random import mvc_scales, percent_mvc
@@ -15,10 +17,12 @@ from reproduce_random import mvc_scales, percent_mvc
 def main():
     root = Path(__file__).resolve().parents[1]
     dataset = root / "data/hyser/2.0.0"
-    subject, session, trial = 18, 1, 2
+    with np.load(root / "results/within_subject_replay.npz") as replay:
+        subject, session, trial = (int(replay[k]) for k in ("subject", "session", "trial"))
+        finger = str(replay["finger"])
     visit = f"subject{subject:02d}_session{session}"
     directory = dataset / "random_dataset" / visit
-    channel, finger = "FD-3-3", "thumb"
+    channel = "FD-3-3"
     start_s = 15
     start = start_s * EMG_HZ
     stop = start + HISTORY * WINDOW

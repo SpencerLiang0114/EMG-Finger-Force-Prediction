@@ -8,7 +8,7 @@ from torch.nn import functional as F
 
 from force_signal import FINGERS, HISTORY
 from sequence_models import ForceRegressor
-from wearable_decoder import ELECTRODES, GRIDS
+from wearable_decoder import DENSE_ELECTRODES, ELECTRODES, GRIDS
 
 
 MODELS = ("pooled", "spatial", "temporal", "spatiotemporal", "mixed_layout")
@@ -18,21 +18,26 @@ SELECTIVE_MODELS = ("selective_ssd", "spatial_selective_ssd")
 class SpatialBlock(nn.Module):
     """One shared full-2x2 filter bank, then project back to the four sites of each array."""
 
-    def __init__(self, mixed):
+    def __init__(self, mixed, components=len(ELECTRODES)):
         super().__init__()
-        # Each row is a physical array and each column a (row, column) location.
-        sites = torch.tensor([[ELECTRODES.index(f"{grid}-{r}-{c}") for r in (3, 6) for c in (3, 6)]
-                              for grid in GRIDS])
-        if mixed:
-            # Latin-square control: one site from each array and each location per group.
-            sites = torch.stack([sites[:, col].roll(-col) for col in range(4)], dim=1)
+        if components == len(DENSE_ELECTRODES):
+            if mixed:
+                raise ValueError("The mixed-layout control uses the 16 wearable sites")
+            # Four dense 8x8 arrays, each tiled with disjoint physical 2x2 patches.
+            sites = torch.arange(components).reshape(4, 4, 2, 4, 2).transpose(2, 3)
+        else:
+            sites = torch.tensor([[ELECTRODES.index(f"{grid}-{r}-{c}") for r in (3, 6) for c in (3, 6)]
+                                  for grid in GRIDS])
+            if mixed:
+                # Latin-square control: one site from each array and each location per group.
+                sites = torch.stack([sites[:, col].roll(-col) for col in range(4)], dim=1)
         order = sites.flatten()
         self.register_buffer("order", order)
         self.register_buffer("restore", order.argsort())
         self.patterns = nn.Sequential(nn.Linear(4, 8), nn.GELU(), nn.Linear(8, 4))
 
     def forward(self, x):
-        groups = x.index_select(-1, self.order).unflatten(-1, (4, 4))
+        groups = x.index_select(-1, self.order).unflatten(-1, (-1, 4))
         correction = self.patterns(groups).flatten(-2).index_select(-1, self.restore)
         return x + correction
 
@@ -58,14 +63,14 @@ class TemporalBlock(nn.Module):
 class GridForceRegressor(nn.Module):
     def __init__(self, name, components, context=HISTORY):
         super().__init__()
-        if name not in MODELS or (components, context) != (len(ELECTRODES), HISTORY):
-            raise ValueError("Expected a wearable grid model and 21 blocks of 16 ordered RMS sites")
+        if name not in MODELS or components not in (len(ELECTRODES), len(DENSE_ELECTRODES)) or context != HISTORY:
+            raise ValueError("Expected a grid model and 21 blocks of ordered RMS sites")
         # Keep common weights identically initialized across variants for each seed.
         self.input_projection = nn.Linear(components * 3, 32)
         self.head = nn.Sequential(nn.LayerNorm(32), nn.Linear(32, len(FINGERS)))
         self.spatial = self.temporal = None
         if name in ("spatial", "spatiotemporal", "mixed_layout"):
-            self.spatial = SpatialBlock(name == "mixed_layout")
+            self.spatial = SpatialBlock(name == "mixed_layout", components)
         if name in ("temporal", "spatiotemporal", "mixed_layout"):
             self.temporal = TemporalBlock(components, context)
         bands = torch.zeros(3, context)
@@ -89,9 +94,9 @@ class SpatialSelectiveRegressor(ForceRegressor):
 
     def __init__(self, name, components, context=HISTORY):
         super().__init__("ssd", components, context)
-        if name not in SELECTIVE_MODELS or (components, context) != (len(ELECTRODES), HISTORY):
-            raise ValueError("Expected a selective encoder and the ordered wearable history")
-        self.spatial = SpatialBlock(False) if name == "spatial_selective_ssd" else None
+        if name not in SELECTIVE_MODELS or components not in (len(ELECTRODES), len(DENSE_ELECTRODES)) or context != HISTORY:
+            raise ValueError("Expected a selective encoder and 21 blocks of ordered RMS sites")
+        self.spatial = SpatialBlock(False, components) if name == "spatial_selective_ssd" else None
 
     def encode(self, history):
         if self.spatial is not None:

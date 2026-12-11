@@ -1,5 +1,16 @@
 <section id="view-evidence" data-view="evidence" hidden>
-  <div class="page-head"><h1>New-wearer calibration</h1><div class="segmented day-picker" aria-label="Evaluation day"><button type="button" data-day="1" aria-pressed="false">Day 1</button><button type="button" data-day="2" aria-pressed="true">Day 2</button></div></div>
+  <div class="page-head"><h1>Benchmark evidence</h1></div>
+  <section class="research panel">
+    <h2>Within-person blend across 20 wearers</h2>
+    <p>Transformer + directional ridge reduced mean RMSE from {{ '%.4f'|format(paper.previous) }} to {{ '%.4f'|format(paper.blend) }}% MVC versus the earlier FIR–Transformer hybrid. {{ paper.improved }} of {{ paper.participants }} participants improved. The paired 95% interval for the reduction was {{ '%.3f'|format(paper.interval[0]) }}–{{ '%.3f'|format(paper.interval[1]) }} MVC points.</p>
+    <details><summary>Participant scores</summary><div class="table-scroll"><table>
+      <caption>Mean RMSE (% MVC) over ten held-out trials and five fingers per person</caption>
+      <thead><tr><th scope="col">Participant</th><th scope="col">Earlier FIR–Transformer</th><th scope="col">Transformer + directional ridge</th><th scope="col">Reduction</th></tr></thead>
+      <tbody>{% for previous, blend, reduction in paper.participant_scores %}<tr><th scope="row">{{ loop.index }}</th><td>{{ '%.2f'|format(previous) }}</td><td>{{ '%.2f'|format(blend) }}</td><td>{{ '%+.2f'|format(reduction) }}</td></tr>{% endfor %}</tbody>
+    </table></div></details>
+    <a class="source-link" download href="{{ url_for('study_scores', study='within-person-mixers') }}">Download blend and branch scores (CSV)</a>
+  </section>
+  <div class="page-head"><h2>New-wearer calibration</h2><div class="segmented day-picker" aria-label="Evaluation day"><button type="button" data-day="1" aria-pressed="false">Day 1</button><button type="button" data-day="2" aria-pressed="true">Day 2</button></div></div>
   <div class="evidence-grid">
     <section class="panel cohort-summary"><h2>Paired results across 20 wearers</h2>
       <label class="comparison-picker" for="cohort-method">Calibration comparison

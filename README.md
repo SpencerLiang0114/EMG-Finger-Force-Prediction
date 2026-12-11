@@ -1,8 +1,10 @@
 # EMG finger force prediction and calibration
 
-This web app predicts thumb, index, middle, ring, and little-finger force from forearm EMG. Replay a HySER recording, change the EMG amplitude, or fit the model with measured forces from a separate calibration trial.
+**Transformer + directional ridge** is the best model on the 256-electrode within-person HySER benchmark. Its 50/50 average predicted five signed finger forces with **6.6184% MVC RMSE** across 200 held-out trials. Directional ridge alone scored 6.8569, the Transformer 7.4065, and the earlier FIR–Transformer hybrid 7.0848. Each fold trained on four trials from one wearer and day, then predicted the fifth. [Model and evaluation](docs/within_subject_mixers.md)
 
-[Open the live demo on GitHub Pages](https://spencerliang0114.github.io/EMG-Finger-Force-Prediction/)
+[Open the benchmark replay](https://spencerliang0114.github.io/EMG-Finger-Force-Prediction/#results) · [Inspect the architecture](docs/pipeline.md#model-architectures)
+
+![Held-out middle-finger force for participant 2, day 2, trial 5, showing the measured signal, both model branches and their equal blend.](results/within_subject_blend_replay.png)
 
 ## Run locally
 
@@ -12,18 +14,19 @@ Run this command from the repository root with uv installed. [Install uv](https:
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-Open the [calibrated replay in Results](http://127.0.0.1:8050/#results/replay). On the first run, uv installs Python 3.12 if needed and the script’s pinned dependencies. The trained models, example measurements, replay signals, and chart assets are included in the repository. The demo runs on CPU and works offline after setup.
+Open the [within-person benchmark](http://127.0.0.1:8050/#results) or the [16-electrode calibration replay](http://127.0.0.1:8050/#results/replay). On the first run, uv installs Python 3.12 if needed and the script’s pinned dependencies. The trained models, example measurements, replay signals, and chart assets are included in the repository. The demo runs on CPU and works offline after setup.
 
 ## Try the demo
 
-1. **Compare both days.** In **Results → Calibrated replay**, press **Play** or scrub either graph. Both show participant 20’s trial 5 on the same time and force scales. The initial index-finger trace has a calibrated Pearson correlation of 0.866 on day one and 0.955 on day two across all 1,060 scored timestamps. Choose another finger to compare the same movement channel on both days.
-2. **Inspect the signals.** Expand a day’s **five-finger output** to see forces at the playhead, or open its **forearm EMG input** to adjust flexor and extensor gain. **Restore recorded EMG** returns that day to the measured input.
-3. **Fit a personal model.** Under **Trial 1 → Wearer calibration**, choose a day’s calibration window or select **Edit readings** to change the five fingertip voltages paired with a recorded EMG window. You can also paste rows under **Edit measurement CSV**. **Refit models** updates that day’s trial 5 graph and errors. **Restore example** recovers its original measurements.
-4. **Check other wearers.** **Evidence** opens on the day-two comparison between trial-rotation α and the original 0.25 grid. Switch days or calibration budgets to see where each method helped. Each bar averages five fingers and four held-out trials for one wearer. The selector also includes the directional replay and population models.
+1. **Replay the winning model.** In **Results → Within-person benchmark**, switch fingers or scrub the held-out recording to compare measured force, directional ridge, Transformer and their average. **Pipeline → Architectures** shows the two directional heads and both branches’ contributions at any timestamp.
+2. **Compare both days.** In **Results → Calibrated replay**, press **Play** or scrub either graph. Both show participant 20’s trial 5 on the same time and force scales. The initial index-finger trace has a calibrated Pearson correlation of 0.866 on day one and 0.955 on day two across all 1,060 scored timestamps. Choose another finger to compare the same movement channel on both days.
+3. **Inspect the signals.** Expand a day’s **five-finger output** to see forces at the playhead, or open its **forearm EMG input** to adjust flexor and extensor gain. **Restore recorded EMG** returns that day to the measured input.
+4. **Fit a personal model.** Under **Trial 1 → Wearer calibration**, choose a day’s calibration window or select **Edit readings** to change the five fingertip voltages paired with a recorded EMG window. You can also paste rows under **Edit measurement CSV**. **Refit models** updates that day’s trial 5 graph and errors. **Restore example** recovers its original measurements.
+5. **Check other wearers.** Open **Evidence → Participant scores** to compare the winning blend with the earlier FIR–Transformer for each of the 20 wearers. The calibration chart below lets you compare methods by day and calibration duration.
 
 ![Synchronized day-one and day-two index-finger force traces for participant 20’s held-out trial 5.](results/directional_calibration/replay.png)
 
-## Model and calibration
+## 16-electrode model and calibration
 
 The replay decoder uses 16 of HySER’s 256 electrodes. A causal filter removes drift and mains interference. Every 40 samples, the decoder summarizes the previous 410 ms of activity into 48 RMS features. Two ridge-regression outputs per finger estimate flexion and extension. Their difference gives signed force at 51.2 Hz. The chart expresses force as a percentage of that finger’s maximum voluntary contraction (% MVC). [Streaming decoder](scripts/wearable_decoder.py) · [Model training](scripts/evaluate_directional_calibration.py)
 
@@ -47,7 +50,7 @@ For the 16-electrode ridge–Transformer hybrid, each finger’s α controls how
 ## Trade-offs
 
 - The replay’s flexor and extensor controls scale the recorded EMG input. Calibration learns separate gains on the model outputs. The Python decoder also accepts packets of raw EMG. [Original directional fit and raw-record CLI example](docs/directional_calibration.md#fit-a-personal-model)
-- The 16-electrode model can adapt from a few paired readings. A five-second fit gives only 22 usable pairs and can increase held-out error. The **Results** tab reports a separate 256-electrode FIR–Transformer benchmark trained on four same-day trials per wearer. [Calibration study](docs/directional_calibration.md) · [Within-person benchmark](docs/finger_hybrid.md)
+- The 16-electrode model can adapt from a few paired readings. A five-second fit gives only 22 usable pairs and can increase held-out error. In the separate 256-electrode within-person benchmark, training on four same-day trials and predicting the fifth gave **6.6184% MVC RMSE** for the Transformer–directional ridge blend and **7.0848%** for the FIR–Transformer hybrid. [Calibration study](docs/directional_calibration.md) · [Within-person model comparison](docs/within_subject_mixers.md)
 
 Masking one array at a time shows which forearm regions each finger prediction relies on. A matched experiment tests whether learning additional array weights improves 16- and 256-electrode predictions. [Array attention results](docs/array_attention.md)
 
@@ -67,9 +70,9 @@ Run the suite from the repository root on macOS or Linux.
 PYTHONPATH=scripts uv run --python 3.12 --with-requirements tests/requirements.txt python -m unittest discover -s tests
 ```
 
-The suite uses the bundled artifacts. To include the five raw-record integration tests, first run `bash scripts/download_hyser.sh --example` (about 80 MB). Full retraining uses a larger download. [Reproduce the calibration study](docs/directional_calibration.md#reproduce-the-experiments) · [Reproduce the within-person benchmark](docs/reproduction.md#reproduce-the-paper)
+The suite uses the bundled artifacts. To include the five raw-record integration tests, first run `bash scripts/download_hyser.sh --example` (about 80 MB). Full retraining uses a larger download. [Reproduce the calibration study](docs/directional_calibration.md#reproduce-the-experiments) · [Reproduce the winning model](docs/within_subject_mixers.md#reproduce) · [Reproduce the paper FIR benchmark](docs/reproduction.md#reproduce-the-paper)
 
-To preview the GitHub Pages version with in-browser refitting and the downloadable scores, export the site and serve it locally. [Open the static calibration demo](http://127.0.0.1:8000/#results/replay)
+To preview the GitHub Pages version with in-browser refitting and the downloadable scores, export the site and serve it locally. [Open the static benchmark demo](http://127.0.0.1:8000/#results)
 
 ```sh
 uv run --python 3.12 scripts/replay_calibration.py --export-pages /tmp/emg-force-site

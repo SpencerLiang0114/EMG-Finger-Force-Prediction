@@ -46,61 +46,67 @@ class ReplayAppTests(unittest.TestCase):
             targets = recording["measured"][scored, FINGERS.index(excerpt["finger"])]
             np.testing.assert_allclose(blocks, targets, atol=5.1e-7, rtol=0)
 
-    def test_three_benchmark_traces_match_the_scored_trial(self):
+    def test_featured_replay_matches_all_three_scored_models(self):
         paper = paper_results()
         trace = paper["trace"]
-        self.assertEqual(paper["recording"], {"subject": 18, "session": 1, "trial": 2})
-        raw = example()[2]
-        np.testing.assert_array_equal(trace["time"], raw["time_s"])
-        measured = np.asarray(trace["measured"]).T
-        with np.load(RESULTS / "within_subject_replay.npz") as benchmark:
-            np.testing.assert_allclose(measured, benchmark["measured"], rtol=0, atol=5.1e-6)
-        for model, file, scored_name in (("fir", "random_fir_folds.csv", "fir"),
-                                         ("transformer", "within_subject_models.csv", "transformer"),
-                                         ("hybrid", "within_subject_hybrid/scores.csv", "adaptive_hybrid")):
-            with (RESULTS / file).open() as stream:
-                scores = {r["finger"]: float(r["rmse_pct_mvc"]) for r in csv.DictReader(stream)
-                          if (r["subject"], r["session"], r["test_trial"], r.get("model", model)) == ("18", "1", "2", scored_name)}
-            expected = [scores[f] for f in FINGERS]
-            actual = np.sqrt(np.mean((np.asarray(trace[model]).T - measured)**2, axis=0))
+        self.assertEqual(paper["recording"], {"subject": 2, "session": 2, "trial": 5})
+        self.assertEqual(paper["example_finger"], "middle")
+        measured = np.array(trace["measured"]).T
+        with np.load(RESULTS / "within_subject_replay.npz") as data:
+            np.testing.assert_array_equal(trace["time"], data["time_s"])
+            np.testing.assert_allclose(measured, data["measured"], rtol=0, atol=5.1e-6)
+        with (RESULTS / "within_subject_mixers.csv").open() as stream:
+            scores = {(r["model"], r["finger"]): float(r["rmse_pct_mvc"]) for r in csv.DictReader(stream)
+                      if (r["subject"], r["session"], r["test_trial"]) == ("2", "2", "5")}
+        for key, name in (("directional", "directional"), ("transformer", "transformer"), ("hybrid", "transformer_blend")):
+            expected = [scores[name, f] for f in FINGERS]
+            actual = np.sqrt(np.mean((np.array(trace[key]).T - measured)**2, axis=0))
             np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-5)
-            np.testing.assert_allclose(trace["rmse"][model], expected, rtol=0, atol=1e-5)
-        self.assertEqual(round(paper["fir"], 4), 8.5745)
-        self.assertEqual(round(paper["ridge"], 4), 8.1819)
-        self.assertEqual(round(paper["ridge_reduction"], 4), 0.7754)
-        self.assertEqual(round(paper["transformer"], 4), 7.4065)
-        self.assertEqual(round(paper["cnn"], 4), 7.6736)
-        self.assertEqual(round(float(paper["hybrid"]["hybrid_rmse"]), 4), 7.0848)
-        self.assertEqual(round(paper["percent"], 2), 13.62)
-        self.assertEqual(paper["improved"], 20)
-        np.testing.assert_array_equal(paper["ci"].round(2), [0.94, 1.43])
+            np.testing.assert_allclose(trace["rmse"][key], expected, rtol=0, atol=1e-5)
+        self.assertEqual(paper["comparison"][0][0], "Transformer + directional ridge")
+        self.assertEqual(round(paper["blend"], 4), 6.6184)
+        self.assertEqual(round(paper["previous"], 4), 7.0848)
+        self.assertEqual((paper["improved"], paper["participants"], paper["trials"]), (18, 20, 200))
+        np.testing.assert_allclose(paper["interval"], [0.3388, 0.5903], atol=1e-4)
 
-    def test_gate_inspector_replays_the_scored_mix_for_every_finger(self):
+    def test_inspector_uses_rectified_heads_and_equal_branch_weights_at_every_frame(self):
         paper = paper_results()
-        trace = paper["trace"]
-        with np.load(HYBRID / "gates.npz") as gates:
-            index = list(gates["held_out_subjects"]).index(paper["recording"]["subject"])
-            np.testing.assert_array_equal(trace["gate_tables"], gates["held_out_tables"][index])
-        share = np.asarray(trace["fir_share"])
-        reconstructed = share * trace["fir"] + (1 - share) * trace["transformer"]
-        np.testing.assert_allclose(reconstructed, trace["hybrid"], rtol=0, atol=5e-5)
-        finger, frame = FINGERS.index(paper["example_finger"]), paper["example_frame"]
-        self.assertEqual((FINGERS[finger], round(trace["time"][frame], 2)), ("ring", 6.62))
-        measured = trace["measured"][finger][frame]
-        self.assertAlmostEqual(trace["hybrid"][finger][frame], measured, delta=0.011)
-        self.assertGreater(measured - trace["fir"][finger][frame], 4)
-        self.assertGreater(trace["transformer"][finger][frame] - measured, 4)
+        trace = {k: np.asarray(v) for k, v in paper["trace"].items() if k != "rmse"}
+        self.assertTrue(np.all(trace["extension"] >= 0) and np.all(trace["flexion"] >= 0))
+        np.testing.assert_allclose(trace["extension"] - trace["flexion"], trace["directional"], atol=1.5e-5, rtol=0)
+        np.testing.assert_allclose((trace["directional"] + trace["transformer"]) / 2, trace["hybrid"], atol=1e-5, rtol=0)
+        self.assertEqual(paper["example_frame"], np.argmax(np.abs(trace["measured"][FINGERS.index(paper["example_finger"])])))
 
-    def test_model_comparison_ranks_all_nine_within_person_models(self):
+    def test_model_comparison_ranks_original_and_dense_mixer_scores_together(self):
         rows = paper_results()["comparison"]
         expected = [("FIR–Transformer hybrid", 7.0848), ("Transformer", 7.4065), ("CNN", 7.6736),
                     ("Ridge FIR", 8.1819), ("CNN–LSTM", 8.4440), ("FIR", 8.5745),
                     ("LSTM", 8.7801), ("Mamba", 9.0993), ("RNN", 9.4868)]
-        self.assertEqual([(name, round(overall, 4)) for name, overall, _ in rows], expected)
+        original = {name for name, _ in expected}
+        self.assertEqual([(name, round(overall, 4)) for name, overall, _ in rows if name in original], expected)
+        self.assertEqual([r[1] for r in rows], sorted(r[1] for r in rows))
+        by_name = {name: fingers for name, _, fingers in rows}
+        self.assertEqual(len(by_name), 23)
+        with (RESULTS / "within_subject_mixers.csv").open() as stream:
+            source = list(csv.DictReader(stream))
+        labels = {"directional": "Directional ridge", "transformer": "Transformer", "mamba2": "Mamba-2",
+                  "multiscale_conv": "Multiscale convolution", "temporal": "Diagonal SSM",
+                  "spatiotemporal": "Spatial + diagonal SSM", "selective_ssd": "Selective SSD",
+                  "spatial_selective_ssd": "Spatial + selective SSD"}
+        for model, label in list(labels.items()):
+            if model != "directional":
+                labels[model + "_blend"] = label + " + directional ridge"
+        self.assertEqual(set(labels), {r["model"] for r in source})
+        for name, label in labels.items():
+            model_rows = [r for r in source if r["model"] == name]
+            self.assertEqual(len(model_rows), 1000)
+            finger_means = [np.mean([float(r["rmse_pct_mvc"]) for r in model_rows if r["finger"] == f])
+                            for f in FINGERS]
+            np.testing.assert_allclose(by_name[label], finger_means, atol=1e-6, rtol=0)
         for _, overall, fingers in rows:
             self.assertEqual(len(fingers), len(FINGERS))
             self.assertAlmostEqual(overall, np.mean(fingers))
-        np.testing.assert_allclose(rows[2][2], [6.56, 7.73, 6.86, 6.91, 10.30], atol=0.005)
+        np.testing.assert_allclose(by_name["CNN"], [6.56, 7.73, 6.86, 6.91, 10.30], atol=0.005)
 
     def test_website_pairs_each_day_budget_and_wearer_with_the_published_comparison(self):
         with (CALIBRATION / "paired.csv").open() as stream:
@@ -151,6 +157,7 @@ class ReplayAppTests(unittest.TestCase):
     def test_study_links_serve_the_corresponding_results_offline(self):
         page = self.client.get("/").get_data(as_text=True)
         for name, source in (("finger-hybrid", HYBRID / "paired.csv"), ("new-wearers", CALIBRATION / "paired.csv"),
+                             ("within-person-mixers", RESULTS / "within_subject_mixers.csv"),
                              ("returning-wearers", CALIBRATION / "transfer_paired.csv"),
                              ("replay-calibration", DIRECTIONAL / "replay_scores.csv"),
                              ("update-weights", CALIBRATION / "update_paired.csv"),
@@ -181,27 +188,6 @@ class ReplayAppTests(unittest.TestCase):
                 self.assertAlmostEqual(result["reduction"], np.mean(expected))
                 self.assertEqual(result["improved"], sum(v > 0 for v in expected))
 
-    def test_both_budgets_match_each_published_trial_finger_score(self):
-        rows = reference_scores(1)
-        for seconds, count in ((5, 22), (25, 122)):
-            response = self.client.post("/api/fit", data=dict(readings=self.labels, seconds=seconds))
-            self.assertEqual(response.status_code, 200)
-            result = response.get_json()
-            self.assertEqual(result["paired"], count)
-            for window in (5, 25):
-                expected_rmse = np.mean([float(rows["replay", window, f]["rmse_pct_mvc"]) for f in FINGERS])
-                self.assertAlmostEqual(result["window_rmse"][str(window)], expected_rmse)
-            self.assertEqual(result["readings"], seconds * 5)
-            self.assertEqual(len(result["time"]), 1060)
-            self.assertIsNone(result["rows"][0]["rms_mv"])
-            first_pair = result["rows"][3]
-            data = example()[2]
-            i = np.searchsorted(data["support_ends"], first_pair["sample"], side="right") - 1
-            self.assertEqual(first_pair["end"], data["support_ends"][i])
-            recent = data["support_x"][i, :16] * 1000
-            np.testing.assert_allclose(first_pair["rms_mv"], [recent[8:].mean(), recent[:8].mean()])
-            for f, finger in enumerate(FINGERS):
-                for column, method in enumerate(("directional_population", "legacy_sparse", "replay")):
     def test_paired_replay_selection_and_correlation_match_the_held_out_traces(self):
         reductions = {}
         with (DIRECTIONAL / "replay_scores.csv").open() as stream:
@@ -224,6 +210,27 @@ class ReplayAppTests(unittest.TestCase):
         self.assertEqual(np.argmax(np.mean(correlations, axis=0)), index)
         np.testing.assert_allclose(np.array(correlations)[:, index], [0.866, 0.955], atol=0.0005)
 
+    def test_both_budgets_match_each_published_trial_finger_score(self):
+        rows = reference_scores(1)
+        for seconds, count in ((5, 22), (25, 122)):
+            response = self.client.post("/api/fit", data=dict(readings=self.labels, seconds=seconds))
+            self.assertEqual(response.status_code, 200)
+            result = response.get_json()
+            self.assertEqual(result["paired"], count)
+            for window in (5, 25):
+                expected_rmse = np.mean([float(rows["replay", window, f]["rmse_pct_mvc"]) for f in FINGERS])
+                self.assertAlmostEqual(result["window_rmse"][str(window)], expected_rmse)
+            self.assertEqual(result["readings"], seconds * 5)
+            self.assertEqual(len(result["time"]), 1060)
+            self.assertIsNone(result["rows"][0]["rms_mv"])
+            first_pair = result["rows"][3]
+            data = example()[2]
+            i = np.searchsorted(data["support_ends"], first_pair["sample"], side="right") - 1
+            self.assertEqual(first_pair["end"], data["support_ends"][i])
+            recent = data["support_x"][i, :16] * 1000
+            np.testing.assert_allclose(first_pair["rms_mv"], [recent[8:].mean(), recent[:8].mean()])
+            for f, finger in enumerate(FINGERS):
+                for column, method in enumerate(("directional_population", "legacy_sparse", "replay")):
                     expected = rows[method, 0 if column == 0 else seconds, finger]
                     for metric in ("rmse", "mae"):
                         self.assertAlmostEqual(result["metrics"][metric][f][column],

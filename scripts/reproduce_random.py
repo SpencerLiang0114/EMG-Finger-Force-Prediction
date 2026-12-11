@@ -71,14 +71,14 @@ def design_matrix(features, mean, scale, axes, *, trim=TRIM):
     return windows[:, :, ::-1].reshape(len(windows), -1)
 
 
-def session_trials(root, subject, session):
+def session_trials(root, subject, session, *, electrodes=None):
     """Load each trial's full EMG feature sequence and its scored %MVC targets."""
     label = f"subject{subject:02d}_session{session}"
     trials = root / "random_dataset" / label
     scales = mvc_scales(root / "mvc_dataset" / label)
     features, targets = [], []
     for trial in range(1, 6):
-        emg = read_volts(trials / f"random_preprocess_sample{trial}", EMG_HZ, 256)
+        emg = read_volts(trials / f"random_preprocess_sample{trial}", EMG_HZ, 256, names=electrodes)
         force = read_volts(trials / f"random_force_sample{trial}", FORCE_HZ, 5)
         features.append(emg_features(emg))
         target = force_targets(force, scales)

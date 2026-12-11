@@ -49,6 +49,11 @@ def histories(tokens, trim=TRIM, context=HISTORY):
     return sliding_window_view(trimmed, context, axis=0).swapaxes(1, 2)
 
 
+def pca_histories(features, pca, trim):
+    mean, sd, axes = pca
+    return histories(((features - mean) / sd) @ axes, trim=trim)
+
+
 def scored_histories(tokens, context):
     # Keep the paper's target indices; longer histories can read earlier EMG in this trial.
     start = SCORED.start - context + 1
