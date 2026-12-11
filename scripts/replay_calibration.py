@@ -8,102 +8,23 @@ import argparse
 from collections import defaultdict
 import csv
 from functools import cache
-from io import StringIO
 from itertools import product
 from pathlib import Path
 
-from flask import Flask, Response, abort, render_template, request, send_from_directory
+from flask import Flask, Response, abort, render_template, request, send_from_directory, url_for
 import numpy as np
 import plotly
 
 from finger_hybrid import fir_fraction, predict_hybrid
 from force_signal import EMG_HZ, FINGERS, HISTORY, WINDOW
-from recording_io import parse_measurements
-from reproduce_random import percent_mvc
-from sparse_calibration import CalibrationModel, match_windows
+from replay_model import DIRECTIONAL, RESULTS, adjusted_predictions, example, replay
 
 
-RESULTS = Path(__file__).resolve().parents[1] / "results"
-DIRECTIONAL = RESULTS / "directional_calibration"
 HYBRID = RESULTS / "within_subject_hybrid"
 CALIBRATION = RESULTS / "calibration_hybrid"
 SPATIOTEMPORAL = RESULTS / "spatiotemporal_force"
 LABELS = DIRECTIONAL / "subject20_s1_t1_5hz.csv"
 app = Flask(__name__)
-
-
-@cache
-def example():
-    signed = CalibrationModel.load(RESULTS / "sparse_calibration/calibrator.npz")
-    directional = CalibrationModel.load(DIRECTIONAL / "calibrator.npz")
-    with np.load(DIRECTIONAL / "subject20_s1_t5_replay.npz", allow_pickle=False) as data:
-        return signed, directional, dict(data)
-
-
-def window_pairs(data, samples, volts, seconds):
-    keep = samples < seconds * EMG_HZ
-    x, y = match_windows(data["support_ends"], data["support_x"], samples[keep], volts[keep])
-    return x, y, int(keep.sum())
-
-
-def fit_wearer(model, x, y):
-    session = model.start()
-    session.add_pairs(x, y)
-    return session.fit()
-
-
-def fit_profiles(readings, seconds):
-    signed, directional, data = example()
-    samples, volts = parse_measurements(StringIO(readings))
-    if seconds not in (5, 25):
-        raise ValueError("Choose a 5 or 25 second calibration window.")
-    if samples[-1] >= data["support_ends"][-1]:
-        raise ValueError(f"Trial 1 timestamps must be between 0 and {data['support_ends'][-1] - 1} EMG samples.")
-    x, y, count = window_pairs(data, samples, volts, seconds)
-    profiles = [directional.base, fit_wearer(signed, x, y), fit_wearer(directional, x, y)]
-    return profiles, samples, volts, count, len(y)
-
-
-def prediction_curves(profiles, flexor=1.0, extensor=1.0):
-    _, _, data = example()
-    features = data["query_x"]
-    if (flexor, extensor) != (1.0, 1.0):
-        if not all(0 <= g <= 2 for g in (flexor, extensor)):
-            raise ValueError("EMG gain must be between 0 and 2.")
-        # A constant nonnegative gain commutes with the causal filters, RMS and window means.
-        gain = [flexor if name.startswith("F") else extensor for name in profiles[0].electrodes]
-        features = features * np.tile(gain, 3)
-    return [percent_mvc(profile.predict(features), data["mvc_scales"]) for profile in profiles]
-
-
-def replay(readings, seconds):
-    _, directional, data = example()
-    profiles, samples, volts, count, paired = fit_profiles(readings, seconds)
-    measured = data["measured_pct_mvc"]
-    predictions = prediction_curves(profiles)
-    errors = np.array(predictions) - measured
-    # Keep one error per finger and method. The trial summary weights all five fingers equally.
-    metrics = {"rmse": np.sqrt(np.mean(errors**2, axis=1)).T.tolist(),
-               "mae": np.mean(np.abs(errors), axis=1).T.tolist()}
-    other = 25 if seconds == 5 else 5
-    x, y, _ = window_pairs(data, samples, volts, other)
-    window_rmse = {seconds: float(np.mean([row[2] for row in metrics["rmse"]])), other: None}
-    if len(y):
-        curve, = prediction_curves([fit_wearer(directional, x, y)])
-        window_rmse[other] = float(np.sqrt(np.mean((curve - measured)**2, axis=0)).mean())
-    ends = data["support_ends"]
-    flexors = np.array([name.startswith("F") for name in profiles[0].electrodes])
-    editor = []
-    for at, force in zip(samples, volts, strict=True):
-        i = np.searchsorted(ends, at, side="right") - 1
-        end = int(ends[i]) if i >= 0 and at - ends[i] < WINDOW else None
-        rms_mv = None
-        if end is not None:
-            recent = data["support_x"][i, :len(flexors)] * 1000
-            rms_mv = [float(recent[flexors].mean()), float(recent[~flexors].mean())]
-        editor.append(dict(sample=int(at), volts=force.tolist(), end=end, rms_mv=rms_mv))
-    return dict(seconds=seconds, readings=count, paired=paired, rows=editor, metrics=metrics, window_rmse=window_rmse,
-                time=data["time_s"].tolist(), forces=[c.T.round(4).tolist() for c in [measured, *predictions]])
 
 
 @cache
@@ -250,7 +171,7 @@ def returning_wearers():
 
 
 @app.route("/", methods=["GET", "POST"])
-def index():
+def index(*, pages=False):
     default = LABELS.read_text()
     readings = default if request.method == "GET" else request.form.get("readings", "")
     seconds = 25 if request.method == "GET" else request.form.get("seconds", type=int)
@@ -260,8 +181,13 @@ def index():
     except (ValueError, csv.Error) as exc:
         result, error = None, str(exc)
     data = example()[2]
-    return render_template("calibration.html", readings=readings, default_readings=default, seconds=seconds,
-                           result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
+
+    def asset_url(endpoint, **values):
+        path = url_for(endpoint, **values)
+        return path.lstrip("/") if pages else path
+
+    return render_template("calibration.html", url_for=asset_url, pages=pages, readings=readings,
+                           default_readings=default, seconds=seconds, result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
                            wearable_scores=wearable_model_scores(),
                            transfer=returning_wearers(), electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
@@ -278,11 +204,10 @@ def refit():
 @app.post("/api/input")
 def adjust_input():
     try:
-        profiles, *_ = fit_profiles(request.form.get("readings", ""), request.form.get("seconds", type=int))
         flexor = float(request.form.get("flexor", "1"))
         extensor = float(request.form.get("extensor", "1"))
-        curves = prediction_curves(profiles, flexor, extensor)
-        return {"predictions": [c.T.round(4).tolist() for c in curves]}
+        return adjusted_predictions(request.form.get("readings", ""), request.form.get("seconds", type=int),
+                                    flexor, extensor)
     except (ValueError, csv.Error) as exc:
         return {"error": str(exc)}, 400
 
@@ -315,4 +240,11 @@ def plot_library():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8050)
-    app.run(host="127.0.0.1", port=parser.parse_args().port)
+    parser.add_argument("--export-pages", type=Path, metavar="DIR", help="build the GitHub Pages site")
+    args = parser.parse_args()
+    if args.export_pages:
+        from export_pages import export_pages
+        with app.test_request_context("/"):
+            export_pages(args.export_pages, app, index(pages=True)[0])
+    else:
+        app.run(host="127.0.0.1", port=args.port)

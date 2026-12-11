@@ -276,7 +276,7 @@ function drawRaw() {
   ctx.stroke();
 }
 byId("electrode").onchange = drawRaw;
-fetch("/recording/emg.f32").then(response => {
+fetch("recording/emg.f32").then(response => {
   if (!response.ok) throw new Error();
   return response.arrayBuffer();
 }).then(buffer => { rawSignal = new Float32Array(buffer); drawRaw(); })
@@ -369,6 +369,38 @@ function displayInput(values, predicted) {
   renderMetrics();
   if (activeView === "replay") { drawForce(); updateFrame(); }
 }
+
+let modelWorker;
+async function requestModel(action, body, signal) {
+  if (boot.pages) {
+    modelWorker ??= new Worker("static/model-worker.js");
+    const worker = modelWorker;
+    const {port1, port2} = new MessageChannel();
+    return new Promise((resolve, reject) => {
+      function failed() {
+        port1.close();
+        if (modelWorker === worker) {
+          worker.terminate();
+          modelWorker = null;
+        }
+        reject(new Error("Could not start the calibration worker. Please retry."));
+      }
+      worker.addEventListener("error", failed, {once: true});
+      port1.onmessage = ({data}) => {
+        worker.removeEventListener("error", failed);
+        port1.close();
+        if (data.error) reject(new Error(data.error));
+        else resolve(data);
+      };
+      worker.postMessage({action, fields: Object.fromEntries(body)}, [port2]);
+    });
+  }
+  const response = await fetch("api/" + action, {method: "POST", body, signal});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
 function cancelGainRequest() {
   clearTimeout(gainTimer);
   gainVersion++;
@@ -392,10 +424,8 @@ function changeGains() {
     gainRequest = new AbortController();
     const body = new URLSearchParams({readings: appliedCsv, seconds: profile.seconds, flexor: values[0], extensor: values[1]});
     try {
-      const response = await fetch("/api/input", {method: "POST", body, signal: gainRequest.signal});
-      const data = await response.json();
+      const data = await requestModel("input", body, gainRequest.signal);
       if (version !== gainVersion) return;
-      if (!response.ok) throw new Error(data.error);
       displayInput(values, data.predictions);
       byId("gain-status").textContent = "Showing predictions for the adjusted input.";
     } catch (error) {
@@ -529,9 +559,7 @@ form.onsubmit = async event => {
   buttons.forEach(control => { control.disabled = true; });
   byId("fit-status").textContent = "Fitting both models…"; byId("fit-error").textContent = "";
   try {
-    const response = await fetch("/api/fit", {method: "POST", body});
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error);
+    const result = await requestModel("fit", body);
     const previousError = profile && profile.seconds === result.seconds && appliedCsv !== body.get("readings")
       ? mean("rmse", 2) : null;
     cancelGainRequest();

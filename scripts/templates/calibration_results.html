@@ -59,7 +59,7 @@
           {% endfor %}</tbody>
         </table>
         <p>The 25-second fit lowered the mean by {{ '%.2f'|format(-(full.delta_points|float)) }} MVC points (95% interval {{ '%.2f'|format(-(full.ci95_high|float)) }}–{{ '%.2f'|format(-(full.ci95_low|float)) }}). Wearer 15 contributed the largest reduction. The other five averaged 1.44 points.</p></details>
-        <a class="text-link" href="{{ url_for('study_scores', study='returning-wearers') }}">Download returning-wearer comparisons</a>
+        <a class="text-link" download href="{{ url_for('study_scores', study='returning-wearers') }}">Download returning-wearer comparisons</a>
       </article>
       <article>
         <h3>First-time wearers <small>16 electrodes</small></h3>

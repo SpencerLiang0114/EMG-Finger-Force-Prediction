@@ -60,7 +60,7 @@
       <details open><summary>Paired scores and uncertainty</summary>
         <p>The hybrid lowered mean RMSE by {{ '%.3f'|format(-(hybrid.delta_points|float)) }} MVC points (paired 95% participant-bootstrap interval {{ '%.3f'|format(-(hybrid.ci95_high|float)) }}–{{ '%.3f'|format(-(hybrid.ci95_low|float)) }}). Each wearer contributed ten trials per finger.</p>
         <p>FIR reproduced the published 8.57% MVC. Of the four recurrent and convolutional alternatives, the causal CNN came closest to the hybrid at {{ '%.4f'|format(paper.cnn) }}% MVC on the same trials.</p>
-        <a class="source-link" href="{{ url_for('study_scores', study='finger-hybrid') }}">Download paired scores</a>
+        <a class="source-link" download href="{{ url_for('study_scores', study='finger-hybrid') }}">Download paired scores</a>
         <a class="source-link" href="https://doi.org/10.1109/TNSRE.2021.3082551" target="_blank" rel="noreferrer">Original FIR benchmark · Jiang et al., Table VII</a>
       </details>
     </section>
@@ -97,7 +97,7 @@
         {% endfor %}
       </tbody>
     </table></div>
-    <a class="source-link" href="{{ url_for('study_scores', study='wearable-models') }}">Download model scores (CSV)</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='wearable-models') }}">Download model scores (CSV)</a>
   </section>
   <nav id="benchmark-links" class="result-links" aria-label="Related experiments">
     <a class="text-link" href="#pipeline/acquire">Explore the recording setup</a>

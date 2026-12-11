@@ -6,8 +6,9 @@ import unittest
 import numpy as np
 
 from force_signal import EMG_HZ, FINGERS
-from replay_calibration import CALIBRATION, DIRECTIONAL, HYBRID, LABELS, RESULTS, app, cohort, example, fit_profiles, paper_results
+from replay_calibration import CALIBRATION, DIRECTIONAL, HYBRID, LABELS, RESULTS, app, cohort, example, paper_results
 from replay_calibration import wearable_model_scores
+from replay_model import fit_profiles
 from reproduce_random import percent_mvc
 from wearable_decoder import ELECTRODES, EMGStream, read_emg
 

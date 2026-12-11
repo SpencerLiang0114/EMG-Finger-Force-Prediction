@@ -1,6 +1,8 @@
 # EMG finger force prediction and calibration
 
-This local web app predicts thumb, index, middle, ring, and little-finger force from forearm EMG. Replay a HySER recording, change the EMG amplitude, or fit the model with measured forces from a separate calibration trial.
+This web app predicts thumb, index, middle, ring, and little-finger force from forearm EMG. Replay a HySER recording, change the EMG amplitude, or fit the model with measured forces from a separate calibration trial.
+
+[Open the live demo on GitHub Pages](https://spencerliang0114.github.io/EMG-Finger-Force-Prediction/)
 
 ## Run locally
 

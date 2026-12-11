@@ -3,7 +3,6 @@
 import csv
 
 import numpy as np
-import wfdb
 
 from force_signal import FINGERS, validate_measurements
 from result_io import save_csv
@@ -13,6 +12,8 @@ FORCE_COLUMNS = tuple(f"{finger}_v" for finger in FINGERS)
 
 
 def read_volts(path, hz, channels, *, names=None, start=0, stop=None):
+    import wfdb
+
     record = wfdb.read_record(path, layout="uniform", channel_names=names, start=start, stop=stop)
     values = record.signals.values
     if record.metadata.fs != hz or values.shape[1] != channels:
