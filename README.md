@@ -12,14 +12,14 @@ Run this command from the repository root with uv installed. [Install uv](https:
 uv run --python 3.12 scripts/replay_calibration.py
 ```
 
-Open [the replay](http://127.0.0.1:8050/#replay). On the first run, uv installs Python 3.12 if needed and the script’s pinned dependencies. The trained models, example measurements, replay signals, and chart assets are included in the repository. The demo runs on CPU and works offline after setup.
+Open the [calibrated replay in Results](http://127.0.0.1:8050/#results/replay). On the first run, uv installs Python 3.12 if needed and the script’s pinned dependencies. The trained models, example measurements, replay signals, and chart assets are included in the repository. The demo runs on CPU and works offline after setup.
 
 ## Try the demo
 
 1. **Replay recorded data.** Press **Play** or scrub the timeline. Select a finger to compare its measured force with predictions before and after calibration. The five-finger panel reports all outputs at the selected instant. Negative values indicate flexion and positive values indicate extension.
 2. **Change the EMG.** In **Adjust EMG input**, move the flexor or extensor gain and watch the predictions update. Select **Restore recorded EMG** to compare them with the original force measurements again.
-3. **Fit a personal model.** Open **Calibration**, select a trial 1 reading, and enter the five measured fingertip voltages. Each timestamp identifies the corresponding recorded EMG window. You can also paste timestamped rows under **Edit measurement CSV**. Select **Refit models**, then **View trial 5 force traces** to see the effect on a separate recording. **Restore example** recovers the original measurements.
-4. **Compare wearable models.** In **Results**, the **16-electrode models on new wearers** table shows day-one and day-two error after 25 seconds of calibration, both for individual models and for their equal-weight blends with directional ridge.
+3. **Fit a personal model.** Open **Calibration**, select a trial 1 reading, and enter the five measured fingertip voltages. Each timestamp identifies the corresponding recorded EMG window. You can also paste timestamped rows under **Edit measurement CSV**. Select **Refit models**, then **Replay trial 5 in Results** to see the effect on a separate recording. **Restore example** recovers the original measurements.
+4. **Compare models.** In **Results**, **Within-person benchmark** ranks the 256-electrode models across 200 held-out trials. Under **Calibrated replay**, the **16-electrode models on new wearers** table reports day-one and day-two error after 25 seconds of calibration, both for individual models and for their equal-weight blends with directional ridge.
 
 ![Trial 5 replay showing recorded EMG, the five fingertip readouts, measured and predicted thumb force, and mean error before and after calibration.](results/directional_calibration/replay.png)
 

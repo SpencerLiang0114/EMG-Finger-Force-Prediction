@@ -24,8 +24,8 @@
     <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
   </form>
   <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title" tabindex="-1">
-    <div class="panel-head"><h2 id="profile-title">Directional calibration replay</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 5</span></div>
-    <p class="fine" id="record-selection" {% if replay_day != 1 %}hidden{% endif %}>Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
+    <div class="panel-head"><h2 id="profile-title">Error after calibration</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 5</span></div>
+    <p class="fine" data-reference-selection {% if replay_day != 1 %}hidden{% endif %}>Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
     <div id="fit-result" {% if not result %}hidden{% endif %}>
       <div class="fit-outcome">
         <p id="fit-window-label"></p>
@@ -40,7 +40,7 @@
         </figure>
         <p id="signed-comparison"></p>
       </div>
-      <a class="text-link" href="#replay">View trial 5 force traces <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#results/replay">Replay trial 5 in Results <span aria-hidden="true">→</span></a>
     </div>
     <p id="fit-empty" {% if result %}hidden{% endif %}>Fit trial 1 measurements to see the trial 5 result.</p>
   </section>

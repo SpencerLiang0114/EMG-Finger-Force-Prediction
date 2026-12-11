@@ -8,6 +8,7 @@ const csv = byId("readings");
 const seek = byId("seek");
 const plot = byId("force-plot");
 const rawCanvas = byId("raw-plot");
+const replayPanel = byId("calibrated-replay");
 const chartFont = {family: "DM Sans, Arial, sans-serif", size: 11};
 const plotConfig = {responsive: true, displayModeBar: false, scrollZoom: false};
 const traceNames = ["Measured", "Before calibration", "Signed fit", "After calibration"];
@@ -35,7 +36,6 @@ let csvEdited = false;
 let day = "2";
 let playing = false;
 let animation;
-let activeView;
 let gainTimer;
 let gainRequest;
 let gainVersion = 0;
@@ -59,14 +59,14 @@ const viewNames = all("[data-view]").map(panel => panel.dataset.view);
 const stageNames = all("[data-stage]").map(panel => panel.dataset.stage);
 
 function route(scroll = true) {
-  if (location.hash === "#results/hybrid-calibration") history.replaceState(history.state, "", "#calibration");
+  if (location.hash === "#replay") history.replaceState(history.state, "", "#results/replay");
+  else if (location.hash === "#results/hybrid-calibration") history.replaceState(history.state, "", "#calibration");
   else if (location.hash === "#results/calibration") history.replaceState(history.state, "", "#calibration/replay");
+  if (!profile && location.hash === "#results/replay") history.replaceState(history.state, "", "#calibration");
   const [page, key] = location.hash.slice(1).split("/");
   if (page === "main") { byId("main").focus(); return; }
-  const lastView = activeView;
   const focused = document.activeElement;
-  activeView = viewNames.includes(page) ? page : (profile ? "overview" : "calibration");
-  if (!profile && activeView === "replay") activeView = "calibration";
+  const activeView = viewNames.includes(page) ? page : (profile ? "overview" : "calibration");
   const stage = stageNames.includes(key) ? key : (profile ? "acquire" : "calibration");
   all("[data-view]").forEach(section => { section.hidden = section.dataset.view !== activeView; });
   all("[data-nav]").forEach(link => {
@@ -78,18 +78,24 @@ function route(scroll = true) {
     if (link.dataset.stageLink === stage) link.setAttribute("aria-current", "step");
     else link.removeAttribute("aria-current");
   });
-  if (lastView !== activeView) pause();
-  all("#benchmark-results, #model-comparison, #wearable-comparison").forEach(section => {
-    section.hidden = key === "recording";
+  const replayOpen = activeView === "results" && key === "replay";
+  if (!replayPanel.hidden && !replayOpen) pause();
+  replayPanel.hidden = !replayOpen;
+  byId("benchmark-results").hidden = replayOpen;
+  all(".results-nav a").forEach(link => {
+    if (byId(link.getAttribute("aria-controls")).hidden) link.removeAttribute("aria-current");
+    else link.setAttribute("aria-current", "location");
   });
-  byId("back-to-benchmark").hidden = !key;
-  if (activeView === "results") drawBenchmark();
-  if (activeView === "replay" && profile) { drawForce(); updateFrame(); }
+  if (replayOpen) { drawForce(); updateFrame(); }
+  else if (activeView === "results") drawBenchmark();
   if (activeView === "evidence") drawCohort();
-  document.title = byId("view-" + activeView).querySelector("h1").textContent + " · EMGForce";
-  const replayResult = activeView === "calibration" && key === "replay" ? byId("calibration-results") : null;
-  if (scroll && focused?.closest("[hidden]")) (replayResult || byId("main")).focus({preventScroll: true});
-  if (replayResult) replayResult.scrollIntoView();
+  const title = replayOpen ? "Calibrated replay · Results" : byId("view-" + activeView).querySelector("h1").textContent;
+  document.title = title + " · EMGForce";
+  let target;
+  if (activeView === "calibration" && key === "replay") target = byId("calibration-results");
+  if (activeView === "results" && key === "recording") target = byId("benchmark-recording");
+  if (scroll && focused?.closest("[hidden]")) (target || byId("main")).focus({preventScroll: true});
+  if (target) target.scrollIntoView();
   else if (scroll) window.scrollTo(0, 0);
 }
 document.querySelector(".skip").onclick = event => {
@@ -239,7 +245,7 @@ plot.addEventListener("click", event => {
 });
 
 function drawRaw() {
-  if (!profile || activeView !== "replay") return;
+  if (replayPanel.hidden) return;
   const rect = rawCanvas.getBoundingClientRect();
   if (!rect.width) return;
   const ratio = window.devicePixelRatio || 1;
@@ -364,7 +370,6 @@ function renderMetrics() {
   byId("metric-definition").textContent = metric === "rmse"
     ? "Root mean squared error gives larger misses more weight. Lower values mean closer agreement with the force sensor."
     : "Mean absolute error measures the average size of a miss, counting flexion and extension errors by magnitude.";
-  byId("error-context").textContent = "% MVC · Five-finger mean after a " + profile.seconds + "-second fit on trial 1.";
   const body = byId("score-rows");
   body.replaceChildren();
   profile.metrics[metric].forEach((row, i) => {
@@ -380,9 +385,9 @@ function displayInput(values, predicted) {
   gains = values;
   forces = predicted ? [null, ...predicted] : profile.forces;
   byId("source-label").textContent = isAdjusted() ? "Adjusted EMG" : "Recorded EMG";
-  document.querySelector(".monitor").classList.toggle("adjusted", isAdjusted());
+  plot.closest(".monitor").classList.toggle("adjusted", isAdjusted());
   renderMetrics();
-  if (activeView === "replay") { drawForce(); updateFrame(); }
+  if (!replayPanel.hidden) { drawForce(); updateFrame(); }
 }
 
 let modelWorker;
@@ -460,6 +465,7 @@ byId("reset-input").onclick = () => {
 function renderProfile() {
   const before = mean("rmse", 0), after = mean("rmse", 2);
   const delta = Number((after - before).toFixed(2));
+  byId("replay-seconds").textContent = profile.seconds;
   byId("fit-window-label").textContent = "Directional model after " + profile.seconds + " seconds";
   byId("fit-rmse").textContent = after.toFixed(2);
   byId("fit-delta").textContent = delta === 0 ? "Matches the population model to 0.01 MVC points"
@@ -609,7 +615,7 @@ function selectReplayDay(nextDay) {
   frame = nearestFrame(time);
   all("[data-replay-day]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.replayDay === replayDay)));
   all("[data-session-label]").forEach(label => { label.textContent = replayDay; });
-  byId("record-selection").hidden = replayDay !== "1";
+  all("[data-reference-selection]").forEach(note => { note.hidden = replayDay !== "1"; });
   byId("fit-status").textContent = "";
   byId("fit-error").textContent = "";
   loadRaw(replayDay);
