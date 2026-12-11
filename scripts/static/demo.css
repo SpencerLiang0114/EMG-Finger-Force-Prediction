@@ -45,12 +45,13 @@ h2{font-size:clamp(18px,1.6vw,22px);line-height:1.2;font-weight:650;letter-spaci
 .overview-setup small{font-size:11px;font-weight:400;color:var(--muted)}
 .overview-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);align-items:center;gap:14px 24px;margin-block-start:16px;padding:14px clamp(16px,2.4vw,32px);border-radius:13px;background:var(--chart);color:#f4f8ff}
 .overview-result p{max-inline-size:49ch;margin-block-start:5px;font-size:13px;color:#c9d8e6}
-.overview-scores{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.overview-scores>div{padding-inline-start:clamp(9px,2vw,26px);border-inline-start:1px solid #536f87}
+.overview-scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.5rem),1fr));gap:14px 8px}
+.overview-scores>div{display:grid;grid-row:span 2;grid-template-rows:1fr auto;grid-template-rows:subgrid;row-gap:0;padding-inline-start:clamp(9px,2vw,26px);border-inline-start:1px solid #536f87}
 .overview-scores dt{font-size:13px;color:#c9d8e6}
 .overview-scores dd{font-variant-numeric:tabular-nums;font-size:clamp(1.75rem,3vw,2.6rem);line-height:1.12;letter-spacing:-.05em}
 .overview-scores>div:last-child dd{color:var(--signal);font-weight:650}
-.overview-actions{display:flex;justify-content:flex-end;margin-block-start:14px}
+.overview-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 18px;margin-block-start:14px}
+.overview-actions .text-link{margin-block-start:0;padding-block:8px}
 .record-id{display:flex;gap:12px;color:var(--muted);font-size:13px;align-items:center}
 .evidence-grid{display:grid;gap:18px;align-items:stretch}
 .panel,.stage-panel{background:white;border:1px solid var(--rule);border-radius:13px;min-width:0}
@@ -493,7 +494,7 @@ footer div{display:flex;gap:12px}.footer-brand{font-weight:700;color:var(--ink)}
   .mast-inner,main,footer{width:calc(100% - 28px)}.monitor,.panel{padding:15px}
   .mast nav{min-width:0;gap:0 4px}.mast nav a{font-size:13px}
   .overview-brief section{grid-template-columns:minmax(0,1fr);gap:4px}
-  .overview-scores{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}
+  .overview-actions{justify-content:flex-start}
   .trace-legend{column-gap:13px}.trace-legend button{font-size:11px}.line{width:13px}
   .benchmark-readouts{column-gap:0;grid-template-columns:1fr .8fr 1.2fr .85fr}
   .benchmark-readouts button{padding-inline:2px}
