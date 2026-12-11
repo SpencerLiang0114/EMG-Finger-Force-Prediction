@@ -202,6 +202,28 @@ class ReplayAppTests(unittest.TestCase):
             np.testing.assert_allclose(first_pair["rms_mv"], [recent[8:].mean(), recent[:8].mean()])
             for f, finger in enumerate(FINGERS):
                 for column, method in enumerate(("directional_population", "legacy_sparse", "replay")):
+    def test_paired_replay_selection_and_correlation_match_the_held_out_traces(self):
+        reductions = {}
+        with (DIRECTIONAL / "replay_scores.csv").open() as stream:
+            for row in csv.DictReader(stream):
+                if row["protocol"] == "reference" and row["calibration_s"] == "25":
+                    pair = int(row["subject"]), int(row["test_trial"])
+                    reductions.setdefault(pair, []).append(float(row["before_rmse_pct_mvc"]) - float(row["rmse_pct_mvc"]))
+        self.assertEqual(len(reductions), 12)
+        self.assertEqual(max(reductions, key=lambda pair: np.mean(reductions[pair])), (20, 5))
+
+        correlations = []
+        for day in (1, 2):
+            labels = (DIRECTIONAL / f"subject20_s{day}_t1_5hz.csv").read_text()
+            result = self.client.post("/api/fit", data=dict(day=day, seconds=25, readings=labels)).get_json()
+            measured, _, _, fitted = np.array(result["forces"])
+            expected = [np.corrcoef(m, f)[0, 1] for m, f in zip(measured, fitted, strict=True)]
+            np.testing.assert_allclose(result["correlation"], expected, atol=1e-6)
+            correlations.append(expected)
+        index = FINGERS.index("index")
+        self.assertEqual(np.argmax(np.mean(correlations, axis=0)), index)
+        np.testing.assert_allclose(np.array(correlations)[:, index], [0.866, 0.955], atol=0.0005)
+
                     expected = rows[method, 0 if column == 0 else seconds, finger]
                     for metric in ("rmse", "mae"):
                         self.assertAlmostEqual(result["metrics"][metric][f][column],

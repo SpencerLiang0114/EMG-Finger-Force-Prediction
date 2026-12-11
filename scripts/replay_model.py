@@ -100,6 +100,8 @@ def replay(readings, seconds, day=1):
     # Keep one error per finger and method. The trial summary weights all five fingers equally.
     metrics = {"rmse": np.sqrt(np.mean(errors**2, axis=1)).T.tolist(),
                "mae": np.mean(np.abs(errors), axis=1).T.tolist()}
+    correlation = [float(np.corrcoef(actual, fitted)[0, 1]) if np.ptp(actual) and np.ptp(fitted) else None
+                   for actual, fitted in zip(measured.T, predictions[-1].T, strict=True)]
     other = 25 if seconds == 5 else 5
     x, y, _ = window_pairs(data, samples, volts, other)
     window_rmse = {seconds: float(np.mean([row[2] for row in metrics["rmse"]])), other: None}
@@ -118,7 +120,8 @@ def replay(readings, seconds, day=1):
             rms_mv = [float(recent[flexors].mean()), float(recent[~flexors].mean())]
         editor.append(dict(sample=int(at), volts=force.tolist(), end=end, rms_mv=rms_mv))
     return dict(seconds=seconds, readings=count, paired=paired, rows=editor, metrics=metrics, window_rmse=window_rmse,
-                time=data["time_s"].tolist(), forces=[c.T.round(4).tolist() for c in [measured, *predictions]])
+                time=data["time_s"].tolist(), forces=[c.T.round(4).tolist() for c in [measured, *predictions]],
+                correlation=correlation)
 
 
 def adjusted_predictions(readings, seconds, flexor, extensor, day=1):

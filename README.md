@@ -16,12 +16,12 @@ Open the [calibrated replay in Results](http://127.0.0.1:8050/#results/replay). 
 
 ## Try the demo
 
-1. **Replay recorded data.** In **Results → Calibrated replay**, choose day 1 or 2 and select a finger. The five-finger panel shows measured, before-fit and after-fit force at the cursor. The error card reports RMSE or MAE for the selected finger over all 1,060 scored timestamps. Negative force indicates flexion and positive force indicates extension.
-2. **Change the EMG.** Under **Forearm EMG input**, move the flexor or extensor gain and watch the predictions update. Select **Restore recorded EMG** to compare them with the original force measurements again.
-3. **Fit a personal model.** Under **Trial 1 → Wearer calibration**, open **Edit measurements**, select a reading, and enter the five measured fingertip voltages. Each timestamp identifies the corresponding recorded EMG window. You can also paste timestamped rows under **Edit measurement CSV**. Select **Refit models** to update the trial 5 replay and its error comparisons below. **Restore example** recovers the original measurements.
+1. **Compare both days.** In **Results → Calibrated replay**, press **Play** or scrub either graph. Both show participant 20’s trial 5 on the same time and force scales. The initial index-finger trace has a calibrated Pearson correlation of 0.866 on day one and 0.955 on day two across all 1,060 scored timestamps. Choose another finger to compare the same movement channel on both days.
+2. **Inspect the signals.** Expand a day’s **five-finger output** to see forces at the playhead, or open its **forearm EMG input** to adjust flexor and extensor gain. **Restore recorded EMG** returns that day to the measured input.
+3. **Fit a personal model.** Under **Trial 1 → Wearer calibration**, choose a day’s calibration window or select **Edit readings** to change the five fingertip voltages paired with a recorded EMG window. You can also paste rows under **Edit measurement CSV**. **Refit models** updates that day’s trial 5 graph and errors. **Restore example** recovers its original measurements.
 4. **Check other wearers.** **Evidence** opens on the day-two comparison between trial-rotation α and the original 0.25 grid. Switch days or calibration budgets to see where each method helped. Each bar averages five fingers and four held-out trials for one wearer. The selector also includes the directional replay and population models.
 
-![Participant 20’s day-one little-finger replay with measured, uncalibrated and calibrated forces. The 25-second fit lowers little-finger RMSE from 26.84 to 13.04% MVC.](results/directional_calibration/replay.png)
+![Synchronized day-one and day-two index-finger force traces for participant 20’s held-out trial 5.](results/directional_calibration/replay.png)
 
 ## Model and calibration
 

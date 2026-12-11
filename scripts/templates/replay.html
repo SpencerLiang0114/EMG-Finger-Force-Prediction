@@ -1,86 +1,118 @@
-{% from 'replay_controls.html' import replay_controls %}
+{% from 'replay_controls.html' import replay_chart, replay_transport %}
 <section id="calibrated-replay" aria-labelledby="replay-link"{% if not error %} hidden{% endif %}>
-  {% include 'calibration_form.html' %}
+  <section id="calibration-setup" aria-labelledby="calibration-heading" tabindex="-1">
+    <header class="replay-context">
+      <h2 class="trial-heading" id="calibration-heading"><small>Trial 1</small>Wearer calibration</h2>
+      <span>Participant 20 · 16 electrodes</span>
+    </header>
+    <div class="day-pair setup-pair">
+      {% for day, recording in recordings.items() %}
+        {% set prefix = 'day' ~ day ~ '-' %}
+        {% set day_error = error if day == replay_day else none %}
+        {% set selected_seconds = (seconds if seconds in (5, 25) else 25) if day == replay_day else 25 %}
+        {% include 'calibration_form.html' %}
+      {% endfor %}
+    </div>
+  </section>
 
-  <section id="trial-replay" aria-labelledby="replay-heading"{% if not result %} hidden{% endif %}>
+  <section id="trial-replay" aria-labelledby="replay-heading">
     <header class="replay-context">
       <h2 class="trial-heading" id="replay-heading"><small>Trial 5</small>Held-out force replay</h2>
-      <span>Directional ridge · <b id="replay-seconds">{{ seconds }}</b>-second fit</span>
+      <label class="select-label" for="replay-finger">Finger
+        <select id="replay-finger">{% for finger in fingers %}<option value="{{ loop.index0 }}"{% if finger == 'index' %} selected{% endif %}>{{ finger|title }}</option>{% endfor %}</select>
+      </label>
     </header>
-    <div class="replay-instrument">
-      <div class="replay-grid">
-        <section class="monitor" aria-labelledby="trace-title">
-          <div class="monitor-head"><div><div class="monitor-kicker"><span class="signal-dot"></span><span id="source-label">Recorded EMG</span></div><h3 id="trace-title">Thumb force</h3></div><span class="unit-mark">% MVC</span></div>
-          <div id="trace-legend" class="trace-legend" aria-label="Visible force traces">
-            <button type="button" data-series="0" aria-pressed="true"><i class="line measured"></i>Measured</button>
-            <button type="button" data-series="1" aria-pressed="true"><i class="line before"></i>Before calibration</button>
-            <button type="button" data-series="3" aria-pressed="true"><i class="line after"></i>After calibration</button>
-            <button type="button" data-series="2" aria-pressed="false"><i class="line signed"></i>Signed fit</button>
+    <div class="monitor paired-monitor">
+      <div class="day-pair">
+        {% for day, recording in recordings.items() %}
+        <section class="day-trace" aria-labelledby="day{{ day }}-trace-title">
+          <header class="monitor-head"><h3 id="day{{ day }}-trace-title">Day {{ day }}</h3>
+            <span class="fit-label" id="day{{ day }}-fit-label"></span>
+          </header>
+          <div id="day{{ day }}-signal"{% if not recording.result %} hidden{% endif %}>
+            <div class="trace-legend day-readouts" role="group" aria-label="Day {{ day }} force at the playhead in % MVC">
+              {% for series, label, style in [(0,'Measured','measured'),(1,'Before fit','before'),(3,'After fit','after'),(2,'Signed fit','signed')] %}
+              <button type="button" data-series="{{ series }}" aria-pressed="{{ 'false' if series == 2 else 'true' }}"><span><i class="line {{ style }}"></i>{{ label }}</span><strong>—</strong></button>
+              {% endfor %}
+            </div>
+            {{ replay_chart('day' ~ day ~ '-plot', 'Day ' ~ day ~ ' index force in percent MVC') }}
+            <div class="trace-statistics"><span>Trial RMSE <b id="day{{ day }}-trace-error"></b></span><span>Pearson r <b id="day{{ day }}-correlation"></b></span></div>
           </div>
-          {{ replay_controls('force-plot', 'Signed thumb force over the held-out trial') }}
+          <p class="empty-day" id="day{{ day }}-empty"{% if recording.result %} hidden{% endif %}>Fit day {{ day }} readings to replay this recording.</p>
         </section>
-        <section class="finger-panel panel" aria-labelledby="output-title">
-          <div class="panel-head"><h3 id="output-title">Five-finger output</h3><span class="unit">% MVC</span></div>
+        {% endfor %}
+      </div>
+      {{ replay_transport() }}
+    </div>
+    <div class="day-pair replay-inspectors">
+      {% for day in (1,2) %}{% set prefix = 'day' ~ day ~ '-' %}
+      <section id="{{ prefix }}inspector" aria-label="Day {{ day }} signal inspector"{% if not recordings[day].result %} hidden{% endif %}>
+        <details class="finger-panel"><summary>Day {{ day }} five-finger output</summary>
           <div class="finger-head"><span>Finger</span><span>Measured</span><span>Before fit</span><span>After fit</span></div>
           <div class="finger-rows" role="group" aria-label="Finger to inspect">
           {% for finger in fingers %}
-            <button class="finger-row" type="button" data-finger="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+            <button class="finger-row" type="button" data-finger="{{ loop.index0 }}" aria-pressed="{{ 'true' if finger == 'index' else 'false' }}">
               <span><i aria-hidden="true"></i>{{ finger|title }}</span><span class="measured-value"></span><span class="before-value"></span><span class="fit-value"></span>
             </button>
           {% endfor %}
           </div>
           <p class="sign-key"><b>−</b> Flexion <span></span> <b>+</b> Extension</p>
-        </section>
-      </div>
-      <details class="input-panel" id="emg-input">
-        <summary>Forearm EMG input</summary>
-        <div class="input-controls">
-          <div>
-            <div class="panel-head">
-              <label class="select-label"><span>Electrode</span><select id="electrode">{% for electrode in electrodes %}<option value="{{ loop.index0 }}">{{ electrode }} · {{ 'flexor' if electrode.startswith('F') else 'extensor' }}</option>{% endfor %}</select></label>
+        </details>
+        <details class="input-panel" id="{{ prefix }}emg-input">
+          <summary>Day {{ day }} forearm EMG input</summary>
+          <div class="input-controls">
+            <div>
+              <div class="panel-head">
+                <label class="select-label"><span>Electrode</span><select id="{{ prefix }}electrode">{% for electrode in electrodes %}<option value="{{ loop.index0 }}">{{ electrode }} · {{ 'flexor' if electrode.startswith('F') else 'extensor' }}</option>{% endfor %}</select></label>
+              </div>
+              <div class="raw-chart"><canvas class="raw-plot" id="{{ prefix }}raw-plot" role="img" aria-label="Recorded voltage over the 410 milliseconds preceding the force prediction"></canvas></div>
+              <div class="axis-caption"><span>−410 ms</span><span>Current prediction</span></div>
             </div>
-            <div class="raw-chart"><canvas id="raw-plot" role="img" aria-label="Recorded voltage over the 410 milliseconds preceding the force prediction"></canvas></div>
-            <div class="axis-caption"><span>−410 ms</span><span>Current prediction</span></div>
+            <div>
+              <p>The waveform shows one electrode. Each gain scales all eight channels in its muscle group throughout the recording.</p>
+              <div class="gain-row"><label for="{{ prefix }}flexor">Flexor gain</label><input id="{{ prefix }}flexor" type="range" min="0" max="2" step="0.05" value="1"><output for="{{ prefix }}flexor" id="{{ prefix }}flexor-val">1.00×</output></div>
+              <div class="gain-row"><label for="{{ prefix }}extensor">Extensor gain</label><input id="{{ prefix }}extensor" type="range" min="0" max="2" step="0.05" value="1"><output for="{{ prefix }}extensor" id="{{ prefix }}extensor-val">1.00×</output></div>
+              <button type="button" class="quiet" id="{{ prefix }}reset-input">Restore recorded EMG</button><span role="status" class="gain-status" id="{{ prefix }}gain-status"></span>
+            </div>
           </div>
-          <div>
-            <p>The waveform shows one electrode. Each gain scales all eight channels in its muscle group throughout the recording.</p>
-            <div class="gain-row"><label for="flexor">Flexor gain</label><input id="flexor" type="range" min="0" max="2" step="0.05" value="1"><output for="flexor" id="flexor-val">1.00×</output></div>
-            <div class="gain-row"><label for="extensor">Extensor gain</label><input id="extensor" type="range" min="0" max="2" step="0.05" value="1"><output for="extensor" id="extensor-val">1.00×</output></div>
-            <button type="button" class="quiet" id="reset-input">Restore recorded EMG</button><span role="status" id="gain-status"></span>
-          </div>
-        </div>
-      </details>
+        </details>
+      </section>
+      {% endfor %}
     </div>
+    <details class="replay-selection"><summary>Recording selection</summary><p>We compared the same participant and trial across both days. Of 12 such pairs in the reference evaluation, participant 20’s trial 5 had the largest average reduction in five-finger RMSE after a 25-second fit. The index finger had the highest average calibrated correlation with measured force across the two days on this trial.</p></details>
+  </section>
 
-    <section id="calibration-results" aria-labelledby="profile-title" tabindex="-1">
-      <h2 id="profile-title">Trial 5 prediction error <small>% MVC</small></h2>
-      <div class="score-grid">
-        <section class="panel error-panel" aria-labelledby="error-title">
-          <div class="panel-head"><h3 id="error-title">Thumb error</h3><div class="segmented" role="group" aria-label="Error metric"><button type="button" data-metric="rmse" aria-pressed="true">RMSE</button><button type="button" data-metric="mae" aria-pressed="false">MAE</button></div></div>
-          <div id="error-values">
-            <div class="metric-flow"><div><span>Before calibration</span><strong id="finger-before"></strong></div><i aria-hidden="true">→</i><div><span>After calibration</span><strong id="finger-after"></strong></div></div>
-            <details><summary>Per-finger errors</summary>
-              <div class="table-scroll"><table><caption class="sr-only">Error by finger as a percentage of maximum voluntary contraction</caption><thead><tr><th>Finger</th><th>Before</th><th>Signed fit</th><th>After</th></tr></thead><tbody id="score-rows"></tbody><tfoot><tr id="mean-errors"><th scope="row">Mean</th><td></td><td></td><td></td></tr></tfoot></table></div>
-              <p id="metric-definition"></p><p>Before uses the population model. After uses the fit from trial 1. The signed fit is a separate comparison with one output per finger. Each value averages error over the whole trial.</p>
-              <p>The shared scoring interval covers 1,060 timestamps, from 2.36 to 23.05 s. It trims 100 feature windows from each end of the trial. Each finger uses its own flexion and extension MVC references.</p>
-            </details>
-          </div>
-          <p id="unscored" hidden>These gains change the EMG supplied to the decoder. The recorded force belongs to the original signal. Restore recorded EMG to score the predictions.</p>
-        </section>
-        <section class="panel window-comparison" aria-labelledby="window-title">
-          <h3 id="window-title">Calibration window comparison</h3>
+  <section id="calibration-results" aria-labelledby="profile-title" tabindex="-1">
+    <header class="replay-context">
+      <h2 id="profile-title">Prediction error <small>% MVC</small></h2>
+      <div class="segmented" role="group" aria-label="Error metric"><button type="button" data-metric="rmse" aria-pressed="true">RMSE</button><button type="button" data-metric="mae" aria-pressed="false">MAE</button></div>
+    </header>
+    <div class="day-pair score-grid">
+      {% for day in (1,2) %}{% set prefix = 'day' ~ day ~ '-' %}
+      <section class="panel" id="{{ prefix }}scores"{% if not recordings[day].result %} hidden{% endif %}>
+        <h3>Day {{ day }}</h3>
+        <div id="{{ prefix }}error-values" class="table-scroll">
+          <table class="finger-errors">
+            <caption class="sr-only">Day {{ day }} per-finger error in percent MVC</caption>
+            <thead><tr><th scope="col">Finger</th><th scope="col">Before</th><th scope="col">Signed fit</th><th scope="col">After</th></tr></thead>
+            <tbody id="{{ prefix }}score-rows"></tbody>
+            <tfoot><tr class="mean-errors" id="{{ prefix }}mean-errors"><th scope="row">Mean</th><td></td><td></td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <p class="unscored" id="{{ prefix }}unscored" hidden>Restore recorded EMG to score this day’s predictions against the force sensor.</p>
+        <div class="window-comparison">
+          <h4>Calibration window comparison</h4>
           <figure class="window-chart"><figcaption>Mean five-finger RMSE on recorded EMG</figcaption>
             {% for n, label in [(0,'Before fit'),(5,'5 seconds'),(25,'25 seconds')] %}
             <div class="window-row" data-duration="{{ n }}"><span>{{ label }}</span><i aria-hidden="true"><b></b></i><output></output></div>
             {% endfor %}
           </figure>
-          <p id="fit-delta"></p>
-        </section>
-      </div>
-      <p class="selection-note" data-reference-selection{% if replay_day != 1 %} hidden{% endif %}>This recording had the largest five-finger RMSE reduction among the 24 reference trials under the original 25-second fit.</p>
-    </section>
+          <p class="fit-delta" id="{{ prefix }}fit-delta"></p>
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+    <p class="selection-note">Each error uses 1,060 scored timestamps on the original recording. Force is expressed as a percentage of each finger’s maximum voluntary contraction.</p>
   </section>
-  <p id="fit-empty"{% if result %} hidden{% endif %}>Fit trial 1 measurements to replay trial 5.</p>
-
   {% include 'calibration_results.html' %}
 </section>
