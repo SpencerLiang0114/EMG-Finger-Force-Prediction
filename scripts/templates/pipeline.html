@@ -267,10 +267,11 @@
     </details>
     <div class="result-links"><a class="text-link" href="#calibration">Fit the directional decoder <span aria-hidden="true">→</span></a></div>
     <h3>Ridge–Transformer calibration experiment</h3>
-    {% set day_one = cohort|selectattr('session', 'equalto', '1')|first %}
     <div class="calibration-benchmark">
-      <p>Day-one RMSE (% MVC)</p>
-      <p>Original directional fit <b>{{ '%.2f'|format(day_one.comparisons.equal.before) }}</b> → hybrid <strong>{{ '%.2f'|format(day_one.per_finger_25s_rmse) }}</strong></p>
+      <p>25-second RMSE (% MVC) · 0.25 grid → continuous α with trial rotation</p>
+      {% for d in ['1', '2'] %}{% set row = updates[d, '25', 'update_rotated'] %}
+      <p>Day {{ d }} <b>{{ '%.2f'|format(row.reference_rmse_pct_mvc|float) }}</b> → <b>{{ '%.2f'|format(row.candidate_rmse_pct_mvc|float) }}</b></p>
+      {% endfor %}
       <p class="fine">20 wearers · exploratory</p>
       <a class="text-link" href="#calibration">Calibration results</a>
     </div>
@@ -283,9 +284,17 @@
       <figure aria-labelledby="hybrid-inference-title">
         <h3 id="hybrid-inference-title">Predict from EMG alone</h3>
         <img src="{{ url_for('static', filename='hybrid-calibration-inference.svg') }}" width="384" height="516"
-             alt="Each RMS history produces two equal-weight ridge and Transformer averages, one with population readouts and one with personal readouts. Subtract the population average from the personal average. Multiply the difference for each finger by its validation-selected weight from zero to one in quarter steps and add it back to the population average. On held-out trials 2–5, the model predicts five signed transducer voltages at 51.2 Hz.">
+             alt="Each RMS history produces population and personal ridge–Transformer averages. A continuous weight per finger controls how much of their difference to add to the population average. Each of the five day-one validation trials takes a turn supplying calibration readings. The other four provide the loss for learning the weights. The held-out wearer calibrates on trial 1 and gets five signed voltage predictions at 51.2 Hz on trials 2–5.">
       </figure>
     </div>
+    <details><summary>Learned α for participant 20’s fold</summary>
+      <p>Day-one participants 1–4 supplied the validation trials. Each weight gives the fraction of that finger’s personal correction used on either test day.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">Calibration</th>{% for finger in fingers %}<th scope="col">{{ finger|title }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for seconds in [5, 25] %}<tr><th scope="row">{{ seconds }} s</th>{% for finger in fingers %}<td>{{ '%.3f'|format(alphas[seconds, finger]) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+      <a class="text-link" download href="{{ url_for('study_scores', study='fitted-alphas') }}">Download weights for all folds</a>
+    </details>
     <div class="result-links">
       <a class="text-link" href="#results">View benchmark results <span aria-hidden="true">→</span></a>
       <a class="text-link" href="#evidence">See calibration across wearers</a>

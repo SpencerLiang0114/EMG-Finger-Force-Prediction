@@ -128,11 +128,33 @@ class ReplayAppTests(unittest.TestCase):
         np.testing.assert_allclose(rows["Causal Transformer"], [(11.33, 10.52), (12.02, 10.99)], atol=0.005)
         np.testing.assert_allclose(rows["Mamba-2"], [(11.90, 10.70), (12.91, 11.26)], atol=0.005)
 
+    def test_rotated_alpha_evidence_matches_each_wearer_and_the_paired_interval(self):
+        with (CALIBRATION / "update_scores.csv").open() as stream:
+            scores = list(csv.DictReader(stream))
+        with (CALIBRATION / "update_paired.csv").open() as stream:
+            pairs = {(r["session"], r["calibration_s"]): r for r in csv.DictReader(stream) if r["candidate"] == "update_rotated"}
+        for day in cohort():
+            for seconds in ("5", "25"):
+                result = day["comparisons"]["rotated_" + seconds]
+                subset = [r for r in scores if (r["session"], r["calibration_s"]) == (day["session"], seconds)]
+                for person, change in enumerate(result["wearers"], 1):
+                    original, rotated = [np.mean([float(r["rmse_pct_mvc"]) for r in subset
+                                                  if r["subject"] == str(person) and r["method"] == method])
+                                         for method in ("update_finger", "update_rotated")]
+                    self.assertAlmostEqual(change, original - rotated)
+                pair = pairs[day["session"], seconds]
+                np.testing.assert_allclose([result["before"], result["after"], *result["interval"]],
+                                           [float(pair["reference_rmse_pct_mvc"]), float(pair["candidate_rmse_pct_mvc"]),
+                                            -float(pair["ci95_high"]), -float(pair["ci95_low"])])
+                self.assertEqual(result["improved"], sum(x > 0 for x in result["wearers"]))
+
     def test_study_links_serve_the_corresponding_results_offline(self):
         page = self.client.get("/").get_data(as_text=True)
         for name, source in (("finger-hybrid", HYBRID / "paired.csv"), ("new-wearers", CALIBRATION / "paired.csv"),
                              ("returning-wearers", CALIBRATION / "transfer_paired.csv"),
                              ("replay-calibration", DIRECTIONAL / "replay_scores.csv"),
+                             ("update-weights", CALIBRATION / "update_paired.csv"),
+                             ("fitted-alphas", CALIBRATION / "update_weights.csv"),
                              ("wearable-models", RESULTS / "spatiotemporal_force/summary.csv")):
             url = f"/studies/{name}.csv"
             self.assertIn(url, page)

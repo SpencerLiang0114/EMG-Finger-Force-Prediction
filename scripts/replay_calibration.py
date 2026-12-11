@@ -140,10 +140,14 @@ def cohort():
             if (r["protocol"], r["calibration_s"]) == ("grouped", "25") and r["method"] in ("legacy_sparse", "anatomical"):
                 by_wearer[r["session"], "25", int(r["subject"]), r["method"]].append(float(r["rmse_pct_mvc"]))
     with (CALIBRATION / "scores.csv").open() as stream:
-        scored = methods | {("5", "directional"), ("25", "directional")}
+        scored = methods | {("5", "directional"), ("25", "directional"), ("25", "update_finger")}
         for r in csv.DictReader(stream):
             if (r["calibration_s"], r["model"]) in scored:
                 by_wearer[r["session"], r["calibration_s"], int(r["subject"]), r["model"]].append(float(r["rmse_pct_mvc"]))
+    with (CALIBRATION / "update_scores.csv").open() as stream:
+        for r in csv.DictReader(stream):
+            if r["method"] == "update_rotated":
+                by_wearer[r["session"], r["calibration_s"], int(r["subject"]), r["method"]].append(float(r["rmse_pct_mvc"]))
     replay_scores = defaultdict(list)
     with (DIRECTIONAL / "replay_scores.csv").open() as stream:
         for r in csv.DictReader(stream):
@@ -171,6 +175,13 @@ def cohort():
                 reduction=-float(row["delta_points"]), interval=[-float(row["ci95_high"]), -float(row["ci95_low"])],
                 improved=int(np.count_nonzero(np.asarray(differences) > 0)), wearers=differences)
         for seconds in ("5", "25"):
+            row = update_comparisons()[session, seconds, "update_rotated"]
+            changes = [np.mean(by_wearer[session, seconds, person, "update_finger"]) -
+                       np.mean(by_wearer[session, seconds, person, "update_rotated"]) for person in range(1, 21)]
+            day["comparisons"]["rotated_" + seconds] = dict(
+                before=float(row["reference_rmse_pct_mvc"]), after=float(row["candidate_rmse_pct_mvc"]),
+                reduction=-float(row["delta_points"]), interval=[-float(row["ci95_high"]), -float(row["ci95_low"])],
+                improved=int(row["improved"]), wearers=changes)
             before, after = np.array([np.mean(replay_scores[session, seconds, person], axis=0)
                                       for person in range(1, 21)]).T
             reduction = before - after
@@ -179,6 +190,20 @@ def cohort():
                 interval=np.percentile(reduction[draws].mean(axis=1), [2.5, 97.5]).tolist(),
                 improved=int((reduction > 0).sum()), wearers=reduction.tolist())
     return days
+
+
+@cache
+def update_comparisons():
+    with (CALIBRATION / "update_paired.csv").open() as stream:
+        return {(r["session"], r["calibration_s"], r["candidate"]): r for r in csv.DictReader(stream)}
+
+
+@cache
+def replay_update_weights():
+    # Fold 5 held out the replay participant (20). Both test days use the same learned weights.
+    with (CALIBRATION / "update_weights.csv").open() as stream:
+        return {(int(r["calibration_s"]), r["finger"]): float(r["update_rotated"])
+                for r in csv.DictReader(stream) if r["fold"] == "5"}
 
 
 @cache
@@ -221,7 +246,7 @@ def index(*, pages=False):
     return render_template("calibration.html", url_for=asset_url, pages=pages, readings=readings,
                            preprocessing=json.loads((RESULTS / "preprocessing_example.json").read_text()),
                            recordings=recordings, replay_day=day, seconds=seconds, result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
-                           wearable_scores=wearable_model_scores(),
+                           wearable_scores=wearable_model_scores(), updates=update_comparisons(), alphas=replay_update_weights(),
                            transfer=returning_wearers(), electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
 
@@ -262,6 +287,8 @@ def benchmark():
 @app.get("/studies/<study>.csv")
 def study_scores(study):
     files = {"finger-hybrid": (HYBRID, "paired.csv"), "new-wearers": (CALIBRATION, "paired.csv"),
+             "update-weights": (CALIBRATION, "update_paired.csv"),
+             "fitted-alphas": (CALIBRATION, "update_weights.csv"),
              "returning-wearers": (CALIBRATION, "transfer_paired.csv"),
              "replay-calibration": (DIRECTIONAL, "replay_scores.csv"),
              "wearable-models": (SPATIOTEMPORAL, "summary.csv")}

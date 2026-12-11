@@ -14,10 +14,12 @@ const traceNames = ["Measured", "Before calibration", "Signed fit", "After calib
 const traceColors = ["#f6f9ff", "#ffba83", "#b7a9ff", "#62e1be"];
 const shown = [true, true, false, true];
 const comparisonLabels = {
+  rotated_25: ["0.25 α grid", "Trial-rotation fit"],
+  rotated_5: ["0.25 α grid", "Trial-rotation fit"],
   replay_25: ["Population model", "25-second replay fit"],
   replay_5: ["Population model", "5-second replay fit"],
   equal: ["Original ridge", "Equal blend"],
-  update_finger: ["Original ridge", "Per-finger hybrid update"],
+  update_finger: ["Original ridge", "0.25 α grid"],
   anatomical: ["Signed fit", "Original directional fit"]
 };
 

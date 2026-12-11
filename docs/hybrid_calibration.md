@@ -1,8 +1,10 @@
 # Calibrating the finger-force hybrid
 
-**A 25-second recalibration lowered the committed 256-electrode hybrid’s day-two RMSE from 19.41 to 15.63% MVC on six returning wearers.** A simpler gain and offset per finger reached 15.91. For first-time wearers using 16 electrodes, a separate experiment found that ridge and Transformer predictions complemented each other. With five seconds of labels, limiting how much the personal correction could change each finger’s prediction helped on both days. Both experiments sampled raw fingertip voltages at 5 Hz during calibration. [Returning-wearer scores](../results/calibration_hybrid/transfer_scores.csv) · [New-wearer scores](../results/calibration_hybrid/scores.csv)
+**For the 16-electrode hybrid, the lowest day-two RMSE in the α comparison came from learning a continuous weight for each finger while rotating the calibration trial on day-one validation wearers.** Against the original 0.25 grid, RMSE fell from 13.42 to 13.16% MVC with five seconds of fresh calibration and from 11.09 to 10.94 with 25 seconds. Day-one means rose from 11.53 to 11.82 and from 10.03 to 10.13. Both days used the weights learned before evaluating each held-out wearer. [Paired α comparisons](../results/calibration_hybrid/update_paired.csv)
 
-![Paired changes in wearable calibration error on each day and individual trajectories for the six returning wearers](../results/calibration_hybrid/calibration_results.png)
+In a separate 256-electrode study, a 25-second recalibration lowered day-two RMSE from 19.41 to 15.63% MVC on six returning wearers. A common gain and offset per finger reached 15.91. Both studies sampled raw fingertip voltages at 5 Hz during calibration. [Returning-wearer scores](../results/calibration_hybrid/transfer_scores.csv)
+
+![Compared with the 0.25 grid, continuous α with trial rotation raises day-one mean RMSE and lowers day-two RMSE at both budgets. The right panel shows the separate six-wearer transfer study.](../results/calibration_hybrid/calibration_results.png)
 
 ## Returning wearers with the committed hybrid
 
@@ -37,7 +39,7 @@ The directional ridge head and a causal Transformer used the same 21 consecutive
 
 At 25 seconds the validation-selected gate lowered RMSE versus directional ridge for **18/20 wearers on day one** (mean reduction 0.40 points, 95% interval 0.11–0.67) and **12/20 on day two** (0.27 points, interval −0.004 to 0.63). The 50/50 blend was within 0.01 points of the selected gate on both days. The more elaborate gate selection supplied little additional benefit at that budget. [All paired comparisons](../results/calibration_hybrid/paired.csv)
 
-### How much personal calibration to retain
+### Original 0.25-grid experiment
 
 The first experiment showed that applying both full five-second updates could make the ensemble worse than its zero-label starting point. This prompted an **exploratory follow-up on the same 20 people**. Start with the equal blend of the two population predictions. For each finger, add a fraction of the difference between the personally calibrated equal blend and that starting point. Day-one validation wearers select the fraction from 0, 0.25, 0.5, 0.75 and 1 for each budget. The shared-fraction and fixed-half controls use exactly the same branches and readings.
 
@@ -51,6 +53,25 @@ The first experiment showed that applying both full five-second updates could ma
 Relative to directional ridge at five seconds, the per-finger update lowered day-one RMSE by **1.28 points** (95% interval 0.50–2.20, 16/20 wearers improved) and day-two RMSE by **0.52 points** (−0.38 to 1.33, 12/20 improved). Against its *own* uncalibrated blend, five seconds of measurements reduced error by 0.26 points on day one (0.005–0.56) and 0.54 points on day two (0.13–0.99). At 25 seconds the per-finger update beat directional ridge by 0.85 points on day one (0.10–1.97) and 0.15 on day two (−0.19 to 0.54). Day-two full calibration retained an advantage over shrinking the equal blend at 25 seconds. [Per-finger estimates and intervals](../results/calibration_hybrid/paired.csv)
 
 At five seconds the per-finger update improved every day-one finger mean. On day two, thumb, index and middle improved, while ring went from 12.26 to 12.85 and little went from 14.49 to 14.81% MVC. Wearer 18 had the largest day-two hand-average regression against directional ridge at five seconds, up 5.39 points. This matters when choosing a short procedure for a particular wearer.
+
+### Learning a continuous α per finger
+
+The five original candidates fixed the resolution of the search. Each fold still learned its own α for each finger and calibration budget. The follow-up fit the same prediction, `B₀ + α · (B₁ − B₀)`, with the same saved branches, head penalties, and force readings. Each weight multiplies one finger’s personal correction in volts. A grid with step 0.01 supplies the fine-grid control. The continuous fit refines the best grid point within its two neighboring points, retaining the grid value or an endpoint if it gives lower validation error. The loss averages trial RMSE in %MVC equally over the day-one validation wearers. [Fitting code](../scripts/evaluate_update_weights.py) · [Weights by fold, budget and finger](../results/calibration_hybrid/update_weights.csv)
+
+| Mean RMSE (%MVC) | Day 1, 5 s | Day 1, 25 s | Day 2, 5 s | Day 2, 25 s |
+| --- | ---: | ---: | ---: | ---: |
+| Full personal correction (α = 1) | 12.525 | 10.493 | 13.547 | 10.963 |
+| Original 0.25 grid | 11.531 | **10.032** | 13.424 | 11.086 |
+| 0.01 grid | 11.526 | 10.147 | 13.368 | 11.094 |
+| Continuous α | **11.526** | 10.150 | 13.367 | 11.095 |
+| Continuous α adapted to the wearer's calibration trial | 11.982 | 10.371 | 13.378 | 11.045 |
+| Continuous α learned with validation trial rotation | 11.824 | 10.134 | **13.163** | **10.942** |
+
+The wearer-adaptive method splits trial 1 into three blocks, predicts each with readouts fit outside its 410 ms overlap guard, and fits a bounded per-finger least-squares weight on those predictions. One mixing coefficient per fold and budget controls how much of this estimate to use. It is fitted on the four validation wearers, each time estimating the continuous prior from the other three. An unobserved correction keeps its prior. [Calibration implementation](../scripts/calibration_hybrid.py)
+
+After the first comparison, we tested whether learning from more calibration movements would help. For each of the four day-one validation wearers, use each trial in turn to fit the personal readouts and score that fit on the other four. The 20 calibration examples per fold train five continuous α values per budget. The four held-out wearers in that fold still give just one calibration recording each day. Both their days are excluded from fitting α. [Held-out trial, finger and α values](../results/calibration_hybrid/update_scores.csv)
+
+On day two, rotation reduced RMSE against the original grid by **0.262 MVC points at 5 s** (paired 95% interval 0.097–0.462, 16/20 wearers improved) and **0.144 at 25 s** (0.050–0.235, 18/20 improved). On day one the means rose by 0.293 and 0.102. Wearer 12 had the largest day-one increases at both budgets, 6.47 and 3.30 points. Averaging both days and budgets equally gave 11.516 versus 11.518 for the original grid, a change of −0.003 (−0.152 to +0.240). The clearest benefit is on day two. These exploratory comparisons reuse the original cohort. The intervals resample whole wearers and are unadjusted for multiple comparisons. [Paired effects and participant counts](../results/calibration_hybrid/update_paired.csv)
 
 ## Research and evaluation design
 
@@ -70,6 +91,7 @@ From the repository root, these commands evaluate the five saved wearable encode
 bash scripts/download_hyser.sh --wearable
 bash scripts/download_hyser.sh --paper
 uv run --python 3.12 scripts/evaluate_calibration_hybrid.py
+uv run --python 3.12 scripts/evaluate_update_weights.py
 uv run --python 3.12 scripts/evaluate_hybrid_day_transfer.py
 uv run --python 3.12 scripts/report_hybrid_calibration.py
 ```
@@ -85,8 +107,8 @@ from wearable_decoder import ELECTRODES
 
 trials = load_session(DATA, 18, 1, ELECTRODES, ordered=True)
 histories, volts, ends = sparse_histories(trials[0], 5)
-profile = calibrate_hybrid(OUTPUT, 5, 5, histories, volts, ends, gate="update_finger")
+profile = calibrate_hybrid(OUTPUT, 5, 5, histories, volts, ends, gate="update_rotated")
 predictions_v = profile.predict(trials[1].scored_x)
 ```
 
-Use `gate="equal"` for the 50/50 branch blend or `gate="selected"` for the rule chosen inside the original validation comparison. A single 21-block history produces one five-finger prediction. [Saved encoders, directional models, gates and results](../results/calibration_hybrid/) · [Raw-record replay tests](../tests/test_hybrid_calibration.py)
+For the original 0.25 grid, use `gate="update_finger"`. The other α comparisons are `update_grid01`, `update_continuous` and `update_adaptive`. Use `gate="equal"` for the 50/50 branch blend or `gate="selected"` for the rule chosen inside the original validation comparison. A single 21-block history produces one five-finger prediction. [Saved encoders, directional models, gates and results](../results/calibration_hybrid/) · [Raw-record replay tests](../tests/test_hybrid_calibration.py)

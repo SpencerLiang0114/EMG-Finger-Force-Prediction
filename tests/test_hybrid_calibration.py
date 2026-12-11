@@ -7,14 +7,17 @@ import numpy as np
 from calibration_hybrid import (
     Features,
     Support,
+    adapt_update,
     calibrate_hybrid,
     guarded_blocks,
     personal_fractions,
     sparse_histories,
+    wearer_update_moments,
 )
 from cross_user_fir import SCORED
 from evaluate_hybrid_day_transfer import calibrated_volts, fit_output_calibration
 from evaluate_sparse_calibration import sparse_pairs
+from evaluate_update_weights import UpdateCase, fit_rules
 from evaluate_wearable import Trial, grouped_folds
 from force_signal import FINGERS, FORCE_HZ, HISTORY, WINDOW, windowed_force
 from recording_io import read_volts
@@ -70,6 +73,43 @@ class HybridCalibrationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 calibrate_hybrid(RESULTS, 5, 5, x, y, ends)
 
+    def test_learned_alpha_recovers_off_grid_weights_and_both_bounds(self):
+        rng = np.random.default_rng(41)
+        truth = np.array([0., .1234, .5123, .8678, 1.])
+        scales = rng.uniform(.5, 2., (2, 5))
+        cases = []
+        for _ in range(4):
+            base, delta = rng.normal(size=(2, 4, 19, 5))
+            y = percent_mvc(base + truth * delta, scales)
+            cases.append(UpdateCase(base, delta, y, scales, (truth, np.ones(5))))
+        coarse, fine, continuous, _ = fit_rules(cases)
+        np.testing.assert_allclose(coarse * 4, np.round(coarse * 4))
+        np.testing.assert_allclose(fine, np.round(truth, 2))
+        np.testing.assert_allclose(continuous, truth, atol=1e-6)
+        for case in cases:
+            self.assertLess(case.rmse(continuous).mean(), case.rmse(fine).mean())
+
+    def test_adaptive_alpha_uses_only_guarded_support_and_falls_back_without_a_correction(self):
+        count = 22
+        ends = (np.arange(count) * 10 + HISTORY) * WINDOW
+        prior = np.full(5, .5)
+        truth = np.array([.25, .43, .6, .75, 1.])
+        delta = np.ones((count, 5))
+        delta[:, 0] = 0.
+        zeros = np.zeros_like(delta)
+        support = Support(Features(delta, zeros, zeros), delta * truth, ends)
+        with patch("calibration_hybrid.PersonalBranches.fit") as fit:
+            fit.return_value.predict.side_effect = lambda x: (2 * x.pooled, x.base)
+            model = fit.return_value
+            model.base.predict.side_effect = np.zeros_like
+            moments = wearer_update_moments(model, support, np.ones(5), 10.)
+            # The first finger's personal correction is identically zero.
+            expected = truth.copy()
+            expected[0] = prior[0]
+            np.testing.assert_allclose(adapt_update(prior, moments, .3), .7 * prior + .3 * expected)
+            for call, (train, _) in zip(fit.call_args_list, guarded_blocks(ends), strict=True):
+                np.testing.assert_array_equal(call.args[1].ends, ends[train])
+
     def test_returning_wearer_branch_gains_and_direction_specific_voltage_units(self):
         rng = np.random.default_rng(7)
         branches = rng.normal(size=(80, 5, 2))
@@ -102,6 +142,20 @@ class HybridCalibrationTests(unittest.TestCase):
         self.assertEqual(reference.keys(), measured.keys())
         np.testing.assert_allclose(list(reference.values()), [measured[k] for k in reference], atol=1e-9, rtol=0)
 
+    def test_alpha_experiment_reproduces_both_controls_on_all_held_out_trials(self):
+        controls = {"equal": "full", "update_finger": "update_finger"}
+        def key(r, method):
+            return method, *(r[k] for k in ("subject", "session", "calibration_s", "test_trial", "finger"))
+        with (RESULTS / "scores.csv").open() as f:
+            expected = {key(r, controls[r["model"]]): float(r["rmse_pct_mvc"]) for r in csv.DictReader(f)
+                        if r["model"] in controls and r["calibration_s"] != "0"}
+        with (RESULTS / "update_scores.csv").open() as f:
+            actual = {key(r, r["method"]): float(r["rmse_pct_mvc"]) for r in csv.DictReader(f)
+                      if r["method"] in controls.values()}
+        self.assertEqual(len(actual), 3200)
+        self.assertEqual(actual.keys(), expected.keys())
+        np.testing.assert_allclose(list(actual.values()), [expected[k] for k in actual], rtol=0, atol=2e-5)
+
     def test_released_personal_and_update_profiles_replay_the_original_raw_trial(self):
         root = ROOT / "data/hyser/2.0.0"
         directory = root / "random_dataset/subject18_session1"
@@ -117,7 +171,13 @@ class HybridCalibrationTests(unittest.TestCase):
         with (RESULTS / "scores.csv").open() as f:
             reference = {(r["model"], int(r["calibration_s"]), r["finger"]): float(r["rmse_pct_mvc"])
                          for r in csv.DictReader(f) if (r["subject"], r["session"], r["test_trial"]) == ("18", "1", "2")}
-        for seconds, gate in ((0, "selected"), (5, "personal"), (5, "update_finger"), (25, "amplitude")):
+        with (RESULTS / "update_scores.csv").open() as f:
+            reference.update({(r["method"], int(r["calibration_s"]), r["finger"]): float(r["rmse_pct_mvc"])
+                              for r in csv.DictReader(f) if (r["subject"], r["session"], r["test_trial"]) == ("18", "1", "2")
+                              and r["method"] != "update_finger"})
+        for seconds, gate in ((0, "selected"), (5, "personal"), (5, "update_finger"), (25, "amplitude"),
+                              (5, "update_grid01"), (5, "update_continuous"), (25, "update_adaptive"),
+                              (25, "update_rotated")):
             x, y, ends = sparse_histories(trials[0], seconds)
             self.assertEqual(x.shape[1:], (HISTORY, len(ELECTRODES)))
             profile = calibrate_hybrid(RESULTS, 5, seconds, x, y, ends, gate=gate)

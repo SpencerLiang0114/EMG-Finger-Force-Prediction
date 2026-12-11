@@ -4,10 +4,12 @@
     <section class="panel cohort-summary"><h2>Paired results across 20 wearers</h2>
       <label class="comparison-picker" for="cohort-method">Calibration comparison
         <select id="cohort-method">
+          <option value="rotated_25">25 s · Trial-rotation α vs. 0.25 grid</option>
+          <option value="rotated_5">5 s · Trial-rotation α vs. 0.25 grid</option>
           <option value="replay_25">25 s · Replay fit vs. population model</option>
           <option value="replay_5">5 s · Replay fit vs. population model</option>
           <option value="equal">25 s · Equal blend vs. original ridge</option>
-          <option value="update_finger">5 s · Per-finger hybrid update vs. original ridge</option>
+          <option value="update_finger">5 s · Original 0.25 α grid vs. directional ridge</option>
           <option value="anatomical">25 s · Original directional vs. signed fit</option>
         </select>
       </label>
@@ -23,7 +25,8 @@
     <details><summary>Why spread the readings over 25 seconds?</summary><p>A longer recording captures more movements. With the same 125 readings, the signed decoder scored 11.97% MVC on day two when samples spanned 25 seconds and 14.99% when they spanned five.</p></details>
     <details><summary>How reliable is a five-second fit?</summary><p>The 5-second replay fit lowered mean RMSE versus the population model for {{ cohort[0].comparisons.replay_5.improved }} of 20 wearers on day one and {{ cohort[1].comparisons.replay_5.improved }} on day two. A lower wearer average can include individual trials or fingers with higher error.</p></details>
     <a class="text-link" download href="{{ url_for('study_scores', study='replay-calibration') }}">Download replay scores by trial and finger</a>
-    <a class="text-link" download href="{{ url_for('study_scores', study='new-wearers') }}">Download wearable hybrid comparisons</a>
+    <a class="text-link" download href="{{ url_for('study_scores', study='new-wearers') }}">Download original wearable hybrid comparisons</a>
+    <a class="text-link" download href="{{ url_for('study_scores', study='update-weights') }}">Download α comparisons and paired intervals</a>
     <a class="text-link" download href="{{ url_for('benchmark') }}">Download directional calibration comparisons</a>
   </section>
 </section>

@@ -4,6 +4,8 @@ With the same 16 electrodes and the same 125 fingertip readings, the directional
 
 The interactive replay also limits how much a wearer’s readings change each direction. Its five- and 25-second fits use the same population decoder and have their own paired evaluation. [Web replay](#web-replay)
 
+A separate 16-electrode hybrid combines the original directional fit with a causal Transformer. Its continuous per-finger α controls how much of the combined personal correction to retain. With α learned by rotating the validation trial, 25-second day-two RMSE was 10.94% MVC, compared with 11.09 for the original α grid. [Hybrid calibration study](hybrid_calibration.md)
+
 ## How the fit works
 
 The force transducer reports one signed voltage per finger. A negative reading represents flexion and a positive reading represents extension. From each measured voltage $y$, form two targets, $\max(-y,0)$ and $\max(y,0)$. They describe the two directions of the measured net force. Individual muscle forces are unobserved.

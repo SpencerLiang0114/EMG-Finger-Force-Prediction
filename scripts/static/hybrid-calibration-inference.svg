@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="384" height="516" viewBox="0 0 384 516" role="img" aria-labelledby="title" aria-describedby="desc">
   <title id="title">Per-finger residual blend of population and personal predictions</title>
-  <desc id="desc">At each timestep, the same RMS history and fixed feature transforms feed both readout profiles. B zero averages the population ridge and Transformer predictions. B one averages their calibrated counterparts. The difference is multiplied by a separate weight for each finger, selected from zero to one in quarter steps on day-one validation wearers. Add the weighted difference to B zero to predict five signed voltages at 51.2 Hz.</desc>
+  <desc id="desc">B zero averages population ridge and Transformer predictions. B one averages their personal predictions. Learn one continuous weight per finger on four day-one validation wearers. Rotate which trial supplies calibration readings and minimize RMSE on the other four. Search in steps of 0.01 and refine around the best value. Freeze the weights and add the weighted difference to B zero to predict five signed voltages at 51.2 Hz.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#46665f"/></marker>
     <style>
@@ -36,8 +36,9 @@
   <text class="heading" x="123" y="300">Personal correction</text>
   <text class="math" x="123" y="324">ΔB = B₁ − B₀</text>
   <rect class="fixed" x="209" y="276" width="163" height="62" rx="5"/>
-  <text class="label" x="290.5" y="299">Day-one validation</text>
-  <text class="math" x="290.5" y="324" style="font-size:16px">α<tspan baseline-shift="sub" font-size="11">f</tspan> ∈ {0, ¼, ½, ¾, 1}</text>
+  <text class="label" x="290.5" y="294">Day-one trial rotation</text>
+  <text class="math" x="290.5" y="314" style="font-size:17px">α<tspan baseline-shift="sub" font-size="11">f</tspan> ∈ [0, 1]</text>
+  <text class="label" x="290.5" y="331">0.01 grid, then refine</text>
   <path class="edge" d="M123 338v21"/><path class="edge" d="M290.5 338v21"/>
 
   <rect class="blend" x="52" y="361" width="280" height="60" rx="5"/>

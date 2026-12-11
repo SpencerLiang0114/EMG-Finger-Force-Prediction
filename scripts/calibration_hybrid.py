@@ -5,6 +5,7 @@
 """Train the population Transformer for sparse, new-wearer calibration on causal 16-site EMG."""
 
 import argparse
+import csv
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -27,6 +28,7 @@ SEED = 17
 BUDGETS = (0, 5, 25)
 GATES = ("directional", "transformer", "equal", "shared", "finger", "amplitude", "personal")
 UPDATE_RULES = ("half_update", "update_shared", "update_finger")
+LEARNED_UPDATES = ("update_grid01", "update_continuous", "update_adaptive", "update_rotated")
 
 
 class Features(NamedTuple):
@@ -130,6 +132,13 @@ class PersonalBranches:
         return self.directional.predict(features.pooled), neural_force(features, self.delta)
 
 
+def heldout_branches(model, support, target_sd, penalty):
+    for train, holdout in guarded_blocks(support.ends):
+        features = support.features.take(holdout)
+        branches = PersonalBranches.fit(model, support.take(train), target_sd, penalty)
+        yield features, support.volts[holdout], *branches.predict(features)
+
+
 def personal_fractions(model, support, target_sd, penalty, prior):
     """Update each validation-derived directional fraction on blocked out-of-fit personal predictions."""
     if support is None:
@@ -137,13 +146,28 @@ def personal_fractions(model, support, target_sd, penalty, prior):
     # Five unit-disagreement observations anchor each finger to its population mixing weight.
     cross = 5. * prior.copy()
     energy = np.full(len(FINGERS), 5.)
-    for train, holdout in guarded_blocks(support.ends):
-        branches = PersonalBranches.fit(model, support.take(train), target_sd, penalty)
-        linear, neural = branches.predict(support.features.take(holdout))
+    for _, volts, linear, neural in heldout_branches(model, support, target_sd, penalty):
         contrast = (linear - neural) / target_sd
-        cross += (contrast * ((support.volts[holdout] - neural) / target_sd)).sum(axis=0)
+        cross += (contrast * ((volts - neural) / target_sd)).sum(axis=0)
         energy += (contrast**2).sum(axis=0)
     return np.clip(cross / energy, 0, 1)
+
+
+def wearer_update_moments(model, support, target_sd, penalty):
+    """Trial-1 least squares for alpha on guarded, out-of-fit personal corrections in volts."""
+    cross, energy = np.zeros((2, len(FINGERS)))
+    for features, volts, linear, neural in heldout_branches(model, support, target_sd, penalty):
+        initial = .5 * (model.base.predict(features.pooled) + features.base)
+        correction = .5 * (linear + neural) - initial
+        cross += (correction * (volts - initial)).sum(axis=0)
+        energy += (correction**2).sum(axis=0)
+    return cross, energy
+
+
+def adapt_update(prior, moments, wearer_mix):
+    cross, energy = moments
+    personal = np.divide(cross, energy, out=prior.copy(), where=energy > 0).clip(0., 1.)
+    return prior + wearer_mix * (personal - prior)
 
 
 def mix_force(linear, neural, fractions, target_sd):
@@ -185,7 +209,7 @@ class HybridProfile:
 def calibrate_hybrid(directory, fold, seconds, histories, volts, ends, *, device="cpu", gate="selected"):
     """Fit a released fold model using aligned sparse trial-1 pairs and their EMG sample ends."""
     directory = Path(directory)
-    if seconds not in BUDGETS or gate not in (*GATES, *UPDATE_RULES, "selected"):
+    if seconds not in BUDGETS or gate not in (*GATES, *UPDATE_RULES, *LEARNED_UPDATES, "selected"):
         raise ValueError("Unknown calibration budget or gate")
     histories, volts, ends = map(np.asarray, (histories, volts, ends))
     if (ends.ndim != 1 or ends.dtype.kind not in "iu" or np.any(ends[1:] <= ends[:-1])
@@ -205,6 +229,18 @@ def calibrate_hybrid(directory, fold, seconds, histories, volts, ends, *, device
         update_fraction = settings[gate][i] if gate in ("update_shared", "update_finger") else .5
     support = Support(encoder.encode(histories), volts, ends) if len(ends) else None
     branches = PersonalBranches.fit(model, support, encoder.target_sd, penalty)
+    if gate in LEARNED_UPDATES:
+        update_fraction = np.zeros(len(FINGERS))
+        if seconds:
+            with (directory / "update_weights.csv").open() as stream:
+                rows = {r["finger"]: r for r in csv.DictReader(stream)
+                        if int(r["fold"]) == fold and int(r["calibration_s"]) == seconds}
+            column = "update_continuous" if gate == "update_adaptive" else gate
+            update_fraction = np.array([float(rows[f][column]) for f in FINGERS])
+            if gate == "update_adaptive":
+                moments = wearer_update_moments(model, support, encoder.target_sd, penalty)
+                update_fraction = adapt_update(update_fraction, moments, float(rows[FINGERS[0]]["wearer_mix"]))
+        return HybridProfile(encoder, branches, .5, model.base, update_fraction)
     if gate in UPDATE_RULES:
         return HybridProfile(encoder, branches, .5, model.base, update_fraction)
     fractions = gate_weights(gate, rules, model, support, encoder.target_sd, penalty)

@@ -17,9 +17,9 @@ import numpy as np
 
 def main():
     directory = Path(__file__).resolve().parents[1] / "results/calibration_hybrid"
-    with (directory / "paired.csv").open() as stream:
-        rows = {(int(r["session"]), int(r["calibration_s"]), r["candidate"]): r for r in csv.DictReader(stream)
-                if r["reference"] == "directional" and r["finger"] == "all" and r["reference_s"] == r["calibration_s"]}
+    with (directory / "update_paired.csv").open() as stream:
+        rotations = {(int(r["session"]), int(r["calibration_s"])): r for r in csv.DictReader(stream)
+                     if r["candidate"] == "update_rotated" and r["session"] != "both"}
     transfer = defaultdict(list)
     with (directory / "transfer_scores.csv").open() as stream:
         for r in csv.DictReader(stream):
@@ -29,16 +29,14 @@ def main():
     fig, (left, right) = plt.subplots(1, 2, figsize=(11.5, 4.5), layout="constrained")
     groups = [(1, 5), (1, 25), (2, 5), (2, 25)]
     left.axhline(0, color=".4", linewidth=1.)
-    for name, label, shift, color in (("equal", "50/50 branch blend", -.09, "#596e9c"),
-                                      ("update_finger", "Per-finger update size", .09, "#077c73")):
-        records = [rows[day, seconds, name] for day, seconds in groups]
-        mean, lower, upper = (np.array([float(r[key]) for r in records]) for key in
-                              ("delta_points", "ci95_low", "ci95_high"))
-        left.errorbar(np.arange(len(groups)) + shift, mean, yerr=[mean - lower, upper - mean],
-                      fmt="o", color=color, capsize=4, label=label)
-    left.set(title="New wearers · 16 electrodes", ylabel="RMSE change vs directional ridge (%MVC points)",
+    records = [rotations[key] for key in groups]
+    mean, lower, upper = (np.array([float(r[key]) for r in records]) for key in
+                          ("delta_points", "ci95_low", "ci95_high"))
+    left.errorbar(np.arange(len(groups)), mean, yerr=[mean - lower, upper - mean],
+                  fmt="o", color="#077c73", capsize=5, label="Mean change and paired 95% interval")
+    left.set(title="16 electrodes · continuous α with trial rotation", ylabel="RMSE change vs 0.25 α grid (%MVC points)",
              xticks=range(4), xticklabels=[f"Day {d}\n{s} seconds" for d, s in groups], xlim=(-.45, 3.45))
-    left.legend(frameon=False, fontsize=9, loc="lower right")
+    left.legend(frameon=False, fontsize=9, loc="upper right")
     methods = ("frozen", "affine", "branch_affine")
     people = sorted({s for s, _ in transfer})
     means = np.array([[np.mean(transfer[s, m]) for m in methods] for s in people])
