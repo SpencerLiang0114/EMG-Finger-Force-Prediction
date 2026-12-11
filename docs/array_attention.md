@@ -6,7 +6,7 @@
 
 | Decoder | How the electrodes enter the model | How the five fingers differ |
 | --- | --- | --- |
-| 16-electrode web replay | Four sites from each of ED, EP, FD and FP. Three successive time-band averages of channel RMS give 48 features per prediction. Each head reads all 48. | Each finger has its own flexion and extension ridge coefficients and intercepts. The fitting penalty favors flexor electrodes for flexion and extensor electrodes for extension. Subtracting the rectified flexion estimate from the rectified extension estimate gives signed force. |
+| 16-electrode web replay | Four sites from each of ED, EP, FD and FP. Three successive time-band averages of channel RMS give 48 features per prediction. Each head reads all 48. | Each finger has flexion and extension coefficients with penalties that favor the corresponding muscle group. The replay updates each direction according to its movement in trial 1. Subtracting rectified flexion from rectified extension gives signed force. [Replay fit](directional_calibration.md#web-replay) |
 | 256-electrode FIR, Transformer and Mamba research paths | Every 40 EMG samples, each electrode contributes RMS, waveform length, zero crossings and slope sign changes. Joint standardization and PCA map the 1,024 features to 200 components. These mix all four grids before temporal modeling. | FIR has finger-specific linear outputs. The neural models share a temporal encoder and have five output rows. Transformer self-attention runs over successive time blocks. The within-person hybrid subsequently blends FIR and Transformer predictions separately for each finger. |
 
 HySER identifies every electrode by array, row and column. ED and EP cover distal and proximal extensor regions, FD and FP the corresponding flexor regions. Force recordings provide the aligned training, calibration and evaluation targets. The streaming model emits a prediction every 19.53 ms from 410.16 ms of EMG history. [HySER recording layout](https://physionet.org/content/hd-semg/2.0.0/readme.txt) · [Streaming features and decoder](../scripts/wearable_decoder.py) · [Dense features and PCA](../scripts/reproduce_random.py) · [Neural encoders](../scripts/sequence_models.py) · [FIR–Transformer hybrid](finger_hybrid.md)
@@ -23,7 +23,7 @@ All cells give held-out RMSE in %MVC. Each participant has equal weight. Both la
 
 | Array weighting | 16 ch, day 1 | 16 ch, day 2 | 256 ch, day 1 | 256 ch, day 2 |
 | --- | ---: | ---: | ---: | ---: |
-| Calibrated directional decoder | **10.89** | **11.23** | **10.30** | **10.17** |
+| Calibrated directional decoder, original fit | **10.89** | **11.23** | **10.30** | **10.17** |
 | Fixed weights per finger, learned on other wearers | 11.51 | 12.14 | 11.01 | 10.79 |
 | Dynamic weights shared by the hand, learned on other wearers | 11.07 | 11.64 | 10.46 | 10.45 |
 | Dynamic weights per finger, learned on other wearers | 11.26 | 12.20 | 10.95 | 11.20 |

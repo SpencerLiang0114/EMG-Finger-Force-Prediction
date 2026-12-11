@@ -8,7 +8,7 @@
         <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
           {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
         </fieldset>
-        <p class="timing-note">After the 410 ms EMG warm-up, the example has 22 usable pairs in 5 seconds and 122 in 25 seconds.</p>
+        <p class="timing-note">After EMG warm-up, the 5-second example has 22 paired readings to fit gains and offsets. The 25-second example has 122 pairs and can also update electrode weights for the finger movements recorded here.</p>
       </div>
       <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
         <div class="reading-fields">
@@ -29,7 +29,7 @@
   </form>
   <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title" tabindex="-1">
     <div class="panel-head"><h2 id="profile-title">Error after calibration</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 5</span></div>
-    <p class="fine" data-reference-selection {% if replay_day != 1 %}hidden{% endif %}>Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
+    <p class="fine" data-reference-selection {% if replay_day != 1 %}hidden{% endif %}>The original 25-second directional fit had its largest five-finger RMSE reduction on this recording across 24 held-out trials.</p>
     <div id="fit-result" {% if not result %}hidden{% endif %}>
       <div class="fit-outcome">
         <p id="fit-window-label"></p>
@@ -68,13 +68,15 @@
       </article>
       <article>
         <h3>First-time wearers <small>16 electrodes</small></h3>
-        <p>On each day, 20 wearers supplied 25 seconds of trial 1 to personalize a directional ridge decoder and a Transformer trained on other people.</p>
+        <p>Each of 20 wearers supplied 25 seconds of trial 1 each day. The replay fit adjusts each finger’s flexion and extension according to the movements observed. The hybrid study combined the original directional fit with a Transformer.</p>
         <table><caption>Mean RMSE (% MVC) on trials 2–5</caption>
           <thead><tr><th scope="col">Calibration</th><th scope="col">Day 1</th><th scope="col">Day 2</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Directional ridge</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.before) }}</td>{% endfor %}</tr>
-            <tr><th scope="row">Equal blend</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.after) }}</td>{% endfor %}</tr>
-            <tr><th scope="row">Per-finger update</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.per_finger_25s_rmse) }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Before calibration</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.before) }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Directional ridge · replay fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.after) }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Directional ridge · original fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.before) }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Hybrid · equal blend</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.after) }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Hybrid · per-finger update</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.per_finger_25s_rmse) }}</td>{% endfor %}</tr>
           </tbody>
         </table>
         <p>Limiting each finger’s personal update helped on day one. Keeping the full equal blend worked better on day two. The per-finger comparison was exploratory.</p>
@@ -83,7 +85,7 @@
     </div>
   </section>
   {% set day_two = cohort|selectattr('session', 'equalto', '2')|first %}
-  <div class="method-note result-calibration"><h2>Directional versus signed calibration</h2><div>
+  <div class="method-note result-calibration"><h2>Original directional versus signed fit</h2><div>
     <p>With 16 electrodes and 125 readings per wearer, fitting flexion and extension separately reduced day-two RMSE from <strong>{{ '%.2f'|format(day_two.reference_rmse_pct_mvc|float) }} to {{ '%.2f'|format(day_two.candidate_rmse_pct_mvc|float) }}% MVC</strong> versus a single signed head. {{ day_two.improved }} of 20 wearers improved after both models calibrated on the same trial.</p>
     <a class="text-link" href="#pipeline/acquire">Follow the study from data collection <span aria-hidden="true">→</span></a>
   </div></div>

@@ -1,6 +1,6 @@
 # Calibrating five-finger force from sparse measurements
 
-The earlier 16-electrode decoder needed a continuous, synchronized 100 Hz force recording from a new wearer. This experiment asks whether a wearer can provide occasional fingertip measurements and export the same small prediction model. The engineering target was at least fivefold fewer measured force vectors over 25 seconds, with a maximum increase of 0.5 percentage points in mean %MVC RMSE on each recording day. The primary schedule was fixed at 5 Hz before scoring. [Original continuous protocol](wearable.md) · [Experiment code](../scripts/evaluate_sparse_calibration.py)
+The earlier 16-electrode decoder needed a continuous, synchronized 100 Hz force recording from a new wearer. This experiment asks whether a wearer can provide occasional fingertip measurements and export the same small prediction model. The engineering target was at least fivefold fewer measured force vectors over 25 seconds, with a maximum increase of 0.5 percentage points in mean %MVC RMSE on each recording day. The primary schedule was fixed at 5 Hz before scoring. The web replay uses this sampling schedule with a directional fit that adapts to the movements observed. [Original continuous protocol](wearable.md) · [Experiment code](../scripts/evaluate_sparse_calibration.py) · [Web replay fit](directional_calibration.md#web-replay)
 
 ## Measurement budget and elapsed time
 

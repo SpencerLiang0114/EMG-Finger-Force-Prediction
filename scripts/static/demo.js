@@ -14,9 +14,11 @@ const traceNames = ["Measured", "Before calibration", "Signed fit", "After calib
 const traceColors = ["#f6f9ff", "#ffba83", "#b7a9ff", "#62e1be"];
 const shown = [true, true, false, true];
 const comparisonLabels = {
-  equal: ["Directional ridge", "Equal blend"],
-  update_finger: ["Directional ridge", "Per-finger update"],
-  anatomical: ["Signed fit", "Directional fit"]
+  replay_25: ["Population model", "25-second replay fit"],
+  replay_5: ["Population model", "5-second replay fit"],
+  equal: ["Original ridge", "Equal blend"],
+  update_finger: ["Original ridge", "Per-finger hybrid update"],
+  anatomical: ["Signed fit", "Original directional fit"]
 };
 
 let replayDay = String(boot.replayDay);
@@ -238,6 +240,7 @@ all("[data-finger]").forEach(button => {
     finger = Number(button.dataset.finger);
     all("[data-finger]").forEach(item => item.setAttribute("aria-pressed", String(item === button)));
     drawForce();
+    renderMetrics();
   };
 });
 
@@ -313,6 +316,7 @@ chartResize.observe(byId("cohort-plot"));
 function updateCalibratedValues(frame) {
   all("[data-finger]").forEach((button, i) => {
     button.querySelector(".measured-value").textContent = forces[0] ? signed(forces[0][i][frame]) : "—";
+    button.querySelector(".before-value").textContent = signed(forces[1][i][frame]);
     button.querySelector(".fit-value").textContent = signed(forces[3][i][frame]);
   });
   drawRaw();
@@ -387,8 +391,12 @@ function renderMetrics() {
     b.disabled = isAdjusted();
     b.setAttribute("aria-pressed", String(b.dataset.metric === metric));
   });
-  byId("mean-before").textContent = mean(metric, 0).toFixed(2);
-  byId("mean-after").textContent = mean(metric, 2).toFixed(2);
+  const [before, , after] = profile.metrics[metric][finger];
+  byId("error-title").textContent = titleCase(boot.fingers[finger]) + " error";
+  byId("finger-before").textContent = before.toFixed(2);
+  byId("finger-after").textContent = after.toFixed(2);
+  byId("finger-after").dataset.change = before.toFixed(2) === after.toFixed(2) ? "equal" : after < before ? "lower" : "higher";
+  byId("error-mean").textContent = mean(metric, 0).toFixed(2) + " → " + mean(metric, 2).toFixed(2);
   byId("metric-definition").textContent = metric === "rmse"
     ? "Root mean squared error gives larger misses more weight. Lower values mean closer agreement with the force sensor."
     : "Mean absolute error measures the average size of a miss, counting flexion and extension errors by magnitude.";

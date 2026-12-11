@@ -18,7 +18,7 @@ A 50/50 blend raised thumb RMSE. Learning a single weight for the hand gave most
 ## Where each model won
 
 - **When FIR was originally better**, the hybrid beat the Transformer on 279 of those 280 trial–finger pairs and beat FIR itself on 142. Across all 1,000 pairs, it beat the Transformer on 713 and both individual branches on 576.
-- **Across wearers**, the hybrid lowered hand-average error for 19 of 20 participants against the Transformer and all 20 against FIR. Participant 09’s hand-average error increased by 0.037 MVC points. Their ring-finger RMSE rose from 6.15 to 7.16. In the demo’s held-out trial for participant 18, the little finger scored 13.21 with the Transformer, 12.87 with the hybrid and 11.58 with FIR.
+- **Across wearers**, the hybrid lowered hand-average error for 19 of 20 participants against the Transformer and all 20 against FIR. Participant 09’s hand-average error increased by 0.037 MVC points. Their ring-finger RMSE rose from 6.15 to 7.16. In the within-person trace for participant 18, day 1, trial 2, the little finger scored 13.21 with the Transformer, 12.87 with the hybrid and 11.58 with FIR.
 - **For the worst finger on each trial**, mean RMSE fell from 14.25 with FIR and 12.21 with the Transformer to 11.73 with the hybrid. The paired reduction against the Transformer was 0.48 points [0.23, 0.79]. [Paired comparisons](../results/within_subject_hybrid/paired.csv)
 - **With one gate frozen across six wearers**, training the gate on participants 01–14 gave 8.13% MVC on participants 15–20, compared with 8.53 for the Transformer and 9.68 for FIR. All six people improved on the Transformer for each finger when averaging their ten trials. [Fixed-gate comparisons](../results/within_subject_hybrid/paired.csv)
 

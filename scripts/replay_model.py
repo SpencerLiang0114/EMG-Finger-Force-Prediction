@@ -1,4 +1,5 @@
 """Fit calibration profiles and replay the held-out EMG recording."""
+from dataclasses import replace
 from functools import cache
 from io import StringIO
 from pathlib import Path
@@ -13,6 +14,8 @@ from sparse_calibration import CalibrationModel, match_windows
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 DIRECTIONAL = RESULTS / "directional_calibration"
+GAIN_PENALTY = 500.0
+DIRECTION_READINGS = 20
 
 
 @cache
@@ -32,9 +35,37 @@ def window_pairs(data, samples, volts, seconds):
 
 
 def fit_wearer(model, x, y):
+    """Limit each directional head's update to the movements present in trial 1."""
     session = model.start()
     session.add_pairs(x, y)
-    return session.fit()
+    base = model.base
+    if not base.directional or not session.used:
+        return session.fit()
+
+    # The population intercepts are the mean flexion and extension magnitudes in training.
+    flexion, extension = np.split(base.bias, 2)
+    force_scale = flexion + extension
+    heads = base.predict_heads(x)
+    flex_pred, ext_pred = np.split(heads, 2, axis=1)
+    predicted = (ext_pred - flex_pred) / force_scale
+    observed = y / force_scale
+    cross = (predicted * observed).sum(axis=0)
+    energy = (predicted**2).sum(axis=0)
+    hand_gain = np.clip((cross.sum() + GAIN_PENALTY) / (energy.sum() + GAIN_PENALTY), 0, 1)
+    finger_gain = np.clip((cross + GAIN_PENALTY * hand_gain) / (energy + GAIN_PENALTY), 0, 2)
+
+    target = base.targets(y)
+    head_gain = np.tile(finger_gain, 2)
+    offset = (target - head_gain * heads).sum(axis=0) / (len(y) + GAIN_PENALTY)
+    # A short prefix estimates gains and offsets. Phase in the full fit from one to two pairs per coefficient.
+    full_fit = np.clip(len(x) / (len(base.mean) + 1) - 1, 0, 1)
+    fitted = session.fit() if full_fit else base
+    # A reading at the typical magnitude counts once for its direction. Near-rest readings count less.
+    coverage = (np.minimum(target / base.bias, 1)**2).sum(axis=0)
+    personal = full_fit * np.minimum(coverage / DIRECTION_READINGS, 1)
+    population = (1 - personal) * head_gain
+    return replace(base, weights=population * base.weights + personal * fitted.weights,
+                   bias=population * base.bias + personal * fitted.bias + (1 - full_fit) * offset)
 
 
 def fit_profiles(readings, seconds, day=1):

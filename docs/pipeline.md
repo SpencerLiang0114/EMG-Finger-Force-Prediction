@@ -1,6 +1,6 @@
 # Predicting fingertip force from forearm EMG
 
-The web replay uses a 16-electrode decoder trained on other wearers. It fits personal weights from trial 1, then predicts five fingertip forces on trial 5. A separate 256-electrode experiment compares models trained on four same-day trials from the wearer being tested. [Run the app](../README.md#run-locally) · [Directional calibration](directional_calibration.md) · [Within-person benchmark](finger_hybrid.md)
+The web replay starts with a 16-electrode decoder trained on other wearers. Trial 1 supplies the readings used to personalize finger gains and, when enough movement is observed, the electrode weights for each direction. The demo scores trial 5 on either recording day. A separate 256-electrode experiment compares models trained on four same-day trials from the wearer being tested. [Run the app](../README.md#run-locally) · [Replay calibration](directional_calibration.md#web-replay) · [Within-person benchmark](finger_hybrid.md)
 
 ## Data collection
 
@@ -84,23 +84,27 @@ flowchart TB
     X --> B["RMS per 40 samples → means over trailing groups of 12, 6 and 3 blocks"]
     B --> F["48 features scaled using day-one training participants"]
     F --> S["Signed baseline with 5 ridge outputs"]
-    F --> D["Directional refinement with 5 flexion + 5 extension outputs"]
+    F --> D["Directional decoder with 5 flexion + 5 extension outputs"]
+    T["Trial 1 paired EMG and fingertip forces"] --> G["Estimate a gain per finger and short-fit offsets"]
+    G --> D
+    T --> U["With enough pairs, update weights for observed flexion and extension"]
+    U --> D
     D --> P["Rectify each head, then subtract flexion from extension"]
     S --> Y["Five signed transducer voltages at 51.2 Hz"]
     P --> Y
 ```
 
 1. **Train the population models.** Select four electrodes from each forearm grid to reduce raw bandwidth sixteenfold. Carry filter state across packets and reset after a gap. The three trailing RMS averages preserve recent and earlier activity within 410 ms. Fit population ridge weights and feature scales on day-one training participants. Select regularization on separate validation participants by mean voltage RMSE after 25 seconds of calibration.
-2. **Fit the new wearer.** Keep the population scales fixed. Pair trial-1 EMG with 125 five-finger readings at 5 Hz over 25 seconds, yielding 122 usable observations after warm-up. Ridge regression fits corrections to the population weights and intercepts. One signed head per finger is the project baseline. The refinement splits each measured voltage into flexion and extension magnitudes, clips each predicted magnitude at zero and subtracts flexion from extension. Weights from the opposite muscle group receive four times the ridge penalty. Both heads still use all electrodes. [Calibration fit](../scripts/sparse_calibration.py) · [Population heads and penalties](../scripts/evaluate_directional_calibration.py)
-3. **Freeze the profile and score other trials.** Each fitted profile predicts from EMG alone. Independent MVC records convert voltages to %MVC for reporting. Five grouped folds each use 12 people for training, four for selection and four for testing. Each test wearer calibrates on trial 1 of each day and predicts trials 2–5, giving 160 held-out recordings. The interactive example uses the separate reference split of 01–14 for training and 15–17 for model selection, then replays participant 20’s day-one trial 5. [Streaming decoder](../scripts/wearable_decoder.py) · [Split and selection records](../results/directional_calibration/selections.csv)
+2. **Fit the new wearer on trial 1.** At 5 Hz, the first 5 seconds give 22 usable pairs after warm-up. The replay estimates a gain per finger, stabilized by a gain shared across the hand, and small flexion and extension offsets. In 25 seconds, 122 pairs are available. Each direction gets more of its personal ridge weights when the readings repeatedly show appreciable force in that direction. A rarely observed direction retains more of its population response. [Replay fit](../scripts/replay_model.py) · [Update rule](directional_calibration.md#web-replay)
+3. **Freeze the profile and score other trials.** Each fitted profile predicts from EMG alone. Independent MVC records convert voltages to % MVC for scoring. The interactive recording comes from participant 20, trial 5 on day one or two. Its reference model trained on participants 01–14, with settings checked on 15–17. The grouped evaluation scores 160 recordings from trials 2–5 using fresh same-day calibration. The replay’s 25-second update lowers mean RMSE on 143 of them. [Streaming decoder](../scripts/wearable_decoder.py) · [Replay scores](../results/directional_calibration/replay_scores.csv)
 
-| Fresh 25 s calibration | Signed RMSE (%MVC) | Directional RMSE (%MVC) | Mean reduction in MVC points (paired 95% interval) | Wearers improved |
+| Original 25 s calibration study | Signed RMSE (%MVC) | Directional RMSE (%MVC) | Mean reduction in MVC points (paired 95% interval) | Wearers improved |
 | --- | ---: | ---: | ---: | ---: |
 | Day 1 | 11.28 | 10.89 | 0.39 (−0.01 to 0.75) | 14/20 |
 | Day 2 | 11.97 | **11.23** | **0.74 (0.53 to 0.95)** | **19/20** |
 
 The day-two reduction is **6.2% relative** to the signed calibration baseline. With the same 125 readings, spreading them across 25 seconds also beat concentrating them in the first five seconds for every wearer on day two in the signed-model duration control. The intervals resample participants and are conditional on the fitted folds. Some day-one participants contributed to exploratory development. Day two supplied an independent recording session. [Paired directional results](../results/directional_calibration/paired.csv) · [Equal-reading duration control](../results/sparse_calibration/schedule.csv) · [Ablations and evaluation details](directional_calibration.md)
 
-**What happens with only five seconds?** A head has 48 feature weights and an intercept. With 22 usable readings, its design matrix has rank at most 22. The original fit scaled the total ridge penalty by the number of observations. The revised fit gives that penalty a floor equal to its value at 122 pairs. Five-second day-two RMSE fell from 14.65 to **13.94% MVC**. Day one fell from 13.39 to 12.81%, while the frozen population model scored 12.48%. Both rules coincide at 122 pairs. This follow-up used the original cohort after observing the short-fit failure. [Paired comparisons and uncertainty](directional_calibration.md#five-second-calibration) · [Solver](../scripts/sparse_calibration.py)
+**What happens with only five seconds?** A directional head has 48 feature weights and an intercept, but the recording provides only 22 pairs. An earlier study increased the ridge penalty for short recordings. Its mean RMSE was 12.81% MVC on day one and 13.94% MVC on day two. The replay’s gain-and-offset fit scores 12.27 and 14.27 on the same days, compared with 12.48 and 14.54 before calibration. [Original penalty study](directional_calibration.md#five-second-calibration) · [Replay comparison by day](directional_calibration.md#replay-fit-across-20-wearers)
 
 **What does the latency measure?** After startup or a packet gap, the decoder needs 840 new samples (410.16 ms) to produce its first estimate. It then advances every 40 samples (19.53 ms). Filtering one such packet, computing features and predicting all five forces took 0.035 ms at p95 on an Apple M5 Pro with recorded data in memory. The exported directional profile is 7.1 KiB. Acquisition, transport and end-to-end delay on a physical band require a device test. [Measured CPU timings](../results/directional_calibration/latency.csv) · [Streaming API](wearable.md) · [Calibration and inference commands](directional_calibration.md#fit-a-personal-model)

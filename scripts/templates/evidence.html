@@ -4,9 +4,11 @@
     <section class="panel cohort-summary"><h2>Paired results across 20 wearers</h2>
       <label class="comparison-picker" for="cohort-method">Calibration comparison
         <select id="cohort-method">
-          <option value="equal">25 s · Equal blend vs. directional ridge</option>
-          <option value="update_finger">5 s · Per-finger update vs. directional ridge</option>
-          <option value="anatomical">25 s · Directional vs. signed fit</option>
+          <option value="replay_25">25 s · Replay fit vs. population model</option>
+          <option value="replay_5">5 s · Replay fit vs. population model</option>
+          <option value="equal">25 s · Equal blend vs. original ridge</option>
+          <option value="update_finger">5 s · Per-finger hybrid update vs. original ridge</option>
+          <option value="anatomical">25 s · Original directional vs. signed fit</option>
         </select>
       </label>
       <div class="cohort-count" aria-live="polite" aria-atomic="true"><strong id="cohort-count"></strong><span>of 20 wearers had lower error with <span id="cohort-method-name"></span>.</span></div>
@@ -15,12 +17,13 @@
     </section>
     <section class="panel cohort-figure"><div class="panel-head"><h2>Change for each wearer</h2></div><p class="fine" id="cohort-plot-caption"></p><div id="cohort-plot" role="img" aria-labelledby="cohort-plot-caption"></div><details><summary>Participant values</summary><div class="wearer-values" id="wearer-values"></div></details></section>
   </div>
-  <div class="method-note"><h2>Which recordings counted?</h2><p>Each fold used 12 people for training, four for selecting settings and four for evaluation. Each evaluation wearer calibrated on trial 1 of each day. Trials 2–5 supplied the 160 held-out recordings.</p></div>
+  <div class="method-note"><h2>Which recordings counted?</h2><p>Each bar averages five fingers on trials 2–5 for one wearer on the selected day. Trial 1 supplied the calibration readings. The five folds held out four people each, giving 160 test recordings across both days. Some wearers also contributed to development of the replay fit.</p></div>
   <section class="research panel"><h2>Wearer calibration choices</h2>
     <details><summary>Why use 16 electrodes?</summary><p>Using four sites on each forearm array cut raw bandwidth sixteenfold. In the continuous-label comparison, day-two RMSE went from 10.90% MVC with 256 electrodes to 11.87% with 16.</p></details>
     <details><summary>Why spread the readings over 25 seconds?</summary><p>A longer recording captures more movements. With the same 125 readings, the signed decoder scored 11.97% MVC on day two when samples spanned 25 seconds and 14.99% when they spanned five.</p></details>
-    <details><summary>How reliable is a five-second fit?</summary><p>Five seconds supplied only 22 usable EMG–force pairs. Limiting each finger’s update improved on directional ridge for 16 of 20 wearers on day one and 12 on day two. This exploratory follow-up reused the same cohort. Its day-two interval included zero.</p>
-      <a class="text-link" download href="{{ url_for('study_scores', study='new-wearers') }}">Download wearable hybrid comparisons</a></details>
+    <details><summary>How reliable is a five-second fit?</summary><p>The 5-second replay fit lowered mean RMSE versus the population model for {{ cohort[0].comparisons.replay_5.improved }} of 20 wearers on day one and {{ cohort[1].comparisons.replay_5.improved }} on day two. A lower wearer average can include individual trials or fingers with higher error.</p></details>
+    <a class="text-link" download href="{{ url_for('study_scores', study='replay-calibration') }}">Download replay scores by trial and finger</a>
+    <a class="text-link" download href="{{ url_for('study_scores', study='new-wearers') }}">Download wearable hybrid comparisons</a>
     <a class="text-link" download href="{{ url_for('benchmark') }}">Download directional calibration comparisons</a>
   </section>
 </section>

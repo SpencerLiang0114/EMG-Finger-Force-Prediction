@@ -111,10 +111,14 @@ class ForceDecoder:
             return np.concatenate((np.maximum(-measured, 0), np.maximum(measured, 0)), axis=-1)
         return measured
 
-    def predict(self, features):
+    def predict_heads(self, features):
         output = ((features - self.mean) / self.scale) @ self.weights + self.bias
+        return np.maximum(output, 0) if self.directional else output
+
+    def predict(self, features):
+        output = self.predict_heads(features)
         if self.directional:
-            flexion, extension = np.split(np.maximum(output, 0), 2, axis=-1)
+            flexion, extension = np.split(output, 2, axis=-1)
             return extension - flexion
         return output
 

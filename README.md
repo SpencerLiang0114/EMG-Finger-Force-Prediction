@@ -16,32 +16,35 @@ Open the [calibrated replay in Results](http://127.0.0.1:8050/#results/replay). 
 
 ## Try the demo
 
-1. **Replay recorded data.** Press **Play** or scrub the timeline. Select a finger to compare its measured force with predictions before and after calibration. The five-finger panel reports all outputs at the selected instant. Negative values indicate flexion and positive values indicate extension.
+1. **Replay recorded data.** In **Results → Calibrated replay**, choose day 1 or 2 and select a finger. The five-finger panel shows measured, before-fit and after-fit force at the cursor. The error card reports RMSE or MAE for the selected finger over all 1,060 scored timestamps. Negative force indicates flexion and positive force indicates extension.
 2. **Change the EMG.** In **Adjust EMG input**, move the flexor or extensor gain and watch the predictions update. Select **Restore recorded EMG** to compare them with the original force measurements again.
 3. **Fit a personal model.** Open **Calibration**, select a trial 1 reading, and enter the five measured fingertip voltages. Each timestamp identifies the corresponding recorded EMG window. You can also paste timestamped rows under **Edit measurement CSV**. Select **Refit models**, then **Replay trial 5 in Results** to see the effect on a separate recording. **Restore example** recovers the original measurements.
-4. **Compare models.** In **Results**, **Within-person benchmark** ranks the 256-electrode models across 200 held-out trials. Under **Calibrated replay**, the **16-electrode models on new wearers** table reports day-one and day-two error after 25 seconds of calibration, both for individual models and for their equal-weight blends with directional ridge.
+4. **Check other wearers.** In **Evidence**, compare the 5- or 25-second replay fit with the population model for each of 20 wearers. Each bar averages four held-out trials on the selected day. The downloadable CSV includes before-fit, original-fit and revised-fit RMSE and MAE by trial and finger. **Results** also includes the separate model benchmarks.
 
-![Trial 5 replay showing recorded EMG, the five fingertip readouts, measured and predicted thumb force, and mean error before and after calibration.](results/directional_calibration/replay.png)
+![Participant 20’s day-one little-finger replay with measured, uncalibrated and calibrated forces. The 25-second fit lowers little-finger RMSE from 26.84 to 13.04% MVC.](results/directional_calibration/replay.png)
 
 ## Model and calibration
 
 The replay decoder uses 16 of HySER’s 256 electrodes. A causal filter removes drift and mains interference. Every 40 samples, the decoder summarizes the previous 410 ms of activity into 48 RMS features. Two ridge-regression outputs per finger estimate flexion and extension. Their difference gives signed force at 51.2 Hz. The chart expresses force as a percentage of that finger’s maximum voluntary contraction (% MVC). [Streaming decoder](scripts/wearable_decoder.py) · [Model training](scripts/evaluate_directional_calibration.py)
 
-The bundled population model trained on participants 1–14, with settings selected on participants 15–17. A new wearer supplies five simultaneous force readings at each calibration timestamp. The fit pairs them with the most recent complete EMG window and adjusts the population weights using regularized least squares. At 5 Hz, a 25-second calibration supplies 125 readings and 122 usable pairs after warm-up. Trial 5 force measurements are used only for evaluation. [Calibration implementation](scripts/sparse_calibration.py) · [Web app](scripts/replay_calibration.py)
+The population model trained on participants 1–14, with settings checked on participants 15–17. The 5-second example pairs 22 force readings with EMG from trial 1. It estimates a gain for each finger, using the whole hand to stabilize that estimate, and a small offset per direction. The 25-second example supplies 122 pairs. The fit can then adjust the electrode weights separately for flexion and extension. A direction that appears rarely in trial 1 keeps more of the pretrained response. Trial 5 supplies the independent force measurements for scoring. [Calibration implementation](scripts/replay_model.py) · [Method and reproduction](docs/directional_calibration.md#web-replay)
 
-| Held-out recording(s) | Before calibration | After 25 seconds |
-| --- | ---: | ---: |
-| Demo · participant 20, day 1, trial 5 | 16.27 | 9.58 |
-| Day 1 · 20 participants, trials 2–5 | 12.48 | 10.89 |
-| Day 2 · 20 participants, trials 2–5 | 14.54 | 11.23 |
+On participant 20’s day-one trial 5, the original 25-second fit nearly erased little-finger extension. Its predicted peak was 6.3% MVC. The revised fit reached 33.4% MVC and the sensor reached 49.1% MVC. Little-finger RMSE over the whole trial was **26.84% MVC before calibration, 15.26 with the original fit and 13.04 with the revised fit**. [Replay and per-finger results](docs/directional_calibration.md#web-replay)
 
-Values are mean per-finger root mean squared error in % MVC. The demo recording had the largest improvement among the reference model’s 24 held-out trials. The two cohort rows use participant-grouped folds and a fresh calibration each day. [Trial scores](results/directional_calibration/scores.csv) · [Paired cohort results](results/directional_calibration/paired.csv)
+| Held-out recording(s) | Before calibration | Original 25-second fit | Revised 25-second fit |
+| --- | ---: | ---: | ---: |
+| Demo · participant 20, day 1, trial 5 | 16.27 | 9.58 | 9.27 |
+| Demo · participant 20, day 2, trial 5 | 19.39 | 14.74 | 14.78 |
+| Day 1 · 20 participants, trials 2–5 | 12.48 | 10.89 | 10.93 |
+| Day 2 · 20 participants, trials 2–5 | 14.54 | 11.23 | 11.23 |
 
-For free movement, use one 25-second calibration with varied finger combinations and measure all five fingertip forces together. A separate comparison found that five independent neural networks gave similar errors to one shared network, and the replay's directional decoder outperformed both. Single-finger calibration worked best when scoring only the cued finger on a new isolated contraction. [Model and calibration experiments](docs/finger_protocols.md)
+Values are mean per-finger RMSE in % MVC. The day-one demo was selected for its improvement under the original fit. On both replay days, the revised 25-second fit lowers both RMSE and MAE for every finger. At five seconds, day-two little-finger MAE rises from 10.51 to 10.58% MVC. Across the 160 trials in the grouped evaluation, the 25-second replay fit lowers mean RMSE on 143 and mean MAE on 141 compared with the population model. [Paired replay and cohort scores](results/directional_calibration/replay_scores.csv)
+
+For free movement, use one 25-second calibration with varied finger combinations and measure all five fingertip forces together. A separate comparison found that five independent neural networks gave similar errors to one shared network, and the original directional fit outperformed both. Single-finger calibration worked best when scoring only the cued finger on a new isolated contraction. [Model and calibration experiments](docs/finger_protocols.md)
 
 ## Trade-offs
 
-- The browser uses recorded EMG with adjustable muscle-group gains. This keeps the entire flow testable on a laptop. The Python decoder also accepts packets of raw EMG. [Streaming API and raw-record example](docs/directional_calibration.md#fit-a-personal-model)
+- The replay’s flexor and extensor controls scale the recorded EMG input. Calibration learns separate gains on the model outputs. The Python decoder also accepts packets of raw EMG. [Original directional fit and raw-record CLI example](docs/directional_calibration.md#fit-a-personal-model)
 - The 16-electrode model can adapt from a few paired readings. A five-second fit gives only 22 usable pairs and can increase held-out error. The **Results** tab reports a separate 256-electrode FIR–Transformer benchmark trained on four same-day trials per wearer. [Calibration study](docs/directional_calibration.md) · [Within-person benchmark](docs/finger_hybrid.md)
 
 Masking one array at a time shows which forearm regions each finger prediction relies on. A matched experiment tests whether learning additional array weights improves 16- and 256-electrode predictions. [Array attention results](docs/array_attention.md)
@@ -63,3 +66,10 @@ PYTHONPATH=scripts uv run --python 3.12 --with-requirements tests/requirements.t
 ```
 
 The suite uses the bundled artifacts. To include the five raw-record integration tests, first run `bash scripts/download_hyser.sh --example` (about 80 MB). Full retraining uses a larger download. [Reproduce the calibration study](docs/directional_calibration.md#reproduce-the-experiments) · [Reproduce the within-person benchmark](docs/reproduction.md#reproduce-the-paper)
+
+To preview the GitHub Pages version with in-browser refitting and the downloadable scores, export the site and serve it locally. [Open the static calibration demo](http://127.0.0.1:8000/#calibration)
+
+```sh
+uv run --python 3.12 scripts/replay_calibration.py --export-pages /tmp/emg-force-site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory /tmp/emg-force-site
+```

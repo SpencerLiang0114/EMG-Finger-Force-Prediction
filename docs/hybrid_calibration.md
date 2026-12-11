@@ -21,11 +21,11 @@ At 25 seconds, all five finger means improved over the frozen model. Thumb, inde
 
 ## First-time wearers with 16 electrodes
 
-The existing directional ridge head and a new causal Transformer used the same 21 consecutive RMS blocks from 16 raw electrodes. The directional head pools the blocks into three time bands per electrode. The Transformer reads the 21 ordered blocks and learns a signed five-finger voltage output. For a new wearer, the directional branch uses its published regularized update. The neural branch freezes its encoder and fits a ridge correction to its output weights and biases. Three readings fall before the first complete history, leaving 22 or 122 paired observations. [Encoder and calibration API](../scripts/calibration_hybrid.py)
+The directional ridge head and a causal Transformer used the same 21 consecutive RMS blocks from 16 raw electrodes. The directional head pools the blocks into three time bands per electrode. The Transformer reads the 21 ordered blocks and learns a signed five-finger voltage output. All hybrid scores below use the original directional fit. The neural branch freezes its encoder and fits a ridge correction to its output weights and biases. Three readings fall before the first complete history, leaving 22 or 122 paired observations. The standalone replay uses the same population ridge heads with updates weighted by trial-1 movement in each direction. [Encoder and calibration API](../scripts/calibration_hybrid.py) · [Standalone replay results](directional_calibration.md#replay-fit-across-20-wearers)
 
 | Mean RMSE (%MVC) | Day 1, 0 s | Day 1, 5 s | Day 1, 25 s | Day 2, 0 s | Day 2, 5 s | Day 2, 25 s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Existing directional ridge | 12.48 | 12.81 | 10.89 | 14.54 | 13.94 | 11.23 |
+| Directional ridge, original fit | 12.48 | 12.81 | 10.89 | 14.54 | 13.94 | 11.23 |
 | Two gains per finger on directional population heads | 12.48 | 12.19 | 11.74 | 14.54 | 14.11 | 13.21 |
 | Transformer with calibrated output head | 13.20 | 14.53 | 11.31 | 16.08 | 15.81 | 12.04 |
 | Equal blend of calibrated branches | 11.79 | 12.53 | 10.49 | 13.96 | 13.55 | 10.96 |

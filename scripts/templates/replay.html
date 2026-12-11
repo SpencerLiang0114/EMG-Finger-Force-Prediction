@@ -22,11 +22,11 @@
     </section>
     <section class="finger-panel panel" aria-labelledby="output-title">
       <div class="panel-head"><h2 id="output-title">Five-finger output</h2><span class="unit">% MVC</span></div>
-      <div class="finger-head"><span>Finger</span><span>Measured</span><span>After fit</span></div>
+      <div class="finger-head"><span>Finger</span><span>Measured</span><span>Before fit</span><span>After fit</span></div>
       <div class="finger-rows" role="group" aria-label="Finger to inspect">
       {% for finger in fingers %}
         <button class="finger-row" type="button" data-finger="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
-          <span><i aria-hidden="true"></i>{{ finger|title }}</span><span class="measured-value"></span><span class="fit-value"></span>
+          <span><i aria-hidden="true"></i>{{ finger|title }}</span><span class="measured-value"></span><span class="before-value"></span><span class="fit-value"></span>
         </button>
       {% endfor %}
       </div>
@@ -48,14 +48,14 @@
       </details>
     </section>
     <section class="panel error-panel" aria-labelledby="error-title">
-      <div class="panel-head"><h2 id="error-title">Held-out error</h2><div class="segmented" role="group" aria-label="Error metric"><button type="button" data-metric="rmse" aria-pressed="true">RMSE</button><button type="button" data-metric="mae" aria-pressed="false">MAE</button></div></div>
+      <div class="panel-head"><h2 id="error-title">Thumb error</h2><div class="segmented" role="group" aria-label="Error metric"><button type="button" data-metric="rmse" aria-pressed="true">RMSE</button><button type="button" data-metric="mae" aria-pressed="false">MAE</button></div></div>
       <div id="error-values">
-        <div class="metric-flow"><div><span>Before calibration</span><strong id="mean-before"></strong></div><i aria-hidden="true">→</i><div><span>After calibration</span><strong id="mean-after"></strong></div></div>
-        <p class="metric-context">Mean error across five fingers, in % MVC.</p>
+        <div class="metric-flow"><div><span>Before calibration</span><strong id="finger-before"></strong></div><i aria-hidden="true">→</i><div><span>After calibration</span><strong id="finger-after"></strong></div></div>
+        <p class="metric-context">% MVC · Held-out trial 5 · Five-finger mean <span id="error-mean"></span></p>
         <p class="fine" data-reference-selection {% if replay_day != 1 %}hidden{% endif %}>With the original 25-second fit, this trial had the largest RMSE reduction among the 24 reference trials.</p>
         <details><summary>Per-finger errors</summary>
           <div class="table-scroll"><table><caption class="sr-only">Error by finger as a percentage of maximum voluntary contraction</caption><thead><tr><th>Finger</th><th>Before</th><th>Signed fit</th><th>After</th></tr></thead><tbody id="score-rows"></tbody></table></div>
-          <p id="metric-definition"></p><p>Before and after use the same directional model, with population and personal weights respectively. The signed fit uses one head per finger.</p>
+          <p id="metric-definition"></p><p>Before uses the population model. After uses the fit from trial 1. The signed fit is a separate comparison with one output per finger. Each value averages error over the whole trial.</p>
           <p>The shared scoring interval covers 1,060 timestamps, from 2.36 to 23.05 s. It trims 100 feature windows from each end of the trial. Each finger uses its own flexion and extension MVC references.</p>
         </details>
       </div>
@@ -66,7 +66,7 @@
 
   <section id="wearable-comparison" class="panel" aria-labelledby="wearable-title">
     <h2 id="wearable-title">16-electrode models on new wearers</h2>
-    <p>In the cohort study, 20 wearers calibrated on trial 1 for 25 seconds each day. All models predicted the same five finger forces on trials 2–5. Each blend gives equal weight to the model and directional ridge.</p>
+    <p>Twenty wearers calibrated on trial 1 for 25 seconds each day. All rows use the same five finger forces on trials 2–5. Each blend gives equal weight to the neural model and the original directional ridge fit.</p>
     <div class="table-scroll"><table>
       <caption>Mean RMSE (% MVC) · lower is better</caption>
       <colgroup span="1"></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
@@ -82,6 +82,7 @@
         {% endfor %}
       </tbody>
     </table></div>
-    <a class="source-link" download href="{{ url_for('study_scores', study='wearable-models') }}">Download model scores (CSV)</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='replay-calibration') }}">Download replay scores (CSV)</a>
+    <a class="source-link" download href="{{ url_for('study_scores', study='wearable-models') }}">Download original model comparison (CSV)</a>
   </section>
 </section>

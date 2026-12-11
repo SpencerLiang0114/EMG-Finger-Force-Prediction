@@ -6,12 +6,12 @@
 
 | Model after 25 s of free calibration | Trainable coefficients in population readout or network | Day 1 RMSE | Day 2 RMSE |
 | --- | ---: | ---: | ---: |
-| Replay directional ridge, common features and two heads per finger | 490 | **10.89** | **11.23** |
+| Directional ridge, original fit with two heads per finger | 490 | **10.89** | **11.23** |
 | One neural encoder, five outputs | 1,733 | 11.95 | 12.76 |
 | Five independent encoders, same hidden width per finger | 8,005 | 11.97 | 12.88 |
 | Five independent encoders, matched total size | 1,755 | 12.49 | 13.15 |
 
-The same-width specialists used 4.6× as many parameters as the shared network. Their paired change in RMSE was +0.02 MVC points on day one (95% interval −0.20 to +0.29) and +0.12 on day two (−0.11 to +0.36). The replay decoder also beat the shared neural network by 1.06 points (0.66 to 1.48) and 1.53 points (1.06 to 1.98). These results support keeping the existing model for this use. [Three-seed architecture comparison](../results/finger_protocols/model_paired.csv) · [Neural trial scores](../results/finger_protocols/model_scores.csv)
+The same-width specialists used 4.6× as many parameters as the shared network. Their paired change in RMSE was +0.02 MVC points on day one (95% interval −0.20 to +0.29) and +0.12 on day two (−0.11 to +0.36). The original directional fit also beat the shared neural network by 1.06 points (0.66 to 1.48) and 1.53 points (1.06 to 1.98). The web replay uses the same population heads, then limits each direction’s personal update according to the movements in trial 1. Its free-movement scores are 10.93 and 11.23% MVC on these two days. [Three-seed architecture comparison](../results/finger_protocols/model_paired.csv) · [Neural trial scores](../results/finger_protocols/model_scores.csv) · [Revised replay fit](directional_calibration.md#replay-fit-across-20-wearers)
 
 ### Which calibration transfers
 
@@ -38,7 +38,7 @@ The next table uses the same directional ridge decoder in every row. Each cell g
 
 ### If the first prototype needs one finger
 
-For free force tracking, the ring and middle fingers are the strongest starting points with the replay decoder. The criterion is the proportional reduction in mean RMSE against always predicting zero on the same finger, pooling both days with equal wearer weights. This accounts for the different typical forces. Ring led middle by 0.45 percentage points, with a descriptive paired interval from −6.19 to +7.37. The observed leader was chosen on this cohort. The difference gives little basis to prefer one over the other.
+For free force tracking, ring and middle led with the original directional fit. The criterion is the proportional reduction in mean RMSE against always predicting zero on the same finger, pooling both days with equal wearer weights. This accounts for the different typical forces. Ring led middle by 0.45 percentage points, with a descriptive paired interval from −6.19 to +7.37. The observed leader was chosen on this cohort. The difference gives little basis to prefer one over the other.
 
 | Finger | Zero-force RMSE | After five-finger free calibration | Error reduction vs zero |
 | --- | ---: | ---: | ---: |
@@ -75,7 +75,7 @@ All cues and slots are fixed across methods before scoring. Five-second isolated
 
 ## What the model comparison changes
 
-The replay's directional ridge model computes 48 causal features once, then fits separate flexion and extension coefficients for each finger. With identical data and penalties, fitting its five pairs of heads separately gives the same predictions. The neural comparison tests a distinction that can actually change predictions. One model learns a shared 32-unit tanh layer and five outputs. A second trains five independent 32-unit encoders with one output each. A third trains five 7-unit encoders to approximately match the shared model's total parameter count. Each specialist sees all the EMG channels and only its own force target.
+The directional ridge model used in this study computes 48 causal features once, then fits separate flexion and extension coefficients for each finger. With identical data and penalties, fitting its five pairs of heads separately gives the same predictions. The revised replay also estimates a shared hand gain from all five fingers. In the neural comparison, one model learns a shared 32-unit tanh layer and five outputs. A second trains five independent 32-unit encoders with one output each. A third trains five 7-unit encoders to approximately match the shared model's total parameter count. Each specialist sees all the EMG channels and only its own force target.
 
 All neural models use the same 48 inputs, per-output training-set standardization, AdamW, minibatches and 20-epoch training schedule. Seeds are 17, 29 and 43. The calibration adjusts the output layer and bias with anchored ridge, holding the encoder fixed. For each model and seed, validation wearers select an output penalty per finger from 1, 10, 100 and 1,000 on a 25 s free-movement calibration. Those penalties are then fixed for the other cues. The directional baseline uses its existing validation-selected settings. [Model experiment](../scripts/evaluate_finger_models.py) · [Fold memberships, parameter counts and selected penalties](../results/finger_protocols/model_selections.csv)
 

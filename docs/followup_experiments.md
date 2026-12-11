@@ -58,7 +58,7 @@ All models received the same 16 raw electrodes, causal filters, 21 RMS blocks, l
 
 | Model | Day 1, 0 s | Day 1, 5 s | Day 1, 25 s | Day 2, 0 s | Day 2, 5 s | Day 2, 25 s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Current three-bin head | 12.48 | 12.81 | **10.89** | 14.54 | 13.94 | **11.23** |
+| Three-bin directional head, original fit | 12.48 | 12.81 | **10.89** | 14.54 | 13.94 | **11.23** |
 | Ridge on 21 ordered blocks | 12.38 | **12.48** | 11.24 | **14.13** | **13.76** | 11.76 |
 | Causal temporal CNN | **12.37** | 12.78 | 11.50 | 14.28 | 14.13 | 11.75 |
 

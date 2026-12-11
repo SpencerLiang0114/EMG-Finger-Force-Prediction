@@ -2,6 +2,7 @@ import csv
 from io import StringIO
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -11,6 +12,16 @@ from replay_calibration import wearable_model_scores
 from replay_model import fit_profiles
 from reproduce_random import percent_mvc
 from wearable_decoder import ELECTRODES, EMGStream, read_emg
+
+
+def reference_scores(day):
+    scores = {}
+    for filename in ("scores.csv", "replay_scores.csv"):
+        with (DIRECTIONAL / filename).open() as stream:
+            for r in csv.DictReader(stream):
+                if (r["protocol"], r["subject"], r["session"], r["test_trial"]) == ("reference", "20", str(day), "5"):
+                    scores[r.get("method", "replay"), int(r["calibration_s"]), r["finger"]] = r
+    return scores
 
 
 class ReplayAppTests(unittest.TestCase):
@@ -90,10 +101,11 @@ class ReplayAppTests(unittest.TestCase):
 
     def test_wearable_model_table_uses_fresh_calibration_on_each_day(self):
         rows = dict(wearable_model_scores())
-        self.assertEqual(len(rows), 8)
-        for day, (alone, blend) in enumerate(rows["Directional ridge"]):
-            self.assertAlmostEqual(alone, (10.89, 11.23)[day], places=2)
-            self.assertIsNone(blend)
+        self.assertEqual(len(rows), 9)
+        for fit, expected in (("original fit", (10.89, 11.23)), ("replay fit", (10.93, 11.23))):
+            for day, (alone, blend) in enumerate(rows[f"Directional ridge ({fit})"]):
+                self.assertAlmostEqual(alone, expected[day], places=2)
+                self.assertIsNone(blend)
         np.testing.assert_allclose(rows["Causal Transformer"], [(11.33, 10.52), (12.02, 10.99)], atol=0.005)
         np.testing.assert_allclose(rows["Mamba-2"], [(11.90, 10.70), (12.91, 11.26)], atol=0.005)
 
@@ -101,6 +113,7 @@ class ReplayAppTests(unittest.TestCase):
         page = self.client.get("/").get_data(as_text=True)
         for name, source in (("finger-hybrid", HYBRID / "paired.csv"), ("new-wearers", CALIBRATION / "paired.csv"),
                              ("returning-wearers", CALIBRATION / "transfer_paired.csv"),
+                             ("replay-calibration", DIRECTIONAL / "replay_scores.csv"),
                              ("wearable-models", RESULTS / "spatiotemporal_force/summary.csv")):
             url = f"/studies/{name}.csv"
             self.assertIn(url, page)
@@ -109,17 +122,33 @@ class ReplayAppTests(unittest.TestCase):
                 self.assertEqual(response.data, source.read_bytes())
         self.assertEqual(self.client.get("/studies/missing.csv").status_code, 404)
 
+    def test_replay_evidence_averages_held_out_trials_per_wearer(self):
+        with (DIRECTIONAL / "replay_scores.csv").open() as stream:
+            grouped = [r for r in csv.DictReader(stream) if r["protocol"] == "grouped"]
+        for day in cohort():
+            for seconds in ("5", "25"):
+                result = day["comparisons"]["replay_" + seconds]
+                rows = [r for r in grouped if (r["session"], r["calibration_s"]) == (day["session"], seconds)]
+                expected = []
+                for subject in range(1, 21):
+                    scores = [r for r in rows if int(r["subject"]) == subject]
+                    self.assertEqual(len(scores), 4 * len(FINGERS))
+                    expected.append(np.mean([float(r["before_rmse_pct_mvc"]) - float(r["rmse_pct_mvc"]) for r in scores]))
+                np.testing.assert_allclose(result["wearers"], expected)
+                self.assertAlmostEqual(result["before"], np.mean([float(r["before_rmse_pct_mvc"]) for r in rows]))
+                self.assertAlmostEqual(result["after"], np.mean([float(r["rmse_pct_mvc"]) for r in rows]))
+                self.assertAlmostEqual(result["reduction"], np.mean(expected))
+                self.assertEqual(result["improved"], sum(v > 0 for v in expected))
+
     def test_both_budgets_match_each_published_trial_finger_score(self):
-        with (DIRECTIONAL / "scores.csv").open() as stream:
-            rows = {(row["method"], int(row["calibration_s"]), row["finger"]): row for row in csv.DictReader(stream)
-                    if (row["protocol"], row["subject"], row["session"], row["test_trial"]) == ("reference", "20", "1", "5")}
+        rows = reference_scores(1)
         for seconds, count in ((5, 22), (25, 122)):
             response = self.client.post("/api/fit", data=dict(readings=self.labels, seconds=seconds))
             self.assertEqual(response.status_code, 200)
             result = response.get_json()
             self.assertEqual(result["paired"], count)
             for window in (5, 25):
-                expected_rmse = np.mean([float(rows["prior_floor", window, f]["rmse_pct_mvc"]) for f in FINGERS])
+                expected_rmse = np.mean([float(rows["replay", window, f]["rmse_pct_mvc"]) for f in FINGERS])
                 self.assertAlmostEqual(result["window_rmse"][str(window)], expected_rmse)
             self.assertEqual(result["readings"], seconds * 5)
             self.assertEqual(len(result["time"]), 1060)
@@ -131,29 +160,43 @@ class ReplayAppTests(unittest.TestCase):
             recent = data["support_x"][i, :16] * 1000
             np.testing.assert_allclose(first_pair["rms_mv"], [recent[8:].mean(), recent[:8].mean()])
             for f, finger in enumerate(FINGERS):
-                for column, method in enumerate(("directional_population", "legacy_sparse", "prior_floor")):
+                for column, method in enumerate(("directional_population", "legacy_sparse", "replay")):
                     expected = rows[method, 0 if column == 0 else seconds, finger]
                     for metric in ("rmse", "mae"):
                         self.assertAlmostEqual(result["metrics"][metric][f][column],
                                                float(expected[metric + "_pct_mvc"]), places=10)
+                for metric in ("rmse", "mae"):
+                    before, _, after = result["metrics"][metric][f]
+                    self.assertLess(after, before, (seconds, finger, metric))
 
     def test_day_two_replays_participant_20_trial_5_with_same_day_calibration(self):
         labels = (DIRECTIONAL / "subject20_s2_t1_5hz.csv").read_text()
-        with (DIRECTIONAL / "scores.csv").open() as stream:
-            scores = {(r["method"], r["calibration_s"], r["finger"]): r for r in csv.DictReader(stream)
-                      if (r["protocol"], r["subject"], r["session"], r["test_trial"]) == ("reference", "20", "2", "5")}
+        scores = reference_scores(2)
         for seconds in (5, 25):
             fields = dict(day=2, seconds=seconds, readings=labels)
             result = self.client.post("/api/fit", data=fields).get_json()
             for f, finger in enumerate(FINGERS):
-                for column, method in enumerate(("directional_population", "legacy_sparse", "prior_floor")):
-                    row = scores[method, str(seconds if column else 0), finger]
+                for column, method in enumerate(("directional_population", "legacy_sparse", "replay")):
+                    row = scores[method, seconds if column else 0, finger]
                     for metric in ("mae", "rmse"):
                         self.assertAlmostEqual(result["metrics"][metric][f][column], float(row[metric + "_pct_mvc"]))
             self.assertEqual(self.client.post("/api/input", data=fields).get_json()["predictions"], result["forces"][1:])
         preview = self.client.get("/recording/day2/emg.f32").data
         self.assertEqual(preview, example(2)[2]["raw_preview_v"].astype("<f4").tobytes())
         self.assertNotEqual(preview, self.client.get("/recording/emg.f32").data)
+
+    def test_replay_measurements_only_affect_scoring(self):
+        fields = dict(seconds=25, readings=self.labels)
+        original = self.client.post("/api/fit", data=fields).get_json()
+        # Give the population curve a perfect reference. Personal predictions must still be the fitted curves.
+        reference = np.array(original["forces"][1]).T
+        with patch.dict(example(1)[2], measured_pct_mvc=reference):
+            result = self.client.post("/api/fit", data=fields).get_json()
+        self.assertEqual(result["forces"][1:], original["forces"][1:])
+        for metric in ("rmse", "mae"):
+            for before, _, after in result["metrics"][metric]:
+                self.assertLess(before, 0.000051)  # The replay serializes traces to four decimals.
+                self.assertGreater(after, before)
 
     def test_editing_one_late_reading_affects_only_the_long_fit(self):
         rows = list(csv.DictReader(StringIO(self.labels)))

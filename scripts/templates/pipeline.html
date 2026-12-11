@@ -208,7 +208,7 @@
       <div class="history-intervals" aria-label="Oldest 12 blocks, middle 6 blocks, newest 3 blocks"><span>12</span><span>6</span><span>3</span></div>
       <div class="history-labels"><span>Oldest blocks</span><span>Newest</span></div>
       <details><summary>Training the population decoders</summary><p>Five participant-grouped folds use 12 people for training, four for selection and four for testing. Training and selection use day one. In the replay, participants 01–14 train, 15–17 select settings and 20 supplies the recording.</p><p>Each directional head uses all electrodes, with a fourfold ridge penalty on weights from the opposite muscle group.</p></details>
-      <a class="text-link" href="#pipeline/calibration">See the calibration model <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="#pipeline/calibration">See how trial 1 changes the fit <span aria-hidden="true">→</span></a>
     </div>
     <figure class="stage-figure"><figcaption>Two wearable decoders <small>Same 16 electrodes and 48 standardized RMS features</small></figcaption>
       <div class="wearable-models">
@@ -226,11 +226,20 @@
   </article>
 
   <article class="panel architecture-panel" data-stage="calibration" hidden>
-    <h2>Calibrate the wearable hybrid</h2>
+    <h2>Calibrate the replay decoder</h2>
+    <dl class="stage-facts replay-fit-steps">
+      <dt>5-second example</dt><dd>22 usable EMG–force pairs set a gain per finger and small offsets for flexion and extension. The whole hand’s gain stabilizes estimates for fingers with little signal.</dd>
+      <dt>25-second example</dt><dd>122 pairs also let the fit adjust each direction’s 48 EMG weights. Strong, repeated movements get larger updates. Rare movements keep more of the population response.</dd>
+    </dl>
+    <details><summary>Day-one little-finger example</summary>
+      <p>Participant 20 showed little extension of this finger in the bundled trial-1 readings. On trial 5, the original fit predicted a peak extension of 6.3% MVC. The replay fit reached 33.4% MVC and the sensor reached 49.1% MVC. Over the whole trial, RMSE was 26.84 before calibration, 15.26 with the original fit and 13.04 with the replay fit.</p>
+    </details>
+    <div class="result-links"><a class="text-link" href="#calibration">Fit the directional decoder <span aria-hidden="true">→</span></a></div>
+    <h3>Ridge–Transformer calibration experiment</h3>
     {% set day_one = cohort|selectattr('session', 'equalto', '1')|first %}
     <div class="calibration-benchmark">
       <p>Day-one RMSE (% MVC)</p>
-      <p>Directional ridge <b>{{ '%.2f'|format(day_one.comparisons.equal.before) }}</b> → hybrid <strong>{{ '%.2f'|format(day_one.per_finger_25s_rmse) }}</strong></p>
+      <p>Original directional fit <b>{{ '%.2f'|format(day_one.comparisons.equal.before) }}</b> → hybrid <strong>{{ '%.2f'|format(day_one.per_finger_25s_rmse) }}</strong></p>
       <p class="fine">20 wearers · exploratory</p>
       <a class="text-link" href="#calibration">Calibration results</a>
     </div>
@@ -248,7 +257,7 @@
     </div>
     <div class="result-links">
       <a class="text-link" href="#results">View benchmark results <span aria-hidden="true">→</span></a>
-      <a class="text-link" href="#calibration">Fit the directional decoder</a>
+      <a class="text-link" href="#evidence">See calibration across wearers</a>
     </div>
   </article>
 </section>

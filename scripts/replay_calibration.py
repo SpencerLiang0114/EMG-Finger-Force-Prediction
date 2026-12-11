@@ -107,11 +107,11 @@ def wearable_model_scores():
     with (SPATIOTEMPORAL / "summary.csv").open() as stream:
         scores = {(row["model"], int(row["session"])): float(row["rmse_pct_mvc"])
                   for row in csv.DictReader(stream) if row["calibration_s"] == "25"}
-    models = (("directional", "Directional ridge"), ("transformer", "Causal Transformer"),
+    models = (("directional", "Directional ridge (original fit)"), ("transformer", "Causal Transformer"),
               ("mamba2", "Mamba-2"), ("multiscale_conv", "Multiscale convolution"),
               ("temporal", "Diagonal SSM"), ("spatiotemporal", "Spatial + diagonal SSM"),
               ("selective_ssd", "Selective SSD"), ("spatial_selective_ssd", "Spatial + selective SSD"))
-    rows = []
+    rows = [("Directional ridge (replay fit)", [(day["comparisons"]["replay_25"]["after"], None) for day in cohort()])]
     for model, label in models:
         days = []
         for day in (1, 2):
@@ -141,6 +141,14 @@ def cohort():
         for r in csv.DictReader(stream):
             if (r["calibration_s"], r["model"]) in scored:
                 by_wearer[r["session"], r["calibration_s"], int(r["subject"]), r["model"]].append(float(r["rmse_pct_mvc"]))
+    replay_scores = defaultdict(list)
+    with (DIRECTIONAL / "replay_scores.csv").open() as stream:
+        for r in csv.DictReader(stream):
+            if r["protocol"] == "grouped":
+                key = r["session"], r["calibration_s"], int(r["subject"])
+                replay_scores[key].append((float(r["before_rmse_pct_mvc"]), float(r["rmse_pct_mvc"])))
+    # Resample whole wearers, using the same draws as the directional calibration study.
+    draws = np.random.default_rng(17).integers(20, size=(20_000, 20))
     for day in days:
         session = day["session"]
         day["per_finger_25s_rmse"] = float(hybrids[session, "25", "update_finger"]["candidate_rmse"])
@@ -159,6 +167,14 @@ def cohort():
                 before=float(before), after=float(after),
                 reduction=-float(row["delta_points"]), interval=[-float(row["ci95_high"]), -float(row["ci95_low"])],
                 improved=int(np.count_nonzero(np.asarray(differences) > 0)), wearers=differences)
+        for seconds in ("5", "25"):
+            before, after = np.array([np.mean(replay_scores[session, seconds, person], axis=0)
+                                      for person in range(1, 21)]).T
+            reduction = before - after
+            day["comparisons"]["replay_" + seconds] = dict(
+                before=before.mean(), after=after.mean(), reduction=reduction.mean(),
+                interval=np.percentile(reduction[draws].mean(axis=1), [2.5, 97.5]).tolist(),
+                improved=int((reduction > 0).sum()), wearers=reduction.tolist())
     return days
 
 
@@ -243,6 +259,7 @@ def benchmark():
 def study_scores(study):
     files = {"finger-hybrid": (HYBRID, "paired.csv"), "new-wearers": (CALIBRATION, "paired.csv"),
              "returning-wearers": (CALIBRATION, "transfer_paired.csv"),
+             "replay-calibration": (DIRECTIONAL, "replay_scores.csv"),
              "wearable-models": (SPATIOTEMPORAL, "summary.csv")}
     if study not in files:
         abort(404)

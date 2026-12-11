@@ -17,7 +17,8 @@ def export_pages(output, app, html):
     shutil.copytree(app.static_folder, output / "static", dirs_exist_ok=True)
 
     routes = ["plotly.min.js", "recording/emg.f32", "recording/day2/emg.f32", "benchmark.csv"]
-    routes += [f"studies/{study}.csv" for study in ("new-wearers", "returning-wearers", "wearable-models", "finger-hybrid")]
+    routes += [f"studies/{study}.csv" for study in
+               ("new-wearers", "returning-wearers", "wearable-models", "finger-hybrid", "replay-calibration")]
     client = app.test_client()
     for route in routes:
         with client.get("/" + route) as response:
