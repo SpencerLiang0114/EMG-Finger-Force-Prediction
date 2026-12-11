@@ -30,7 +30,8 @@ function nearestFrame(times, time) {
 
 const viewNames = all("[data-view]").map(panel => panel.dataset.view);
 const stageNames = all("[data-stage]").map(panel => panel.dataset.stage);
-const replayRoutes = new Map([
+const routeAliases = new Map([
+  ["#pipeline/wearable", "#pipeline/design"],
   ["#replay", "#results/replay"],
   ["#calibration", "#results/replay/measurements"],
   ["#calibration/replay", "#results/replay/scores"],
@@ -39,7 +40,7 @@ const replayRoutes = new Map([
 ]);
 
 function route(scroll = true) {
-  const destination = replayRoutes.get(location.hash) || (!location.hash && calibratedReplay.needsFit() && "#results/replay/measurements");
+  const destination = routeAliases.get(location.hash) || (!location.hash && calibratedReplay.needsFit() && "#results/replay/measurements");
   if (destination) history.replaceState(history.state, "", destination);
   const [page, key, section] = location.hash.slice(1).split("/");
   if (page === "main") { byId("main").focus(); return; }

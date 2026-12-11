@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="466" viewBox="0 0 420 466" role="img" aria-labelledby="title desc">
+  <title id="title">Trial-1 fit for the 16-electrode directional decoder</title>
+  <desc id="desc">Pair five force readings per timestamp with 48 pooled EMG features. With 5 seconds fit gains and offsets. With 25 seconds blend a ridge refit with gain-scaled population heads according to movement coverage. Apply the resulting ten heads to held-out EMG and subtract rectified flexion from extension.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#50657b"/></marker>
+    <marker id="fit-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#006958"/></marker>
+    <style>
+      text{font:15px Arial,sans-serif;text-anchor:middle;fill:#324d68}
+      .heading{font-weight:700;font-size:17px;fill:#182d49}
+      .fixed{fill:#eef3f8;stroke:#92a9be}
+      .fit{fill:#e0f3eb;stroke:#5b9988}
+      .label{font-size:14px;fill:#006958;font-weight:600}
+      .output{fill:#182d49}
+      .output-text{fill:white}
+      .wire,.edge,.supervise{fill:none;stroke:#50657b;stroke-width:1.6}
+      .edge{marker-end:url(#arrow)}
+      .supervise{stroke:#006958;stroke-dasharray:4 3;marker-end:url(#fit-arrow)}
+    </style>
+  </defs>
+  <path class="wire" d="M103 60v12h214V60"/>
+  <path class="edge" d="M210 72v10"/>
+  <path class="wire" d="M210 144v11"/>
+  <path class="edge" d="M210 155H103v37"/>
+  <path class="edge" d="M210 155h107v37"/>
+  <path class="wire" d="M103 286v15h214v-15"/>
+  <path class="edge" d="M317 301v17"/>
+  <path class="wire" d="M103 375v12h214v-12"/>
+  <path class="edge" d="M210 387v13"/>
+  <rect class="fixed" x="4" y="8" width="198" height="52" rx="6"/>
+  <text class="heading" x="103" y="31">16-electrode EMG</text>
+  <text x="103" y="51">3 RMS bands → 48 values</text>
+  <rect class="fixed" x="218" y="8" width="198" height="52" rx="6"/>
+  <text class="heading" x="317" y="31">Five force sensors</text>
+  <text x="317" y="51">Read at 5 Hz</text>
+  <rect class="fixed" x="34" y="84" width="352" height="60" rx="6"/>
+  <text class="heading" x="210" y="109">Match EMG and force from trial 1</text>
+  <text x="210" y="131">48 standardized features + 5 force targets</text>
+  <text class="label" x="210" y="180">Choose fit duration</text>
+  <rect class="fit" x="4" y="194" width="198" height="92" rx="6"/>
+  <text class="heading" x="103" y="218">5 s · 22 pairs</text>
+  <text class="" x="103" y="242">Fit 5 finger gains</text>
+  <text class="" x="103" y="264">and 10 direction offsets</text>
+  <rect class="fit" x="218" y="194" width="198" height="92" rx="6"/>
+  <text class="heading" x="317" y="218">25 s · 122 pairs</text>
+  <text class="" x="317" y="242">Blend gain-scaled heads</text>
+  <text class="" x="317" y="264">with a personal ridge refit</text>
+  <rect class="fixed" x="4" y="320" width="198" height="55" rx="6"/>
+  <text class="heading" x="103" y="343">Held-out EMG</text>
+  <text class="" x="103" y="364">Same 48 features</text>
+  <rect class="fit" x="218" y="320" width="198" height="55" rx="6"/>
+  <text class="heading" x="317" y="343">Fitted readout</text>
+  <text class="" x="317" y="364">48 × 10 weights + biases</text>
+  <rect class="output" x="20" y="402" width="380" height="56" rx="6"/>
+  <text class="heading output-text" x="210" y="427">Apply 10 heads and clip each at zero</text>
+  <text class="output-text" x="210" y="448">Extension − flexion → five signed forces</text>
+</svg>

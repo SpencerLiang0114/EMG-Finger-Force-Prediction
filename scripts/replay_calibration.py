@@ -194,14 +194,6 @@ def update_comparisons():
 
 
 @cache
-def replay_update_weights():
-    # Fold 5 held out the replay participant (20). Both test days use the same learned weights.
-    with (CALIBRATION / "update_weights.csv").open() as stream:
-        return {(int(r["calibration_s"]), r["finger"]): float(r["update_rotated"])
-                for r in csv.DictReader(stream) if r["fold"] == "5"}
-
-
-@cache
 def dense_results():
     scores, effects = {}, {}
     for name, data in (("summary", scores), ("paired", effects)):
@@ -274,7 +266,7 @@ def index(*, pages=False):
                            training_scores=training_scores(),
                            preprocessing=json.loads((RESULTS / "preprocessing_example.json").read_text()),
                            recordings=recordings, replay_day=day, seconds=seconds, result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
-                           wearable_scores=wearable_model_scores(), updates=update_comparisons(), alphas=replay_update_weights(),
+                           wearable_scores=wearable_model_scores(), updates=update_comparisons(),
                            electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
 

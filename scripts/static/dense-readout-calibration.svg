@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="466" viewBox="0 0 420 466" role="img" aria-labelledby="title desc">
+  <title id="title">Full readout update for the 256-electrode hybrid</title>
+  <desc id="desc">A frozen RMS feature path and a frozen causal Transformer feed two trainable linear readouts. Matched force labels from trial 1 supervise both updates. The average of the corrected signed outputs gives five force estimates.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#50657b"/></marker>
+    <marker id="fit-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#006958"/></marker>
+    <style>
+      text{font:15px Arial,sans-serif;text-anchor:middle;fill:#324d68}
+      .heading{font-weight:700;font-size:17px;fill:#182d49}
+      .fixed{fill:#eef3f8;stroke:#92a9be}
+      .fit{fill:#e0f3eb;stroke:#5b9988}
+      .label{font-size:14px;fill:#006958;font-weight:600}
+      .output{fill:#182d49}
+      .output-text{fill:white}
+      .wire,.edge,.supervise{fill:none;stroke:#50657b;stroke-width:1.6}
+      .edge{marker-end:url(#arrow)}
+      .supervise{stroke:#006958;stroke-dasharray:4 3;marker-end:url(#fit-arrow)}
+    </style>
+  </defs>
+  <path class="wire" d="M210 60v12"/>
+  <path class="edge" d="M210 72H103v14"/>
+  <path class="edge" d="M210 72h107v14"/>
+  <path class="edge" d="M64 181v70"/>
+  <path class="edge" d="M356 181v70"/>
+  <path class="supervise" d="M176 224v27"/>
+  <path class="supervise" d="M244 224v27"/>
+  <path class="wire" d="M103 345v8 M103 378v7h214v-40"/>
+  <path class="edge" d="M210 385v15"/>
+  <rect class="fixed" x="36" y="8" width="348" height="52" rx="6"/>
+  <text class="heading" x="210" y="31">256-electrode EMG</text>
+  <text class="" x="210" y="51">21 blocks per history · 410 ms</text>
+  <rect class="fixed" x="4" y="88" width="198" height="93" rx="6"/>
+  <text class="heading" x="103" y="113">Fixed RMS pooling</text>
+  <text class="" x="103" y="136">3 bands × 256 electrodes</text>
+  <text class="" x="103" y="160">768 standardized values</text>
+  <rect class="fixed" x="218" y="88" width="198" height="93" rx="6"/>
+  <text class="heading" x="317" y="113">Frozen Transformer</text>
+  <text class="" x="317" y="136">21 tokens × 200 PCA values</text>
+  <text class="" x="317" y="160">2 layers → 64-value state</text>
+  <rect class="fit" x="4" y="253" width="198" height="92" rx="6"/>
+  <text class="heading" x="103" y="277">Update ridge heads</text>
+  <text class="" x="103" y="301">768 × 10 weights + biases</text>
+  <text class="" x="103" y="323">5 extension + 5 flexion</text>
+  <rect class="fit" x="218" y="253" width="198" height="92" rx="6"/>
+  <text class="heading" x="317" y="277">Update output layer</text>
+  <text class="" x="317" y="301">64 → 5 signed outputs</text>
+  <text class="" x="317" y="323">Fit residuals to trial 1</text>
+  <rect class="output" x="26" y="402" width="368" height="56" rx="6"/>
+  <text class="heading output-text" x="210" y="427">Average the two branches</text>
+  <text class="output-text" x="210" y="448">Five signed force estimates</text>
+  <text class="label" x="210" y="213">Trial 1 force labels</text>
+  <text class="label" x="103" y="372">Clip, then extension − flexion</text>
+</svg>
