@@ -90,7 +90,7 @@ def paper_results():
     participant_scores = list(zip(models["transformer_blend"].mean(axis=1), blend.mean(axis=1), delta, strict=True))
     return dict(comparison=comparison, blend=blend.mean(), directional=models["directional"].mean(),
                 previous=models["transformer_blend"].mean(), fir=models["fir"].mean(),
-                ridge=models["ridge"].mean(), weight_comparisons=weight_comparisons,
+                weight_comparisons=weight_comparisons,
                 transformer=models["transfer_transformer"].mean(), gains=(models["transfer_transformer"] - blend).mean(axis=0),
                 trials=len(keys) // len(FINGERS), participants=len(delta), improved=int((delta > 0).sum()),
                 reduction=delta.mean(), interval=interval, participant_scores=participant_scores, trace=trace, recording=recording,
