@@ -1,12 +1,19 @@
 {% from 'replay_controls.html' import replay_controls %}
-<section id="view-results" data-view="results" hidden>
-  <div class="page-head"><h1>Force prediction results</h1></div>
+<section id="view-results" data-view="results"{% if not error %} hidden{% endif %}>
+  <div class="page-head"><h1>Force prediction results</h1>
+    <div id="replay-session"{% if not error %} hidden{% endif %}>
+      <span>Participant 20</span>
+      <div class="segmented day-picker" role="group" aria-label="Participant 20 recording day">
+        {% for day in (1, 2) %}<button type="button" data-replay-day="{{ day }}" aria-pressed="{{ 'true' if day == replay_day else 'false' }}">Day {{ day }}</button>{% endfor %}
+      </div>
+    </div>
+  </div>
   <nav class="results-nav" aria-label="Result views">
-    <a id="benchmark-link" href="#results" aria-controls="benchmark-results" aria-current="location">Within-person benchmark <small>256 electrodes</small></a>
-    <a id="replay-link" href="#results/replay" aria-controls="calibrated-replay">Calibrated replay <small>16 electrodes</small></a>
+    <a id="benchmark-link" href="#results" aria-controls="benchmark-results"{% if not error %} aria-current="location"{% endif %}>Within-person benchmark <small>256 electrodes</small></a>
+    <a id="replay-link" href="#results/replay" aria-controls="calibrated-replay"{% if error %} aria-current="location"{% endif %}>Calibrated replay <small>16 electrodes</small></a>
   </nav>
 
-  <section id="benchmark-results" aria-labelledby="benchmark-link">
+  <section id="benchmark-results" aria-labelledby="benchmark-link"{% if error %} hidden{% endif %}>
     {% set hybrid = paper.hybrid %}
     <div class="results-grid">
       <article class="result-summary">

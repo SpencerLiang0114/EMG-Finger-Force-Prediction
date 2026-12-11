@@ -17,8 +17,8 @@ Open the [calibrated replay in Results](http://127.0.0.1:8050/#results/replay). 
 ## Try the demo
 
 1. **Replay recorded data.** In **Results → Calibrated replay**, choose day 1 or 2 and select a finger. The five-finger panel shows measured, before-fit and after-fit force at the cursor. The error card reports RMSE or MAE for the selected finger over all 1,060 scored timestamps. Negative force indicates flexion and positive force indicates extension.
-2. **Change the EMG.** In **Adjust EMG input**, move the flexor or extensor gain and watch the predictions update. Select **Restore recorded EMG** to compare them with the original force measurements again.
-3. **Fit a personal model.** Open **Calibration**, select a trial 1 reading, and enter the five measured fingertip voltages. Each timestamp identifies the corresponding recorded EMG window. You can also paste timestamped rows under **Edit measurement CSV**. Select **Refit models**, then **Replay trial 5 in Results** to see the effect on a separate recording. **Restore example** recovers the original measurements.
+2. **Change the EMG.** Under **Forearm EMG input**, move the flexor or extensor gain and watch the predictions update. Select **Restore recorded EMG** to compare them with the original force measurements again.
+3. **Fit a personal model.** Under **Trial 1 → Wearer calibration**, open **Edit measurements**, select a reading, and enter the five measured fingertip voltages. Each timestamp identifies the corresponding recorded EMG window. You can also paste timestamped rows under **Edit measurement CSV**. Select **Refit models** to update the trial 5 replay and its error comparisons below. **Restore example** recovers the original measurements.
 4. **Check other wearers.** **Evidence** opens on the day-two comparison between trial-rotation α and the original 0.25 grid. Switch days or calibration budgets to see where each method helped. Each bar averages five fingers and four held-out trials for one wearer. The selector also includes the directional replay and population models.
 
 ![Participant 20’s day-one little-finger replay with measured, uncalibrated and calibrated forces. The 25-second fit lowers little-finger RMSE from 26.84 to 13.04% MVC.](results/directional_calibration/replay.png)
@@ -69,7 +69,7 @@ PYTHONPATH=scripts uv run --python 3.12 --with-requirements tests/requirements.t
 
 The suite uses the bundled artifacts. To include the five raw-record integration tests, first run `bash scripts/download_hyser.sh --example` (about 80 MB). Full retraining uses a larger download. [Reproduce the calibration study](docs/directional_calibration.md#reproduce-the-experiments) · [Reproduce the within-person benchmark](docs/reproduction.md#reproduce-the-paper)
 
-To preview the GitHub Pages version with in-browser refitting and the downloadable scores, export the site and serve it locally. [Open the static calibration demo](http://127.0.0.1:8000/#calibration)
+To preview the GitHub Pages version with in-browser refitting and the downloadable scores, export the site and serve it locally. [Open the static calibration demo](http://127.0.0.1:8000/#results/replay)
 
 ```sh
 uv run --python 3.12 scripts/replay_calibration.py --export-pages /tmp/emg-force-site

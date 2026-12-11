@@ -1,63 +1,44 @@
-<section id="view-calibration" data-view="calibration" {% if not error %}hidden{% endif %}>
-  <div class="page-head"><h1>Wearer calibration</h1></div>
-  <form method="post" action="#calibration" class="panel cal-form" id="cal-form">
-    <input type="hidden" name="day" value="{{ replay_day }}">
-    <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 1</span></div>
-    <div class="calibration-fields">
-      <div>
-        <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
-          {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
-        </fieldset>
-        <p class="timing-note">After EMG warm-up, the 5-second example has 22 paired readings to fit gains and offsets. The 25-second example has 122 pairs and can also update electrode weights for the finger movements recorded here.</p>
-      </div>
-      <fieldset id="row-editor"><legend class="sr-only">Edit a timestamped measurement</legend>
-        <div class="reading-fields">
-          <label class="field-title" for="sample-choice">Inspect a reading<select id="sample-choice"></select></label>
-          <label class="field-title" for="measurement-time">Timestamp (s)<input type="number" id="measurement-time" min="0" max="{{ (25 * hz - 1) / hz }}" step="any" required aria-describedby="aligned-window"></label>
-        </div>
-        <p id="aligned-window" class="fine"></p>
-        <div id="paired-emg" class="paired-emg" hidden><span>Mean EMG RMS, latest 59 ms</span><span>Flexors <b id="pair-flexor"></b></span><span>Extensors <b id="pair-extensor"></b></span></div>
-        <div class="force-fields">{% for finger in fingers %}<label>{{finger|title}} (V)<input type="number" step="any" data-voltage="{{loop.index0}}" required></label>{% endfor %}</div>
-      </fieldset>
-    </div>
-    <details {% if error %}open{% endif %} id="csv-editor"><summary>Edit measurement CSV</summary>
-      <label for="readings" class="fine">Timestamp in EMG samples, followed by the five finger voltages</label>
-      <textarea id="readings" name="readings" rows="6" spellcheck="false">{{readings}}</textarea>
-    </details>
-    <div class="form-actions"><button class="primary" type="submit" id="fit">Refit models</button><button type="button" class="quiet" id="restore-labels">Restore example</button></div>
-    <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
-  </form>
-  <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title" tabindex="-1">
-    <div class="panel-head"><h2 id="profile-title">Error after calibration</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 5</span></div>
-    <p class="fine" data-reference-selection {% if replay_day != 1 %}hidden{% endif %}>The original 25-second directional fit had its largest five-finger RMSE reduction on this recording across 24 held-out trials.</p>
-    <div id="fit-result" {% if not result %}hidden{% endif %}>
-      <div class="fit-outcome">
-        <p id="fit-window-label"></p>
-        <p class="fit-score"><strong id="fit-rmse"></strong><span>% MVC</span></p>
-        <p id="fit-delta"></p>
-      </div>
-      <div class="fit-comparison">
-        <figure class="window-chart"><figcaption>Mean five-finger RMSE <span>Lower is better</span></figcaption>
-          {% for n, label in [(0,'Before fit'),(5,'5 seconds'),(25,'25 seconds')] %}
-          <div class="window-row" data-duration="{{n}}"><span>{{label}}</span><i aria-hidden="true"><b></b></i><output></output></div>
-          {% endfor %}
-        </figure>
-        <p id="signed-comparison"></p>
-      </div>
-      <a class="text-link" href="#results/replay">Replay trial 5 in Results <span aria-hidden="true">→</span></a>
-    </div>
-    <p id="fit-empty" {% if result %}hidden{% endif %}>Fit trial 1 measurements to see the trial 5 result.</p>
-  </section>
-  <section class="panel" aria-labelledby="hybrid-cal-title">
-    <h2 id="hybrid-cal-title">How much does calibration help?</h2>
+<section class="calibration-studies" id="calibration-studies" aria-labelledby="study-heading" tabindex="-1">
+  <h2 id="study-heading">Calibration across wearers</h2>
+  <div class="panel">
     <div class="study-columns">
+      <article>
+        <h3>First-time wearers <small>16 electrodes</small></h3>
+        <p>Twenty wearers calibrated on 25 seconds of trial 1 each day. Trials 2–5 measured how well the fit transferred to other movements.</p>
+        <table><caption>Mean five-finger RMSE (% MVC)</caption>
+          <thead><tr><th scope="col">Calibration</th><th scope="col">Day 1</th><th scope="col">Day 2</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Before calibration</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.before) }}</td>{% endfor %}</tr>
+            <tr><th scope="row">Directional ridge · replay fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.after) }}</td>{% endfor %}</tr>
+          </tbody>
+        </table>
+        <details>
+          <summary>Original fit and hybrid updates</summary>
+          <p>Fitting flexion and extension separately reduced day-two error for {{ cohort[1].improved }} of 20 wearers compared with the signed fit. The hybrid blends the original directional fit with a Transformer. Its per-finger weight (α) sets how much of the personal update to apply.</p>
+          <table><caption>25-second calibration, mean RMSE (% MVC)</caption>
+            <thead><tr><th scope="col">Method</th><th scope="col">Day 1</th><th scope="col">Day 2</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Signed ridge · original fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.reference_rmse_pct_mvc|float) }}</td>{% endfor %}</tr>
+              <tr><th scope="row">Directional ridge · original fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.before) }}</td>{% endfor %}</tr>
+              <tr><th scope="row">Hybrid · equal blend</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.after) }}</td>{% endfor %}</tr>
+              <tr><th scope="row">Hybrid · 0.25 α grid</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.per_finger_25s_rmse) }}</td>{% endfor %}</tr>
+              {% for method, label in [('update_grid01','0.01 α grid'), ('update_continuous','Continuous α'), ('update_adaptive','Wearer-adapted α'), ('update_rotated','Continuous α with trial rotation')] %}
+              <tr><th scope="row">Hybrid · {{ label }}</th>{% for d in cohort %}<td>{{ '%.2f'|format(updates[d.session, '25', method].candidate_rmse_pct_mvc|float) }}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p>Rotating the calibration trial on the validation wearers lowered day-two error versus the 0.25 grid for {{ updates['2','25','update_rotated'].improved }} of 20 wearers. Day-one mean error rose. The comparison uses the same exploratory cohort.</p>
+          <a class="text-link" download href="{{ url_for('study_scores', study='update-weights') }}">Download 5- and 25-second α comparisons</a>
+        </details>
+        <a class="text-link" href="#evidence">Compare individual wearers</a>
+      </article>
       <article>
         {% set full = transfer[25, 'frozen', 'branch_affine'] %}
         <h3>Returning wearers <small>256 electrodes</small></h3>
         <div class="metric-flow"><div><span>Frozen day-one hybrid</span><strong>{{ '%.2f'|format(full.reference_rmse|float) }}</strong></div><i aria-hidden="true">→</i><div><span>After a 25-second fit</span><strong>{{ '%.2f'|format(full.candidate_rmse|float) }}</strong></div></div>
-        <p>Day-two RMSE (% MVC) on trials 2–5. Trial 1 set a gain for each branch and an offset per finger. All five finger means fell and <strong>{{ full.participants_improved }} of {{ full.participants }} people improved</strong>.</p>
+        <p>The day-two transfer study evaluated {{ full.participants }} wearers. Trial 1 set a gain for each branch and an offset per finger. Scores are mean RMSE (% MVC) on trials 2–5. All five finger means fell and <strong>{{ full.participants_improved }} of {{ full.participants }} people improved</strong>.</p>
         <details><summary>Calibration duration and uncertainty</summary>
-        <table><caption>Day-two RMSE (%MVC)</caption>
+        <table><caption>Day-two RMSE (% MVC)</caption>
           <thead><tr><th scope="col">Gain per finger</th><th scope="col">5 seconds</th><th scope="col">25 seconds</th></tr></thead>
           <tbody>{% for method, label in [('affine','One shared by both branches'),('branch_affine','One for each branch')] %}
             <tr><th scope="row">{{ label }}</th>{% for s in [5,25] %}<td>{{ '%.2f'|format(transfer[s,'frozen',method].candidate_rmse|float) }}</td>{% endfor %}</tr>
@@ -66,31 +47,26 @@
         <p>The 25-second fit lowered the mean by {{ '%.2f'|format(-(full.delta_points|float)) }} MVC points (95% interval {{ '%.2f'|format(-(full.ci95_high|float)) }}–{{ '%.2f'|format(-(full.ci95_low|float)) }}). Wearer 15 contributed the largest reduction. The other five averaged 1.44 points.</p></details>
         <a class="text-link" download href="{{ url_for('study_scores', study='returning-wearers') }}">Download returning-wearer comparisons</a>
       </article>
-      <article>
-        <h3>First-time wearers <small>16 electrodes</small></h3>
-        <p>Each of 20 wearers supplied 25 seconds of trial 1 each day. The replay fit adjusts each finger’s flexion and extension according to the movements observed. The hybrid study combined the original directional fit with a Transformer.</p>
-        <table><caption>Mean RMSE (% MVC) on trials 2–5</caption>
-          <thead><tr><th scope="col">Calibration</th><th scope="col">Day 1</th><th scope="col">Day 2</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Before calibration</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.before) }}</td>{% endfor %}</tr>
-            <tr><th scope="row">Directional ridge · replay fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.replay_25.after) }}</td>{% endfor %}</tr>
-            <tr><th scope="row">Directional ridge · original fit</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.before) }}</td>{% endfor %}</tr>
-            <tr><th scope="row">Hybrid · equal blend</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.comparisons.equal.after) }}</td>{% endfor %}</tr>
-            <tr><th scope="row">Hybrid · 0.25 α grid</th>{% for d in cohort %}<td>{{ '%.2f'|format(d.per_finger_25s_rmse) }}</td>{% endfor %}</tr>
-              {% for method, label in [('update_grid01','0.01 α grid'), ('update_continuous','Continuous α'), ('update_adaptive','Wearer-adapted α'), ('update_rotated','Continuous α with trial rotation')] %}
-              <tr><th scope="row">Hybrid · {{ label }}</th>{% for d in cohort %}<td>{{ '%.2f'|format(updates[d.session, '25', method].candidate_rmse_pct_mvc|float) }}</td>{% endfor %}</tr>
-              {% endfor %}
-          </tbody>
-        </table>
-        <p>Rotating the calibration trial on the validation wearers lowered day-two error versus the 0.25 grid for {{ updates['2','25','update_rotated'].improved }} of 20 wearers. Day-one mean error rose. The comparison uses the same exploratory cohort.</p>
-        <a class="text-link" download href="{{ url_for('study_scores', study='update-weights') }}">Download 5- and 25-second α comparisons</a>
-        <a class="text-link" href="#evidence">Compare individual wearers</a>
-      </article>
     </div>
-  </section>
-  {% set day_two = cohort|selectattr('session', 'equalto', '2')|first %}
-  <div class="method-note result-calibration"><h2>Original directional versus signed fit</h2><div>
-    <p>With 16 electrodes and 125 readings per wearer, fitting flexion and extension separately reduced day-two RMSE from <strong>{{ '%.2f'|format(day_two.reference_rmse_pct_mvc|float) }} to {{ '%.2f'|format(day_two.candidate_rmse_pct_mvc|float) }}% MVC</strong> versus a single signed head. {{ day_two.improved }} of 20 wearers improved after both models calibrated on the same trial.</p>
-    <a class="text-link" href="#pipeline/acquire">Follow the study from data collection <span aria-hidden="true">→</span></a>
-  </div></div>
+    <details id="wearable-comparison">
+      <summary>Additional 16-electrode model comparisons</summary>
+      <p>A separate architecture study evaluated each neural model alone and in an equal blend with the original directional ridge fit, using the same 25-second protocol.</p>
+      <div class="table-scroll"><table>
+        <caption>Mean RMSE (% MVC) · lower is better</caption>
+        <colgroup span="1"></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup>
+        <thead>
+          <tr><th scope="col" rowspan="2">Model</th><th scope="colgroup" colspan="2">Day 1</th><th scope="colgroup" colspan="2">Day 2</th></tr>
+          <tr>{% for day in (1, 2) %}<th scope="col">Alone</th><th scope="col">With ridge</th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          {% for label, days in wearable_scores if days[0][1] is not none %}
+          <tr><th scope="row">{{ label }}</th>
+            {% for alone, blend in days %}<td>{{ '%.2f'|format(alone) }}</td><td>{{ '%.2f'|format(blend) }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      <a class="source-link" download href="{{ url_for('study_scores', study='wearable-models') }}">Download original model comparison (CSV)</a>
+    </details>
+  </div>
 </section>

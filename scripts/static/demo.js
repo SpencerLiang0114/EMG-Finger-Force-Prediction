@@ -56,17 +56,29 @@ function nearestFrame(times, time) {
 
 const viewNames = all("[data-view]").map(panel => panel.dataset.view);
 const stageNames = all("[data-stage]").map(panel => panel.dataset.stage);
+const replayRoutes = new Map([
+  ["#replay", "#results/replay"],
+  ["#calibration", "#results/replay/measurements"],
+  ["#calibration/replay", "#results/replay/scores"],
+  ["#results/calibration", "#results/replay/scores"],
+  ["#results/hybrid-calibration", "#results/replay/studies"]
+]);
+
+function showMeasurements(open) {
+  byId("measurement-editor").hidden = !open;
+  byId("toggle-measurements").setAttribute("aria-expanded", String(open));
+}
+byId("toggle-measurements").onclick = () => showMeasurements(byId("measurement-editor").hidden);
+form.addEventListener("invalid", () => showMeasurements(true), true);
 
 function route(scroll = true) {
-  if (location.hash === "#replay") history.replaceState(history.state, "", "#results/replay");
-  else if (location.hash === "#results/hybrid-calibration") history.replaceState(history.state, "", "#calibration");
-  else if (location.hash === "#results/calibration") history.replaceState(history.state, "", "#calibration/replay");
-  if (!profile && location.hash === "#results/replay") history.replaceState(history.state, "", "#calibration");
-  const [page, key] = location.hash.slice(1).split("/");
+  const destination = replayRoutes.get(location.hash) || (!profile && !location.hash && "#results/replay/measurements");
+  if (destination) history.replaceState(history.state, "", destination);
+  const [page, key, section] = location.hash.slice(1).split("/");
   if (page === "main") { byId("main").focus(); return; }
   const focused = document.activeElement;
-  const activeView = viewNames.includes(page) ? page : (profile ? "overview" : "calibration");
-  const stage = stageNames.includes(key) ? key : (profile ? "acquire" : "calibration");
+  const activeView = viewNames.includes(page) ? page : "overview";
+  const stage = stageNames.includes(key) ? key : "acquire";
   all("[data-view]").forEach(section => { section.hidden = section.dataset.view !== activeView; });
   all("[data-nav]").forEach(link => {
     if (link.dataset.nav === activeView) link.setAttribute("aria-current", "page");
@@ -81,18 +93,23 @@ function route(scroll = true) {
   if (!replayOpen) calibratedReplay.pause();
   if (activeView !== "results" || replayOpen) benchmarkReplay.pause();
   replayPanel.hidden = !replayOpen;
+  byId("replay-session").hidden = !replayOpen;
   byId("benchmark-results").hidden = replayOpen;
   all(".results-nav a").forEach(link => {
     if (byId(link.getAttribute("aria-controls")).hidden) link.removeAttribute("aria-current");
     else link.setAttribute("aria-current", "location");
   });
-  if (replayOpen) { drawForce(); calibratedReplay.show(); }
-  else if (activeView === "results") drawBenchmark();
+  if (replayOpen && profile) { drawForce(); calibratedReplay.show(); }
+  if (activeView === "results" && !replayOpen) drawBenchmark();
   if (activeView === "evidence") drawCohort();
   const title = replayOpen ? "Calibrated replay · Results" : byId("view-" + activeView).querySelector("h1").textContent;
   document.title = title + " · EMGForce";
   let target;
-  if (activeView === "calibration" && key === "replay") target = byId("calibration-results");
+  if (replayOpen) {
+    if (section === "studies") target = byId("calibration-studies");
+    else if (section === "measurements" || !profile) { showMeasurements(true); target = form; }
+    else if (section === "scores") target = byId("calibration-results");
+  }
   if (activeView === "results" && key === "recording") target = byId("benchmark-recording");
   if (scroll && focused?.closest("[hidden]")) (target || byId("main")).focus({preventScroll: true});
   if (target) target.scrollIntoView();
@@ -247,7 +264,7 @@ all("[data-finger]").forEach(button => {
 });
 
 function drawRaw() {
-  if (replayPanel.hidden) return;
+  if (replayPanel.hidden || !profile || !byId("emg-input").open) return;
   const rect = rawCanvas.getBoundingClientRect();
   if (!rect.width) return;
   const ratio = window.devicePixelRatio || 1;
@@ -286,6 +303,7 @@ function drawRaw() {
   ctx.stroke();
 }
 byId("electrode").onchange = drawRaw;
+byId("emg-input").ontoggle = drawRaw;
 async function loadRaw(day) {
   const recording = recordings[day];
   rawSignal = recording.raw;
@@ -398,7 +416,7 @@ function renderMetrics() {
   byId("finger-before").textContent = before.toFixed(2);
   byId("finger-after").textContent = after.toFixed(2);
   byId("finger-after").dataset.change = before.toFixed(2) === after.toFixed(2) ? "equal" : after < before ? "lower" : "higher";
-  byId("error-mean").textContent = mean(metric, 0).toFixed(2) + " → " + mean(metric, 2).toFixed(2);
+  all("#mean-errors td").forEach((cell, column) => { cell.textContent = mean(metric, column).toFixed(2); });
   byId("metric-definition").textContent = metric === "rmse"
     ? "Root mean squared error gives larger misses more weight. Lower values mean closer agreement with the force sensor."
     : "Mean absolute error measures the average size of a miss, counting flexion and extension errors by magnitude.";
@@ -498,11 +516,9 @@ function renderProfile() {
   const before = mean("rmse", 0), after = mean("rmse", 2);
   const delta = Number((after - before).toFixed(2));
   byId("replay-seconds").textContent = profile.seconds;
-  byId("fit-window-label").textContent = "Directional model after " + profile.seconds + " seconds";
-  byId("fit-rmse").textContent = after.toFixed(2);
-  byId("fit-delta").textContent = delta === 0 ? "Matches the population model to 0.01 MVC points"
-    : Math.abs(delta).toFixed(2) + " MVC points " + (delta < 0 ? "lower" : "higher") + " than before calibration";
-  byId("fit-result").dataset.effect = delta < 0 ? "better" : delta > 0 ? "worse" : "same";
+  byId("fit-delta").textContent = "The " + profile.seconds + "-second fit " + (delta === 0
+    ? "matches the population model to 0.01 MVC points."
+    : (delta < 0 ? "lowers" : "raises") + " mean error by " + Math.abs(delta).toFixed(2) + " MVC points.");
   const scores = {0: before, ...profile.window_rmse};
   const max = Math.max(...Object.values(scores));
   all("[data-duration]").forEach(row => {
@@ -511,9 +527,7 @@ function renderProfile() {
     row.querySelector("output").textContent = value === null ? "No pairs" : value.toFixed(2);
     row.querySelector("b").style.width = (max > 0 ? 100 * value / max : 0) + "%";
   });
-  byId("signed-comparison").textContent = "With the same " + profile.seconds + " seconds of calibration, one signed output per finger scores " +
-    mean("rmse", 1).toFixed(2) + "% MVC.";
-  byId("fit-result").hidden = false;
+  byId("trial-replay").hidden = false;
   byId("fit-empty").hidden = true;
 }
 const sampleChoice = byId("sample-choice");
@@ -617,12 +631,13 @@ form.onsubmit = async event => {
       ? mean("rmse", 2) : null;
     cancelGainRequest();
     profile = result; appliedCsv = body.get("readings"); draftRows = structuredClone(result.rows); csvEdited = false;
-    byId("reset-input").click(); renderProfile();
+    renderProfile(); byId("reset-input").click();
     byId("fit-status").textContent = previousError === null ? result.seconds + "-second fit applied. Trial 5 RMSE is " + mean("rmse", 2).toFixed(2) + "% MVC."
       : "Trial 5 RMSE changed by " + signed(mean("rmse", 2) - previousError, 4) + " MVC points from the previous fit.";
   } catch (error) {
     byId("fit-status").textContent = "";
     byId("fit-error").textContent = error.message;
+    showMeasurements(true);
   } finally {
     buttons.forEach(control => { control.disabled = false; });
     renderEditor(selectedSample);
@@ -632,8 +647,9 @@ form.onsubmit = async event => {
 function selectReplayDay(nextDay) {
   if (nextDay === replayDay) return;
   calibratedReplay.pause();
-  const time = profile.time[calibratedReplay.frame];
-  Object.assign(recordings[replayDay], {result: profile, appliedCsv, draft: csv.value, draftRows, csvEdited});
+  const time = profile?.time[calibratedReplay.frame] ?? 15;
+  Object.assign(recordings[replayDay], {result: profile, appliedCsv, draft: csv.value, draftRows, csvEdited,
+    seconds: form.elements.seconds.value, error: byId("fit-error").textContent});
   replayDay = nextDay;
   const recording = recordings[replayDay];
   profile = recording.result;
@@ -642,17 +658,24 @@ function selectReplayDay(nextDay) {
   csvEdited = recording.csvEdited ?? false;
   csv.value = recording.draft ?? appliedCsv;
   form.elements.day.value = replayDay;
-  form.elements.seconds.value = String(profile.seconds);
+  form.elements.seconds.value = recording.seconds ?? String(profile?.seconds ?? 25);
   all("[data-replay-day]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.replayDay === replayDay)));
-  all("[data-session-label]").forEach(label => { label.textContent = replayDay; });
   all("[data-reference-selection]").forEach(note => { note.hidden = replayDay !== "1"; });
   byId("fit-status").textContent = "";
-  byId("fit-error").textContent = "";
+  byId("fit-error").textContent = recording.error || "";
   loadRaw(replayDay);
-  byId("reset-input").click();
-  calibratedReplay.show(nearestFrame(profile.time, time));
-  renderProfile();
   renderEditor();
+  if (byId("fit-error").textContent) showMeasurements(true);
+  if (profile) {
+    renderProfile();
+    byId("reset-input").click();
+    calibratedReplay.show(nearestFrame(profile.time, time));
+  } else {
+    cancelGainRequest();
+    byId("trial-replay").hidden = true;
+    byId("fit-empty").hidden = false;
+    showMeasurements(true);
+  }
 }
 all("[data-replay-day]").forEach(button => { button.onclick = () => selectReplayDay(button.dataset.replayDay); });
 
