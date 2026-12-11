@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
   <script src="{{ url_for('plot_library') }}" defer></script>
   <script src="{{ url_for('static', filename='demo.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='preprocessing.js') }}" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -32,6 +33,6 @@
   {% include 'evidence.html' %}
 </main>
 <footer><div><span class="footer-brand">EMGForce</span><span>HySER v2.0.0, Jiang et al.</span></div><a href="https://physionet.org/content/hd-semg/2.0.0/" target="_blank" rel="noreferrer">Dataset &amp; attribution <span aria-hidden="true">↗</span></a></footer>
-<script type="application/json" id="boot">{{ dict(pages=pages, replayDay=replay_day, recordings=recordings, fingers=fingers, electrodes=electrodes, hz=hz, historySamples=history_samples, windowSamples=window_samples, cohort=cohort, paperTrace=paper.trace, resultChart=paper.chart)|tojson }}</script>
+<script type="application/json" id="boot">{{ dict(pages=pages, replayDay=replay_day, recordings=recordings, fingers=fingers, electrodes=electrodes, hz=hz, historySamples=history_samples, windowSamples=window_samples, cohort=cohort, paperTrace=paper.trace, resultChart=paper.chart, preprocessing=preprocessing)|tojson }}</script>
 </body>
 </html>

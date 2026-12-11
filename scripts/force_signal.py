@@ -9,10 +9,14 @@ EMG_HZ, FORCE_HZ = 2048, 100
 WINDOW, HISTORY = 40, 21
 
 
-def windowed_force(force):
+def force_on_emg_grid(force):
     b, a = signal.butter(8, 10, fs=FORCE_HZ)
     smooth = signal.filtfilt(b, a, force, axis=0, padlen=3 * (len(b) - 1))
-    aligned = signal.resample_poly(smooth, EMG_HZ, FORCE_HZ, axis=0)
+    return signal.resample_poly(smooth, EMG_HZ, FORCE_HZ, axis=0)
+
+
+def windowed_force(force):
+    aligned = force_on_emg_grid(force)
     end = len(aligned) // WINDOW * WINDOW
     return aligned[:end].reshape(-1, WINDOW, len(FINGERS)).mean(axis=1)
 

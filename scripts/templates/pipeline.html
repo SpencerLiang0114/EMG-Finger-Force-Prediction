@@ -57,25 +57,56 @@
   </article>
 
   <article class="stage-panel" data-stage="features" hidden>
-    <div class="stage-copy"><h2>Represent each 410 ms history</h2>
-      <h3>Clean the signal</h3>
-      <p>HySER’s zero-phase filters retain 10–500 Hz and suppress mains harmonics through 400 Hz. They use samples on both sides of each time point. The benchmark therefore measures offline decoding.</p>
-      <h3>Measure each channel</h3>
-      <dl class="stage-facts">
-        <dt>Amplitude</dt><dd>Root mean square</dd>
-        <dt>Variation</dt><dd>Waveform length</dd>
-        <dt>Oscillation</dt><dd>Zero crossings and slope sign changes with a 0.4 mV threshold</dd>
-      </dl>
+    <div class="stage-copy"><h2>Build a 410 ms EMG history</h2>
+      <h3>Check the sample spacing</h3>
+      <table class="sampling-rates">
+        <caption class="sr-only">Expected sampling grid for one 25-second HySER trial</caption>
+        <thead><tr><th>Signal</th><th>Rate</th><th>Interval</th><th>Frames in 25 s</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">EMG</th><td>2,048 Hz</td><td>0.488 ms</td><td>51,200</td></tr>
+          <tr><th scope="row">Force</th><td>100 Hz</td><td>10 ms</td><td>2,500</td></tr>
+        </tbody>
+      </table>
+      <p>All 200 trials match these header rates and frame counts. Checking hardware jitter would require individual sample timestamps.</p>
+      <h3>Put force on the EMG grid</h3>
+      <p>From the shared trigger, EMG sample <var>n</var> falls at <var>n</var> / 2,048 seconds. Resampling estimates force at each of those instants.</p>
+      <h3>Pair each history with a target</h3>
+      <p>Each 21-block EMG history predicts the mean force on each finger over its final 40 samples.</p>
       <a class="text-link" href="#pipeline/model">Compare the architectures <span aria-hidden="true">→</span></a>
     </div>
-    <figure class="stage-figure"><figcaption>Shared benchmark input <small>A new 410 ms history every 19.53 ms (51.2 Hz)</small></figcaption>
-      <ol class="signal-flow">
-        <li><b>256 channels × 40 samples</b><small>One nonoverlapping EMG block</small></li>
-        <li><b>1,024 features</b><small>Four measurements per channel</small></li>
-        <li><b>200 principal components</b><small>Fit scaling and PCA on the four training trials</small></li>
-        <li><b>21 × 200 values</b><small>Current block and 20 previous blocks from the same trial</small></li>
+    <figure class="stage-figure"><figcaption>Benchmark preprocessing</figcaption>
+      <ol class="preprocessing-steps">
+        <li><b>Validate the recordings</b><small>Check header rates, 256 EMG channels, five force channels and finite voltages.</small></li>
+        <li><b>Filter the EMG offline</b><small>HySER’s zero-phase filters retain 10–500 Hz and suppress 50 Hz mains harmonics through 400 Hz.</small></li>
+        <li><b>Normalize and resample force</b><small>Scale by each finger’s flexion or extension MVC. Low-pass at 10 Hz (zero phase), then resample from 100 to 2,048 Hz with a polyphase filter.</small></li>
+        <li><b>Summarize each 40-sample block</b><small>Per electrode, compute root mean square (RMS), waveform length, zero crossings and slope sign changes. Both counts use a 0.4 mV threshold.</small></li>
+        <li><b>Reduce 1,024 features to 200 components</b><small>Fit standardization and PCA on the four training trials. Apply the same transform to the held-out trial.</small></li>
+        <li><b>Stack 21 × 200 values</b><small>Trim 100 blocks from each end. Slide a 21-block history forward one block (19.53 ms) at a time within each trial.</small></li>
       </ol>
     </figure>
+    <section class="preprocessing-comparison" aria-labelledby="preprocessing-title">
+      <div class="panel-head">
+        <div><h2 id="preprocessing-title">Raw and preprocessed signals</h2>
+          <p class="record-id">Participant {{ preprocessing.subject }} · Day {{ preprocessing.session }} · Trial {{ preprocessing.trial }} · {{ '%.3f'|format(preprocessing.start_s) }}–{{ '%.3f'|format(preprocessing.start_s + history_samples / hz) }} s</p>
+        </div>
+        <label class="select-label">Signal
+          <select id="preprocessing-signal">
+            <option value="emg">Forearm EMG · {{ preprocessing.channel }}</option>
+            <option value="force">{{ preprocessing.finger|title }} force</option>
+          </select>
+        </label>
+      </div>
+      <div class="preprocessing-toolbar">
+        <fieldset class="window-picker preprocessing-view">
+          <legend class="sr-only">Visible traces</legend>
+          <label><input type="radio" name="preprocessing-view" value="both" checked><span>Overlay</span></label>
+          <label><input type="radio" name="preprocessing-view" value="raw"><span><i class="raw-swatch" aria-hidden="true"></i>Raw</span></label>
+          <label><input type="radio" name="preprocessing-view" value="preprocess"><span><i class="processed-swatch" aria-hidden="true"></i>Preprocessed</span></label>
+        </fieldset>
+        <output class="fine" id="preprocessing-summary"></output>
+      </div>
+      <div id="preprocessing-plot" role="img"></div>
+    </section>
   </article>
 
   <article class="panel architecture-panel" data-stage="model" hidden>

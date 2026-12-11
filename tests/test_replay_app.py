@@ -1,5 +1,6 @@
 import csv
 from io import StringIO
+import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -28,6 +29,22 @@ class ReplayAppTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
         self.labels = (DIRECTIONAL / "subject20_s1_t1_5hz.csv").read_text()
+
+    def test_preprocessing_excerpt_covers_the_same_scored_history(self):
+        excerpt = json.loads((RESULTS / "preprocessing_example.json").read_text())
+        start = excerpt["start_s"]
+        n = len(excerpt["emg"]["raw"])
+        self.assertEqual((n, len(excerpt["emg"]["preprocess"])), (840, 840))
+        end = start + n / excerpt["emg_hz"]
+        force = excerpt["force"]
+        self.assertEqual(len(force["raw"]), int(np.ceil(end * excerpt["force_hz"])) - start * excerpt["force_hz"])
+        blocks = np.array(force["preprocess"]).reshape(21, 40).mean(axis=1)
+        with np.load(RESULTS / "within_subject_replay.npz") as recording:
+            for key in ("subject", "session", "trial"):
+                self.assertEqual(excerpt[key], int(recording[key]))
+            scored = (recording["time_s"] > start) & (recording["time_s"] <= end)
+            targets = recording["measured"][scored, FINGERS.index(excerpt["finger"])]
+            np.testing.assert_allclose(blocks, targets, atol=5.1e-7, rtol=0)
 
     def test_three_benchmark_traces_match_the_scored_trial(self):
         paper = paper_results()

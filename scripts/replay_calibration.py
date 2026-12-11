@@ -9,6 +9,7 @@ from collections import defaultdict
 import csv
 from functools import cache
 from itertools import product
+import json
 from pathlib import Path
 
 from flask import Flask, Response, abort, render_template, request, send_from_directory, url_for
@@ -216,6 +217,7 @@ def index(*, pages=False):
         return path.lstrip("/") if pages else path
 
     return render_template("calibration.html", url_for=asset_url, pages=pages, readings=readings,
+                           preprocessing=json.loads((RESULTS / "preprocessing_example.json").read_text()),
                            recordings=recordings, replay_day=day, seconds=seconds, result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
                            wearable_scores=wearable_model_scores(),
                            transfer=returning_wearers(), electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
