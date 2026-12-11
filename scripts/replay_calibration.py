@@ -23,7 +23,6 @@ from replay_model import DIRECTIONAL, RESULTS, adjusted_predictions, example, re
 HYBRID = RESULTS / "within_subject_hybrid"
 CALIBRATION = RESULTS / "calibration_hybrid"
 SPATIOTEMPORAL = RESULTS / "spatiotemporal_force"
-LABELS = DIRECTIONAL / "subject20_s1_t1_5hz.csv"
 app = Flask(__name__)
 
 
@@ -170,24 +169,38 @@ def returning_wearers():
                 for r in csv.DictReader(stream) if r["finger"] == "all"}
 
 
+@cache
+def default_recording(day):
+    readings = (DIRECTIONAL / f"subject20_s{day}_t1_5hz.csv").read_text()
+    return dict(defaultReadings=readings, result=replay(readings, 25, day))
+
+
 @app.route("/", methods=["GET", "POST"])
 def index(*, pages=False):
-    default = LABELS.read_text()
-    readings = default if request.method == "GET" else request.form.get("readings", "")
-    seconds = 25 if request.method == "GET" else request.form.get("seconds", type=int)
-    error = None
-    try:
-        result = replay(readings, seconds)
-    except (ValueError, csv.Error) as exc:
-        result, error = None, str(exc)
-    data = example()[2]
+    day = request.form.get("day", "1")
+    if day not in ("1", "2"):
+        abort(400)
+    day = int(day)
+    recordings = {n: default_recording(n) for n in (1, 2)}
+    data = example(day)[2]
+    readings = recordings[day]["defaultReadings"]
+    result = recordings[day]["result"]
+    seconds, error = 25, None
+    if request.method == "POST":
+        readings = request.form.get("readings", "")
+        seconds = request.form.get("seconds", type=int)
+        try:
+            result = replay(readings, seconds, day)
+        except (ValueError, csv.Error) as exc:
+            result, error = None, str(exc)
+        recordings[day] = {**recordings[day], "result": result}
 
     def asset_url(endpoint, **values):
         path = url_for(endpoint, **values)
         return path.lstrip("/") if pages else path
 
     return render_template("calibration.html", url_for=asset_url, pages=pages, readings=readings,
-                           default_readings=default, seconds=seconds, result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
+                           recordings=recordings, replay_day=day, seconds=seconds, result=result, error=error, fingers=FINGERS, cohort=cohort(), paper=paper_results(),
                            wearable_scores=wearable_model_scores(),
                            transfer=returning_wearers(), electrodes=data["preview_electrodes"].tolist(), hz=EMG_HZ,
                            history_samples=HISTORY * WINDOW, window_samples=WINDOW), 400 if error else 200
@@ -196,7 +209,8 @@ def index(*, pages=False):
 @app.post("/api/fit")
 def refit():
     try:
-        return replay(request.form.get("readings", ""), request.form.get("seconds", type=int))
+        return replay(request.form.get("readings", ""), request.form.get("seconds", type=int),
+                      int(request.form.get("day", 1)))
     except (ValueError, csv.Error) as exc:
         return {"error": str(exc)}, 400
 
@@ -207,14 +221,17 @@ def adjust_input():
         flexor = float(request.form.get("flexor", "1"))
         extensor = float(request.form.get("extensor", "1"))
         return adjusted_predictions(request.form.get("readings", ""), request.form.get("seconds", type=int),
-                                    flexor, extensor)
+                                    flexor, extensor, int(request.form.get("day", 1)))
     except (ValueError, csv.Error) as exc:
         return {"error": str(exc)}, 400
 
 
-@app.get("/recording/emg.f32")
-def raw_preview():
-    return Response(example()[2]["raw_preview_v"].astype("<f4", copy=False).tobytes(), mimetype="application/octet-stream")
+@app.get("/recording/emg.f32", defaults={"day": 1})
+@app.get("/recording/day<int:day>/emg.f32")
+def raw_preview(day):
+    if day not in (1, 2):
+        abort(404)
+    return Response(example(day)[2]["raw_preview_v"].astype("<f4", copy=False).tobytes(), mimetype="application/octet-stream")
 
 
 @app.get("/benchmark.csv")

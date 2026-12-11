@@ -16,10 +16,12 @@ DIRECTIONAL = RESULTS / "directional_calibration"
 
 
 @cache
-def example():
+def example(day=1):
+    if day not in (1, 2):
+        raise ValueError("Choose replay day 1 or 2.")
     signed = CalibrationModel.load(RESULTS / "sparse_calibration/calibrator.npz")
     directional = CalibrationModel.load(DIRECTIONAL / "calibrator.npz")
-    with np.load(DIRECTIONAL / "subject20_s1_t5_replay.npz", allow_pickle=False) as data:
+    with np.load(DIRECTIONAL / f"subject20_s{day}_t5_replay.npz", allow_pickle=False) as data:
         return signed, directional, dict(data)
 
 
@@ -35,8 +37,8 @@ def fit_wearer(model, x, y):
     return session.fit()
 
 
-def fit_profiles(readings, seconds):
-    signed, directional, data = example()
+def fit_profiles(readings, seconds, day=1):
+    signed, directional, data = example(day)
     samples, volts = parse_measurements(StringIO(readings))
     if seconds not in (5, 25):
         raise ValueError("Choose a 5 or 25 second calibration window.")
@@ -47,8 +49,7 @@ def fit_profiles(readings, seconds):
     return profiles, samples, volts, count, len(y)
 
 
-def prediction_curves(profiles, flexor=1.0, extensor=1.0):
-    _, _, data = example()
+def prediction_curves(profiles, data, flexor=1.0, extensor=1.0):
     features = data["query_x"]
     if (flexor, extensor) != (1.0, 1.0):
         if not all(0 <= g <= 2 for g in (flexor, extensor)):
@@ -59,11 +60,11 @@ def prediction_curves(profiles, flexor=1.0, extensor=1.0):
     return [percent_mvc(profile.predict(features), data["mvc_scales"]) for profile in profiles]
 
 
-def replay(readings, seconds):
-    _, directional, data = example()
-    profiles, samples, volts, count, paired = fit_profiles(readings, seconds)
+def replay(readings, seconds, day=1):
+    _, directional, data = example(day)
+    profiles, samples, volts, count, paired = fit_profiles(readings, seconds, day)
     measured = data["measured_pct_mvc"]
-    predictions = prediction_curves(profiles)
+    predictions = prediction_curves(profiles, data)
     errors = np.array(predictions) - measured
     # Keep one error per finger and method. The trial summary weights all five fingers equally.
     metrics = {"rmse": np.sqrt(np.mean(errors**2, axis=1)).T.tolist(),
@@ -72,7 +73,7 @@ def replay(readings, seconds):
     x, y, _ = window_pairs(data, samples, volts, other)
     window_rmse = {seconds: float(np.mean([row[2] for row in metrics["rmse"]])), other: None}
     if len(y):
-        curve, = prediction_curves([fit_wearer(directional, x, y)])
+        curve, = prediction_curves([fit_wearer(directional, x, y)], data)
         window_rmse[other] = float(np.sqrt(np.mean((curve - measured)**2, axis=0)).mean())
     ends = data["support_ends"]
     flexors = np.array([name.startswith("F") for name in profiles[0].electrodes])
@@ -89,7 +90,7 @@ def replay(readings, seconds):
                 time=data["time_s"].tolist(), forces=[c.T.round(4).tolist() for c in [measured, *predictions]])
 
 
-def adjusted_predictions(readings, seconds, flexor, extensor):
-    profiles, *_ = fit_profiles(readings, seconds)
-    curves = prediction_curves(profiles, flexor, extensor)
+def adjusted_predictions(readings, seconds, flexor, extensor, day=1):
+    profiles, *_ = fit_profiles(readings, seconds, day)
+    curves = prediction_curves(profiles, example(day)[2], flexor, extensor)
     return {"predictions": [c.T.round(4).tolist() for c in curves]}

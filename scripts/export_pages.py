@@ -16,7 +16,7 @@ def export_pages(output, app, html):
     (output / "index.html").write_text(html, encoding="utf-8")
     shutil.copytree(app.static_folder, output / "static", dirs_exist_ok=True)
 
-    routes = ["plotly.min.js", "recording/emg.f32", "benchmark.csv"]
+    routes = ["plotly.min.js", "recording/emg.f32", "recording/day2/emg.f32", "benchmark.csv"]
     routes += [f"studies/{study}.csv" for study in ("new-wearers", "returning-wearers", "wearable-models", "finger-hybrid")]
     client = app.test_client()
     for route in routes:
@@ -24,14 +24,14 @@ def export_pages(output, app, html):
             if response.status_code != 200:
                 raise RuntimeError(f"Could not export {route}: HTTP {response.status_code}")
             path = output / route
-            path.parent.mkdir(exist_ok=True)
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(response.data)
 
     modules = ("replay_model", "recording_io", "reproduce_random", "sparse_calibration",
                "wearable_decoder", "force_signal", "result_io")
     paths = [f"scripts/{module}.py" for module in modules]
-    paths += ["results/sparse_calibration/calibrator.npz", "results/directional_calibration/calibrator.npz",
-              "results/directional_calibration/subject20_s1_t5_replay.npz"]
+    paths += ["results/sparse_calibration/calibrator.npz", "results/directional_calibration/calibrator.npz"]
+    paths += [f"results/directional_calibration/subject20_s{day}_t5_replay.npz" for day in (1, 2)]
     with ZipFile(output / "replay-model.zip", "w") as model:
         for name in paths:
             model.write(ROOT / name, name)

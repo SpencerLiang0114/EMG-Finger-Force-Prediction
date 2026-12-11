@@ -15,12 +15,12 @@ import sys
 sys.path.insert(0, "/app/scripts")
 from replay_model import adjusted_predictions, replay
 
-def calculate(action, readings, seconds, flexor, extensor):
+def calculate(action, readings, seconds, flexor, extensor, day):
     try:
         if action == "fit":
-            result = replay(readings, int(seconds))
+            result = replay(readings, int(seconds), int(day))
         else:
-            result = adjusted_predictions(readings, int(seconds), float(flexor), float(extensor))
+            result = adjusted_predictions(readings, int(seconds), float(flexor), float(extensor), int(day))
     except (ValueError, csv.Error) as exc:
         result = {"error": str(exc)}
     return json.dumps(result, allow_nan=False)
@@ -33,7 +33,7 @@ self.onmessage = async ({data: {action, fields}, ports: [reply]}) => {
   try {
     model ??= loadModel().catch(error => { model = null; throw error; });
     const calculate = await model;
-    reply.postMessage(JSON.parse(calculate(action, fields.readings, fields.seconds, fields.flexor, fields.extensor)));
+    reply.postMessage(JSON.parse(calculate(action, fields.readings, fields.seconds, fields.flexor, fields.extensor, fields.day)));
   } catch (error) {
     reply.postMessage({error: error.message});
   } finally {

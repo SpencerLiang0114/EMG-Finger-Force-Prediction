@@ -1,7 +1,8 @@
 <section id="view-calibration" data-view="calibration" {% if not error %}hidden{% endif %}>
   <div class="page-head"><h1>Wearer calibration</h1></div>
   <form method="post" action="#calibration" class="panel cal-form" id="cal-form">
-    <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Participant 20 · Day 1 · Trial 1</span></div>
+    <input type="hidden" name="day" value="{{ replay_day }}">
+    <div class="panel-head"><h2>Fingertip measurements</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 1</span></div>
     <fieldset class="window-picker"><legend class="field-title">Calibration window</legend>
       {% for n in [5,25] %}<label><input type="radio" name="seconds" value="{{n}}" {% if n==seconds or (seconds not in [5,25] and n==25) %}checked{% endif %}><span>{{n}} seconds</span></label>{% endfor %}
     </fieldset>
@@ -23,8 +24,8 @@
     <p id="fit-status" role="status"></p><p id="fit-error" role="alert">{{error or ''}}</p>
   </form>
   <section id="calibration-results" class="panel fit-effect" aria-labelledby="profile-title" tabindex="-1">
-    <div class="panel-head"><h2 id="profile-title">Directional calibration replay</h2><span class="trial-tag">Participant 20 · Day 1 · Trial 5</span></div>
-    <p class="fine">Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
+    <div class="panel-head"><h2 id="profile-title">Directional calibration replay</h2><span class="trial-tag">Participant 20 · Day <span data-session-label>{{ replay_day }}</span> · Trial 5</span></div>
+    <p class="fine" id="record-selection" {% if replay_day != 1 %}hidden{% endif %}>Selected for the largest five-finger RMSE reduction with the original 25-second measurements across the reference decoder’s 24 held-out trials.</p>
     <div id="fit-result" {% if not result %}hidden{% endif %}>
       <div class="fit-outcome">
         <p id="fit-window-label"></p>

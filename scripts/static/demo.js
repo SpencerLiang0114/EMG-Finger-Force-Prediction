@@ -19,7 +19,9 @@ const comparisonLabels = {
   anatomical: ["Signed fit", "Directional fit"]
 };
 
-let profile = boot.result;
+let replayDay = String(boot.replayDay);
+const recordings = boot.recordings;
+let profile = recordings[replayDay].result;
 let appliedCsv = profile ? csv.value : "";
 let forces = profile?.forces;
 let frame = profile ? nearestFrame(15) : 0;
@@ -276,11 +278,24 @@ function drawRaw() {
   ctx.stroke();
 }
 byId("electrode").onchange = drawRaw;
-fetch("recording/emg.f32").then(response => {
-  if (!response.ok) throw new Error();
-  return response.arrayBuffer();
-}).then(buffer => { rawSignal = new Float32Array(buffer); drawRaw(); })
-  .catch(() => { rawFailed = true; drawRaw(); });
+async function loadRaw(day) {
+  const recording = recordings[day];
+  rawSignal = recording.raw;
+  rawFailed = false;
+  if (rawSignal) return;
+  try {
+    const response = await fetch(day === "1" ? "recording/emg.f32" : "recording/day2/emg.f32");
+    if (!response.ok) throw new Error();
+    recording.raw = new Float32Array(await response.arrayBuffer());
+    if (day !== replayDay) return;
+    rawSignal = recording.raw;
+  } catch {
+    if (day !== replayDay) return;
+    rawFailed = true;
+  }
+  drawRaw();
+}
+loadRaw(replayDay);
 const chartResize = new ResizeObserver(entries => {
   for (const {target} of entries) {
     if (!target.clientWidth || !target.data) continue;
@@ -422,7 +437,7 @@ function changeGains() {
   byId("gain-status").textContent = "Updating predictions…";
   gainTimer = setTimeout(async () => {
     gainRequest = new AbortController();
-    const body = new URLSearchParams({readings: appliedCsv, seconds: profile.seconds, flexor: values[0], extensor: values[1]});
+    const body = new URLSearchParams({day: replayDay, readings: appliedCsv, seconds: profile.seconds, flexor: values[0], extensor: values[1]});
     try {
       const data = await requestModel("input", body, gainRequest.signal);
       if (version !== gainVersion) return;
@@ -548,14 +563,14 @@ csv.oninput = () => {
   byId("fit-status").textContent = "Refit to apply the CSV and load its measurements into the editor.";
 };
 byId("restore-labels").onclick = () => {
-  csv.value = boot.defaultReadings; form.elements.seconds.value = "25"; csvEdited = true; renderEditor();
+  csv.value = recordings[replayDay].defaultReadings; form.elements.seconds.value = "25"; csvEdited = true; renderEditor();
   form.requestSubmit();
 };
 form.onsubmit = async event => {
   event.preventDefault();
   const body = new FormData(form);
   const selectedSample = draftRows[Number(sampleChoice.value || -1)]?.sample;
-  const buttons = [byId("fit"), byId("restore-labels"), form.querySelector(".window-picker"), csv, byId("row-editor")];
+  const buttons = [byId("fit"), byId("restore-labels"), form.querySelector(".window-picker"), csv, byId("row-editor"), ...all("[data-replay-day]")];
   buttons.forEach(control => { control.disabled = true; });
   byId("fit-status").textContent = "Fitting both models…"; byId("fit-error").textContent = "";
   try {
@@ -576,6 +591,33 @@ form.onsubmit = async event => {
     renderEditor(selectedSample);
   }
 };
+
+function selectReplayDay(nextDay) {
+  if (nextDay === replayDay) return;
+  pause();
+  const time = profile.time[frame];
+  Object.assign(recordings[replayDay], {result: profile, appliedCsv, draft: csv.value, draftRows, csvEdited});
+  replayDay = nextDay;
+  const recording = recordings[replayDay];
+  profile = recording.result;
+  appliedCsv = recording.appliedCsv ?? recording.defaultReadings;
+  draftRows = recording.draftRows ?? structuredClone(profile.rows);
+  csvEdited = recording.csvEdited ?? false;
+  csv.value = recording.draft ?? appliedCsv;
+  form.elements.day.value = replayDay;
+  form.elements.seconds.value = String(profile.seconds);
+  frame = nearestFrame(time);
+  all("[data-replay-day]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.replayDay === replayDay)));
+  all("[data-session-label]").forEach(label => { label.textContent = replayDay; });
+  byId("record-selection").hidden = replayDay !== "1";
+  byId("fit-status").textContent = "";
+  byId("fit-error").textContent = "";
+  loadRaw(replayDay);
+  byId("reset-input").click();
+  renderProfile();
+  renderEditor();
+}
+all("[data-replay-day]").forEach(button => { button.onclick = () => selectReplayDay(button.dataset.replayDay); });
 
 function drawCohort() {
   const method = byId("cohort-method").value;

@@ -32,7 +32,10 @@
   {% include 'calibration_results.html' %}
 
   <section id="view-replay" data-view="replay" hidden>
-    <div class="page-head"><h1>Finger force replay</h1><div class="record-id"><span>Participant <b>20</b></span><span>Day <b>1</b></span><span>Trial <b>5</b></span></div></div>
+    <div class="page-head"><h1>Finger force replay</h1><div class="record-id"><span>Participant <b>20</b></span><span>Trial <b>5</b></span>
+      <div class="segmented day-picker" role="group" aria-label="Replay day">
+        {% for day in (1, 2) %}<button type="button" data-replay-day="{{ day }}" aria-pressed="{{ 'true' if day == replay_day else 'false' }}">Day {{ day }}</button>{% endfor %}
+      </div></div></div>
     <div class="replay-grid">
       <section class="monitor" aria-labelledby="trace-title">
         <div class="monitor-head"><div><div class="monitor-kicker"><span class="signal-dot"></span><span id="source-label">Recorded EMG</span></div><h2 id="trace-title">Thumb force</h2></div><span class="unit-mark">% MVC</span></div>
@@ -97,6 +100,6 @@
   {% include 'evidence.html' %}
 </main>
 <footer><div><span class="footer-brand">EMGForce</span><span>HySER v2.0.0, Jiang et al.</span></div><a href="https://physionet.org/content/hd-semg/2.0.0/" target="_blank" rel="noreferrer">Dataset &amp; attribution <span aria-hidden="true">↗</span></a></footer>
-<script type="application/json" id="boot">{{ dict(pages=pages, result=result, defaultReadings=default_readings, fingers=fingers, electrodes=electrodes, hz=hz, historySamples=history_samples, windowSamples=window_samples, cohort=cohort, paperTrace=paper.trace, resultChart=paper.chart)|tojson }}</script>
+<script type="application/json" id="boot">{{ dict(pages=pages, replayDay=replay_day, recordings=recordings, fingers=fingers, electrodes=electrodes, hz=hz, historySamples=history_samples, windowSamples=window_samples, cohort=cohort, paperTrace=paper.trace, resultChart=paper.chart)|tojson }}</script>
 </body>
 </html>

@@ -173,6 +173,14 @@ def save_replay(path, trials, scales, directory, query_trial=2):
              preview_electrodes=preview_electrodes, raw_preview_v=raw_preview.astype("<f4"))
 
 
+def save_demo_day(output, data, trials, day):
+    session = f"subject20_session{day}"
+    save_replay(output / f"subject20_s{day}_t5_replay.npz", trials,
+                mvc_scales(data / "mvc_dataset" / session), data / "random_dataset" / session, query_trial=5)
+    write_measurements(output / f"subject20_s{day}_t1_5hz.csv",
+                       *scheduled_measurements(trials[0].force, PRIMARY_SECONDS, PRIMARY_HZ))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=DATA)
@@ -212,10 +220,8 @@ def main():
     example = session(18, 1)
     save_replay(args.output / "replay.npz", example, mvc_scales(args.data / "mvc_dataset/subject18_session1"),
                 args.data / "random_dataset/subject18_session1")
-    demo = session(20, 1)
-    save_replay(args.output / "subject20_s1_t5_replay.npz", demo, mvc_scales(args.data / "mvc_dataset/subject20_session1"),
-                args.data / "random_dataset/subject20_session1", query_trial=5)
-    write_measurements(args.output / "subject20_s1_t1_5hz.csv", *scheduled_measurements(demo[0].force, PRIMARY_SECONDS, PRIMARY_HZ))
+    for day in (1, 2):
+        save_demo_day(args.output, args.data, session(20, day), day)
     pairs = sparse_pairs(example[0], PRIMARY_SECONDS, PRIMARY_HZ)
     timings = []
     for name in ("legacy_sparse", "anatomical"):
