@@ -19,8 +19,11 @@
     <p id="dense-protocol"></p>
     <div class="monitor dense-monitor">
       <header class="monitor-head"><h3>Participant 20 · held-out trial 5</h3><span id="dense-rule"></span></header>
-      <div class="trace-legend day-readouts">{% for key, label, color in [('measured','Measured','measured'),('before','Before calibration','before'),('after','After calibration','after')] %}
-        <span><i class="line {{ color }}"></i>{{ label }} <b id="dense-value-{{ key }}"></b></span>{% endfor %}</div>
+      <div class="trace-legend day-readouts" role="group" aria-label="Force at the playhead in % MVC">
+        {% for key, label, color in [('measured','Measured','measured'),('before','Before calibration','before'),('after','After calibration','after')] %}
+        <span><i class="line {{ color }}" aria-hidden="true"></i><span>{{ label }} <b id="dense-value-{{ key }}"></b></span></span>
+        {% endfor %}
+      </div>
       {{ replay_controls('dense-plot', 'Measured force and dense hybrid predictions before and after calibration', 'dense-') }}
       <p class="trace-statistics" id="dense-error" aria-live="polite"></p>
     </div>

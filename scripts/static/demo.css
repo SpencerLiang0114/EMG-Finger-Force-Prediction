@@ -521,5 +521,11 @@ footer div{display:flex;gap:12px}.footer-brand{font-weight:700;color:var(--ink)}
 .day-trace .replay-chart>[role=img],#cohort-plot{overflow:hidden}
 
 .dense-controls{display:flex;flex-wrap:wrap;align-items:end;gap:16px;margin-bottom:12px}
+.dense-controls .select-label{flex-wrap:wrap;max-width:100%}
+.dense-controls select{max-width:100%}
 .dense-monitor{margin:18px 0 24px;padding:16px;color:#edf4fa;background:#172e4d}
-.dense-monitor .day-readouts{display:flex;flex-wrap:wrap;gap:16px}
+.dense-monitor .day-readouts{display:flex;flex-wrap:wrap;gap:6px 16px}
+.dense-monitor .day-readouts>span{display:inline-flex;align-items:center;gap:6px}
+.dense-monitor .day-readouts .line{flex-shrink:0}
+.dense-monitor .day-readouts>span>span{text-box:trim-both cap alphabetic}
+.dense-monitor .trace-statistics{margin-block-start:8px}
